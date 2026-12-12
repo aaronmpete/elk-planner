@@ -2,8 +2,8 @@
 
 Live at https://biggameplanner.com (also https://elk-planner.pages.dev).
 
-A static website that ranks general-season elk hunting units by hunter success, trophy bulls,
-draw odds and public land, using each state's own harvest data. Live: **Idaho elk and deer**, **Washington elk and deer**.
+A static website that ranks elk and deer hunting units by hunter success, trophy bulls,
+draw odds and public land, using each state's own harvest data. Live: **Idaho**, **Montana** and **Washington** elk and deer.
 
 ```
 site/                  the website (plain HTML/CSS/JS, no build step)
@@ -19,6 +19,7 @@ pipeline/              Python scripts that build site/data/
   states/wa.py         Washington elk and deer: WDFW Hunt Planner GIS service
   pages.py             writes the per-planner pages and _redirects
   states/id.py         Idaho: builds from pipeline/seed/idaho_seed.json (see below)
+  states/mt.py         Montana elk and deer: MyFWP harvest estimates and FWP hunting district boundaries
   summary.py           writes data/states.json for the home page
   migration.py         USGS ungulate migration maps laid over each planner's units (see below)
   regs.py              seasons, rules and draw hunts for each unit (see below)
@@ -180,6 +181,13 @@ doesn't report them and those columns show blanks.
 - **Idaho elk**: built from the dataset behind the original Idaho planner (IDFG Hunt Planner harvest
   2006–2025, 2026 nonresident draw, 2027 Nonresident Supplement), saved in `pipeline/seed/`.
   To refresh it, update the seed file or replace `load_seed()` with a live IDFG download.
+- **Montana**: MyFWP's harvest estimates (myfwp.mt.gov, CSV for every district, 2004 on) and FWP's deer/elk/lion
+  hunting districts (fwp-gis.mt.gov). FWP doesn't split hunters by weapon, so the Montana planners switch
+  between residents, nonresidents and everyone. FWP gives hunter numbers only in some years (alternating by
+  species); years with harvest but no hunters are left out, so the elk planner currently ends in 2024 and the
+  deer planner in 2025. Only today's 139 districts are kept; retired districts' older rows are dropped. Montana
+  state land isn't counted (PAD-US is missing most of it) and Montana has no regulation file yet, so unit
+  pages link to FWP's own hunting guide and district map. Bump `LAST_YEAR` in `mt.py` each season.
 - **New seasons**: the scheduled refresh re-downloads what's there, but each state script names its
   last harvest year and regulation year (`LAST_YEAR`, `REG_YEAR` in `wa.py`). Bump those when an
   agency posts a new season, then run the build.
