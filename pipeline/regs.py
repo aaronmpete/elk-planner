@@ -344,6 +344,137 @@ def id_build_all(datas):
     return out
 
 
+# ---------------------------------------------------------------- Montana
+
+MT_YEAR = 2026            # Montana drawing year shown (FWP posts the year's drawing statistics in spring)
+MYFWP = "https://myfwp.mt.gov"
+MT_REPOS = {"elk": "28562", "deer": "28566"}     # FWP drawing-statistics repository folders
+MT_ITEMS = {"elk": [("Elk Permit", "Elk permit"), ("Elk B", "Elk B license")],
+            "deer": [("Deer Permit", "Deer permit"), ("Deer B", "Deer B license")]}
+MT_LINKS = [
+    {"t": "FWP drawing statistics", "url": MYFWP + "/fwpPub/drawingStatistics"},
+    {"t": "FWP application and drawing dates", "url": "https://fwp.mt.gov/buyandapply/hunting-licenses/application-drawing-dates"},
+    {"t": "FWP hunt planner", "url": MYFWP + "/fwpPub/planahunt"},
+]
+
+
+def mt_files(sp):
+    """{report title: file url} from FWP's drawing-statistics list for one species folder."""
+    import http.cookiejar
+    import urllib.request
+    jar = http.cookiejar.CookieJar()
+    op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+    op.addheaders = [("User-Agent", "elk-planner data build"), ("X-Requested-With", "XMLHttpRequest")]
+    op.open(MYFWP + "/fwpPub/drawingStatistics", timeout=120).read()
+    page = op.open(MYFWP + "/fwpPub/repositoryList_input.action", data=("repositoryObjectId=" + MT_REPOS[sp]).encode(), timeout=120).read().decode("utf-8", "ignore")
+    out = {}
+    for href, text in re.findall(r'href="([^"]*getRepositoryFile[^"]*)"[^>]*>(.*?)</a>', page, re.S):
+        t = clean(_html.unescape(re.sub(r"<[^>]+>", " ", text)))
+        t = re.sub(r"\s+[\d.]+\s*[KM]B$", "", t or "")
+        out[t] = href
+    return out
+
+
+def mt_pdf_lines(url):
+    import io
+    import urllib.request
+    import pypdf
+    req = urllib.request.Request(url, headers={"User-Agent": "elk-planner data build"})
+    with urllib.request.urlopen(req, timeout=300) as r:
+        pdf = pypdf.PdfReader(io.BytesIO(r.read()))
+    return [l.strip() for pg in pdf.pages for l in pg.extract_text().splitlines()]
+
+
+MT_RES = r"(NONRESIDENT LANDOWNER|RESIDENT LANDOWNER|NONRESIDENT|RESIDENT)"
+
+
+def mt_parse(item, detail, summary):
+    """Hunts from one item's detailed bonus-point report and summary report.
+    {code: {desc, quota, total: [apps, succ], res: {'res'|'nr'|'resLO'|'nrLO': [[pts, apps, succ], ...]}}}"""
+    up = item.upper()
+    hunts = {}
+    for l in detail:
+        if not l.startswith(up):
+            continue
+        rest = l[len(up):].strip()
+        rest = re.sub(r"^LICENSE\s+", "", rest)
+        m = re.match(r"TOTAL\s+(\d{3}-\d{2})(.*?)\s+(\d+)\s+(\d+)\s+([\d.]+)$", rest)
+        if m:
+            h = hunts.setdefault(m.group(1), {"desc": clean(m.group(2)) or "", "res": {}})
+            h["total"] = [int(m.group(3)), int(m.group(4))]
+            continue
+        m = re.match(r"(\d{3}-\d{2})(.*?)\s+" + MT_RES + r"\s+(\d+)\s+(\d+)\s+(\d+)\s+([\d.]+)$", rest)
+        if not m:
+            continue
+        code, desc, who, pts, apps, succ = m.group(1), clean(m.group(2)) or "", m.group(3), int(m.group(4)), int(m.group(5)), int(m.group(6))
+        k = {"RESIDENT": "res", "NONRESIDENT": "nr", "RESIDENT LANDOWNER": "resLO", "NONRESIDENT LANDOWNER": "nrLO"}[who]
+        h = hunts.setdefault(code, {"desc": desc, "res": {}})
+        h["res"].setdefault(k, []).append([pts, apps, succ])
+    for l in summary:
+        m = re.match(r"(\d{3}-\d{2})(.*?)\s+(UNL|\d+)\s+(UNL|\d+)\s+\d+\s+\d+\s", l)
+        if m and m.group(1) in hunts:
+            hunts[m.group(1)]["quota"] = None if m.group(3) == "UNL" else int(m.group(3))
+    for h in hunts.values():
+        for v in h["res"].values():
+            v.sort()
+    return hunts
+
+
+def mt_build_all(datas):
+    out = {}
+    for sp, d in datas.items():
+        if sp not in MT_REPOS:
+            continue
+        units_known = [u["unit"] for u in d["units"]]
+        region_of = {u["unit"]: u["unit"][0] for u in d["units"]}
+        links = {u["unit"]: u.get("regsUrl") for u in d["units"]}
+        files = cached(f"mt_drawfiles_{sp}_{MT_YEAR}", lambda sp=sp: mt_files(sp))
+        units = {u: {"general": [], "hunts": [], "notes": [], "url": links.get(u)} for u in units_known}
+        hunts = {}
+        for item, label in MT_ITEMS[sp]:
+            det = next((u for t, u in files.items() if t.startswith(f"{MT_YEAR} {item} Detailed Bonus Point")), None)
+            summ = next((u for t, u in files.items() if t.startswith(f"{MT_YEAR} {item} Drawing Statistics")), None)
+            if not det or not summ:
+                print(f"  note: no {MT_YEAR} {item} drawing statistics on FWP's list")
+                continue
+            parsed = mt_parse(item, cached(f"mt_pdf_{MT_YEAR}_{item}_detail", lambda u=det: mt_pdf_lines(u)),
+                              cached(f"mt_pdf_{MT_YEAR}_{item}_summary", lambda u=summ: mt_pdf_lines(u)))
+            for code, h in parsed.items():
+                hd = code[:3]
+                if hd in units:
+                    us, where = [hd], None
+                elif re.fullmatch(r"00[1-7]", hd):
+                    us, where = [u for u in units_known if region_of[u] == hd[2]], "Region " + hd[2] + " (several HDs: see FWP)"
+                elif hd[0] in "1234567":
+                    us, where = [u for u in units_known if region_of[u] == hd[0]], "District " + hd + ": several HDs in Region " + hd[0] + " (see FWP)"
+                else:
+                    continue
+                desc = h["desc"]
+                archery = bool(re.search(r"ARCHERY", desc, re.I))
+                kind = "Mule deer" if re.search(r"\bMULE\b", desc) else "Whitetail" if re.search(r"\bWT\b", desc) else ""
+                tot = h.get("total") or [sum(r[1] for v in h["res"].values() for r in v), sum(r[2] for v in h["res"].values() for r in v)]
+                sumk = lambda k, i: sum(r[i] for r in h["res"].get(k, []))
+                key = label.split()[0][0] + label.split()[-1][0] + "-" + code + ("-" + kind[:2].lower() if kind else "")
+                note = re.sub(r"\b(MULE|WT|ARCHERY ONLY)\b", "", desc).strip(" ()") or None
+                hunts[key] = {
+                    "num": code, "name": label + (" (" + kind.lower() + ")" if kind else ""), "w": "archery" if archery else "rifle",
+                    "method": "Archery only" if archery else "Any legal weapon", "dates": [],
+                    "legal": ("Antlerless " + (kind.lower() or SPECIES_WORD[sp])) if " B " in " " + label + " " else (kind or SPECIES_WORD[sp].capitalize()) + ": see FWP regulations",
+                    "who": None, "category": None, "permits": h.get("quota"), "units": us, "where": where,
+                    "notes": ['FWP lists this as "' + note + '"'] if note else [], "url": MYFWP + "/fwpPub/drawingStatistics",
+                    "draw": {"year": MT_YEAR, "apps": tot[0], "drew": tot[1], "odds": round(min(1, tot[1] / tot[0]), 4) if tot[0] else None,
+                             "resApps": sumk("res", 1), "resDrew": sumk("res", 2), "nrApps": sumk("nr", 1), "nrDrew": sumk("nr", 2)},
+                    "points": {k: h["res"][k] for k in ("res", "nr") if k in h["res"]}, "last": None}
+                for u in us:
+                    units[u]["hunts"].append(key)
+        out[sp] = {"year": MT_YEAR, "agency": "FWP", "drawWord": "Permit and B license", "noGeneral": True,
+                   "pointsWord": "bonus points", "links": MT_LINKS, "units": units, "hunts": hunts}
+    return out
+
+
+SPECIES_WORD = {"elk": "elk", "deer": "deer"}
+
+
 # ---------------------------------------------------------------- flags
 
 FLAG_PATTERNS = [
@@ -405,6 +536,9 @@ def build(codes=None):
             elif st == "id":
                 for sp, r in id_build_all(datas).items():
                     write(f"id-{sp}-regs", r)
+            elif st == "mt":
+                for sp, r in mt_build_all(datas).items():
+                    write(f"mt-{sp}-regs", r)
         except Exception as e:  # agency site down: keep the last files
             print(f"  WARNING: {st} seasons and rules not rebuilt, keeping the existing files:", e)
 

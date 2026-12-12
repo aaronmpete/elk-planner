@@ -116,7 +116,8 @@ function start(S) {
     u.publicShare = l.all; u.stateShare = l.state; u.trustShare = l.trust; u.wildShare = l.wildlife;
     if (l.ay) u.accessYes = l.ay;
   });
-  if (LAND) C.notes = C.notes.map(([b, t]) => b === 'Public land' ? [b, 'is the share of each ' + C.unitWord + ' that is federal land open to hunting (Forest Service, BLM, Bureau of Reclamation, Fish and Wildlife Service; Esri USA Federal Lands) or state land: state trust land (' + (C.name === 'Idaho' ? 'Idaho Department of Lands endowment land' : 'Washington DNR land') + ') and ' + (C.name === 'Idaho' ? 'IDFG' : 'WDFW') + ' land, from the USGS Protected Areas Database (PAD-US 4.1), leaving out land it marks closed to the public and state parks. Overlaps count once. The Federal land and State land columns split it. Some public parcels have no legal access, and some state land has its own rules or closures.'] : [b, t]);
+  const AG = { Idaho: { trust: 'Idaho Department of Lands endowment land', fw: 'IDFG' }, Washington: { trust: 'Washington DNR land', fw: 'WDFW' }, Montana: { trust: 'Montana DNRC trust land', fw: 'FWP' } }[C.name] || { trust: 'state trust land', fw: 'state wildlife agency' };
+  if (LAND) C.notes = C.notes.map(([b, t]) => b === 'Public land' ? [b, 'is the share of each ' + C.unitWord + ' that is federal land open to hunting (Forest Service, BLM, Bureau of Reclamation, Fish and Wildlife Service; Esri USA Federal Lands) or state land: state trust land (' + AG.trust + ') and ' + AG.fw + ' land, ' + (C.name === 'Montana' ? 'from BLM\'s Surface Management Agency layer (all state land) and the USGS Protected Areas Database (FWP land).' : 'from the USGS Protected Areas Database (PAD-US 4.1), leaving out land it marks closed to the public and state parks.') + ' Overlaps count once. The Federal land and State land columns split it. Some public parcels have no legal access, and some state land has its own rules or closures.'] : [b, t]);
   const unitInfo = new Map(S.units.map((u) => [u.unit, u]));
   // Record-book counties (pipeline/records.py) and the top 10% of units for trophy share over 10 seasons,
   // all weapons pooled, among units with at least 30 antlered animals measured.
@@ -962,7 +963,7 @@ function start(S) {
       card('Success, ' + M + ', ' + W_SHORT[EP.win], r ? pct(r.success, '.1%') : '—', r ? rankText(rankOf(r, 'success')) + (st != null ? '. Statewide ' + pct(st, '.1%') + '.' : '') : 'No ' + M + ' reports in this window.'),
       card(TROPHY_M + ' per hunter', r ? pct(r.sixSucc, '.1%') : '—', r ? rankText(rankOf(r, 'sixSucc')) : '—'),
       card('Hunters per year', r ? comma(r.hunters) : '—', r ? (r.density != null ? d3.format(r.density < 1 ? '.2f' : '.1f')(r.density) + ' per sq mi' + (info.publicShare ? ' (' + d3.format(r.density / info.publicShare < 1 ? '.2f' : '.1f')(r.density / info.publicShare) + ' per sq mi of public land)' : '') + '. ' : '') + (r.elk >= 100 ? comma(Math.round(r.elk)) : fmt('elk', r.elk)) + ' ' + SP.plural + ' taken a year' + (r.daysPer != null ? ', ' + fmt('daysPer', r.daysPer) + ' days per ' + SP.singular : '') : '—'),
-      card('Public land', pct(info.publicShare), (info.stateShare != null ? pct(info.fedShare) + ' federal, ' + pct(info.stateShare) + ' state (' + pct(info.trustShare) + ' trust land, ' + pct(info.wildShare) + ' ' + (C.name === 'Idaho' ? 'IDFG' : 'WDFW') + ').' : 'Federal land open to hunting.') + (pubFlag(info.publicShare) ? ' Under your ' + EP.pub + '% flag.' : '')));
+      card('Public land', pct(info.publicShare), (info.stateShare != null ? pct(info.fedShare) + ' federal, ' + pct(info.stateShare) + ' state (' + pct(info.trustShare) + ' trust land, ' + pct(info.wildShare) + ' ' + AG.fw + ').' : 'Federal land open to hunting.') + (pubFlag(info.publicShare) ? ' Under your ' + EP.pub + '% flag.' : '')));
     // flags and Access Yes!
     drawFlags();
     drawAccess(info);
@@ -1007,7 +1008,7 @@ function start(S) {
 
   // ---------- seasons and rules (pipeline/regs.py): general seasons, draw hunts, agency links ----------
   const regsUrl = dataUrl.replace('.json', '-regs.json');
-  let REGS = null, regsP = null, ruleTab = EP.mode === 'd' ? 'd' : 'g';
+  let REGS = null, regsP = null, ruleTab = EP.mode === 'd' ? 'd' : null;
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const day = (iso) => { const [y, m, d] = iso.split('-').map(Number); return { y, m, d, t: MON[m - 1] + ' ' + d }; };
   const range = (a, b) => {
@@ -1021,6 +1022,19 @@ function start(S) {
     Object.fromEntries(C.weapons.map((w) => [w.key, w.label])));
   const whoText = (w) => !w || /open to all/i.test(w) ? 'All hunters' : w;
   const oneIn = (p) => p == null ? '—' : p <= 0 ? 'None drawn' : p >= 0.995 ? 'Everyone drew' : p >= 0.1 ? pct(p) : '1 in ' + comma(Math.round(1 / p));
+  // Odds at a given number of bonus/preference points, where the agency publishes them (Montana).
+  const MY = { res: 'res', pts: null };
+  try { const v = JSON.parse(localStorage.getItem('bgp-points') || 'null'); if (v && (v.res === 'res' || v.res === 'nr')) Object.assign(MY, v); } catch (e) { /* storage may be off */ }
+  const saveMy = () => { try { localStorage.setItem('bgp-points', JSON.stringify(MY)); } catch (e) { /* storage may be off */ } };
+  const oddsAt = (h, res, pts) => {
+    const rows = h.points && h.points[res];
+    if (!rows || !rows.length || pts == null) return null;
+    let r = rows.filter((x) => x[0] <= pts).pop();
+    const exact = r && r[0] === pts;
+    if (!r) r = rows[0];
+    return r[1] ? { odds: r[2] / r[1], at: r[0], apps: r[1], drew: r[2], exact } : null;
+  };
+  const pointsLine = (h, res) => (h.points && h.points[res] || []).filter((x) => x[1] >= 3).slice(0, 12).map((x) => x[0] + ' pts ' + (x[1] ? (x[2] / x[1] >= 0.995 ? '100%' : x[2] / x[1] > 0 && x[2] / x[1] < 0.01 ? '<1%' : pct(x[2] / x[1])) : '—')).join(' · ');
   const loadRegs = () => regsP || (regsP = fetch(regsUrl).then((x) => x.ok ? x.json() : null).catch(() => null).then((d) => { REGS = d; return d; }));
   function weaponGroups(list, wOf) {
     const order = [EP.method, ...C.weapons.map((w) => w.key), 'archery', 'muzzleloader', 'modern', 'rifle', ''];
@@ -1043,10 +1057,11 @@ function start(S) {
       return;
     }
     const R = REGS, ru = R.units[EP.sel] || { general: [], hunts: [] };
+    if (!ruleTab) ruleTab = R.noGeneral ? 'd' : 'g';
     const hunts = ru.hunts.map((k) => R.hunts[k]).filter(Boolean);
     const drawName = R.drawWord + 's';
     const tabs = el('span', { class: 'ep-seg', role: 'group', 'aria-label': 'Season type' });
-    [['g', 'General seasons' + (R.agency === 'WDFW' ? ' (over the counter)' : '') + ' · ' + ru.general.length], ['d', drawName + ' (draw) · ' + hunts.length]].forEach(([v, t]) => {
+    [['g', 'General seasons' + (R.agency === 'WDFW' ? ' (over the counter)' : '') + (R.noGeneral ? '' : ' · ' + ru.general.length)], ['d', drawName + ' (draw) · ' + hunts.length]].forEach(([v, t]) => {
       const b = el('button', { type: 'button', class: ruleTab === v ? 'on' : null, 'aria-pressed': String(ruleTab === v), text: t });
       b.addEventListener('click', () => { ruleTab = v; drawRules(); });
       tabs.append(b);
@@ -1057,7 +1072,8 @@ function start(S) {
       // Idaho zone tag facts stay at the top (draw odds for nonresidents, caps).
       const keep = (U_.items || []).filter(([a]) => !/legal/i.test(a));
       if (keep.length) body.append(el('dl', { class: 'ep-dl' }, ...keep.flatMap(([a, b]) => [el('dt', { text: a }), el('dd', { text: b })])));
-      if (!ru.general.length) body.append(el('p', { text: 'No general ' + SP.singular + ' season in this ' + lu + ' in ' + R.year + '. Check the draw hunts.' }));
+      if (R.noGeneral) body.append(el('p', {}, 'General season dates and legal ' + SP.plural + ' for this ' + lu + ' aren\'t loaded here yet: see ', ru.url ? el('a', { href: ru.url, target: '_blank', rel: 'noopener', text: R.agency + '\'s hunting guide for ' + U + ' ' + EP.sel }) : R.agency + '\'s regulations', '.'));
+      else if (!ru.general.length) body.append(el('p', { text: 'No general ' + SP.singular + ' season in this ' + lu + ' in ' + R.year + '. Check the draw hunts.' }));
       weaponGroups(ru.general, (s) => s.w).forEach(([w, ss]) => {
         body.append(el('h3', { text: WLABEL[w] || cap(ss[0].method || 'Other') }));
         const tb = el('tbody', {}, ...ss.map((s) => el('tr', {},
@@ -1072,8 +1088,10 @@ function start(S) {
       if (!hunts.length) body.append(el('p', { text: 'No ' + drawName.toLowerCase() + ' for ' + SP.plural + ' cover this ' + lu + ' in ' + R.year + '.' }));
       else body.append(el('p', { class: 'ep-cap', text: R.agency === 'WDFW'
         ? 'Draw odds are last season\'s permits ÷ applications for the same hunt (' + (R.year - 1) + '). Washington\'s draw is weighted by your points, so your own odds can be well above or below that. Success is the share of permit holders who reported a kill.'
+        : R.agency === 'FWP' ? 'Draw odds are applicants who drew in FWP\'s ' + R.year + ' drawing, overall and for nonresidents. Under each hunt: the share who drew at each bonus-point level (residents), from FWP\'s detailed bonus-point statistics.'
         : 'Draw odds are first-choice applicants who drew in the ' + R.year + ' draw, overall and for residents and nonresidents. Success is from the ' + (R.year - 1) + ' season.' }));
       const UPTS = hunts.some((h) => h.last && h.last.p4 != null);
+      const HDATES = hunts.some((h) => h.dates && h.dates.length), HSUCC = hunts.some((h) => h.last);
       if (UPTS) body.append(el('p', { class: 'ep-cap', text: '4+ pt and 5+ pt are shares of the bucks taken in ' + (R.year - 1) + ', in WDFW\'s harvest-report point classes (4+ counts the 4 and 5+ classes).' }));
       weaponGroups(hunts, (h) => h.w).forEach(([w, hs]) => {
         body.append(el('h3', { text: WLABEL[w] || cap(hs[0].method || 'Other') }));
@@ -1085,17 +1103,18 @@ function start(S) {
           const tr = el('tr', {},
             el('td', { class: 'l nowrap' }, starBtn(huntItem(h), true), h.url ? el('a', { href: h.url, target: '_blank', rel: 'noopener', text: h.num }) : h.num),
             el('td', { class: 'l' }, el('b', { text: h.name }), h.category ? el('div', { class: 'ep-sub', text: h.category }) : null),
-            el('td', { class: 'l nowrap', text: ranges(h.dates) }),
+            HDATES ? el('td', { class: 'l nowrap', text: ranges(h.dates) }) : null,
             el('td', { class: 'l', text: (h.legal || '—') + (h.who && !/open to all/i.test(h.who) ? ' · ' + h.who : '') }),
             el('td', { text: h.permits != null ? comma(h.permits) : '—' }),
             el('td', {}, el('b', { text: odds }), oddsSub ? el('div', { class: 'ep-sub', text: oddsSub }) : null),
-            el('td', { text: l && l.success != null ? pct(l.success) : '—' }),
+            HSUCC ? el('td', { text: l && l.success != null ? pct(l.success) : '—' }) : null,
             ...(UPTS ? [el('td', {}, l && l.p4 != null ? ptCell(l.p4, l.p4n, l.bucks) : '—'), el('td', {}, l && l.p5 != null ? ptCell(l.p5, l.p5n, l.bucks) : '—')] : []));
           tb.append(tr);
-          const extra = [h.units && h.units.length > 1 ? cap(Us) + ': ' + h.units.join(', ') : '', h.where || ''].filter(Boolean);
-          if (extra.length || (h.notes && h.notes.length)) tb.append(el('tr', { class: 'ep-rsub' }, el('td', {}), el('td', { class: 'l', colspan: UPTS ? 8 : 6 }, extra.length ? el('div', { text: extra.join('. ') }) : null, noteList(h.notes))));
+          const extra = [h.units && h.units.length > 1 ? cap(Us) + ': ' + h.units.join(', ') : '', h.where || '',
+            h.points && h.points.res ? 'Residents by bonus points: ' + pointsLine(h, 'res') : '', h.points && h.points.nr && pointsLine(h, 'nr') ? 'Nonresidents: ' + pointsLine(h, 'nr') : ''].filter(Boolean);
+          if (extra.length || (h.notes && h.notes.length)) tb.append(el('tr', { class: 'ep-rsub' }, el('td', {}), el('td', { class: 'l', colspan: (UPTS ? 8 : 6) - (HDATES ? 0 : 1) - (HSUCC ? 0 : 1) }, extra.length ? el('div', { text: extra.join('. ') }) : null, noteList(h.notes))));
         });
-        body.append(el('div', { class: 'ep-tablewrap' }, el('table', { class: 'ep-rtable' }, el('thead', {}, el('tr', {}, ...['Hunt', 'Name', 'Dates', 'Legal ' + SP.plural, 'Permits ' + R.year, 'Draw odds', 'Success', ...(UPTS ? ['4+ pt bucks', '5+ pt bucks'] : [])].map((t, i) => el('th', { class: i < 4 ? 'l' : null, text: t })))), tb)));
+        body.append(el('div', { class: 'ep-tablewrap' }, el('table', { class: 'ep-rtable' }, el('thead', {}, el('tr', {}, ...['Hunt', 'Name', HDATES ? 'Dates' : null, 'Legal ' + SP.plural, 'Permits ' + R.year, 'Draw odds', HSUCC ? 'Success' : null, ...(UPTS ? ['4+ pt bucks', '5+ pt bucks'] : [])].filter(Boolean).map((t, i) => el('th', { class: i < (HDATES ? 4 : 3) ? 'l' : null, text: t })))), tb)));
       });
     }
     const links = [ru.url ? { t: R.agency + ' page for ' + U + ' ' + EP.sel, url: ru.url } : null, ...(R.links || [])].filter(Boolean);
@@ -1318,6 +1337,7 @@ function start(S) {
       nr: h.draw && h.draw.nrApps ? Math.min(1, (h.draw.nrDrew || 0) / h.draw.nrApps) : null,
       apps: h.draw ? h.draw.apps : h.last ? h.last.apps : null, success: succ, combo: odds != null && succ != null ? odds * succ : null,
       start: (h.dates[0] || [''])[0],
+      mine: (() => { const o = oddsAt(h, MY.res, MY.pts); return o ? o.odds : null; })(), mineAt: oddsAt(h, MY.res, MY.pts),
       bucks: h.last && h.last.bucks != null ? h.last.bucks : null, p4: h.last ? h.last.p4 ?? null : null, p5: h.last ? h.last.p5 ?? null : null,
       p4n: h.last ? h.last.p4n || 0 : 0, p5n: h.last ? h.last.p5n || 0 : 0,
       p4s: h.last && h.last.p4 != null ? h.last.p4 + (h.last.p4n || 0) / 1e5 : null, p5s: h.last && h.last.p5 != null ? h.last.p5 + (h.last.p5n || 0) / 1e5 : null };
@@ -1341,6 +1361,9 @@ function start(S) {
     const R = REGS, word = R.drawWord.toLowerCase() + 's';
     const all = huntRows();
     const PTS = all.some((r) => r.p4 != null);
+    const BYPTS = all.some((r) => r.h.points);
+    const ptsIn = el('input', { type: 'number', min: 0, max: 40, step: 1, class: 'dash-select ep-ptsin', value: MY.pts == null ? '' : MY.pts, placeholder: 'e.g. 3', 'aria-label': 'Your bonus points' });
+    ptsIn.addEventListener('change', () => { const v = ptsIn.value === '' ? null : Math.max(0, Math.round(+ptsIn.value)); MY.pts = isNaN(v) ? null : v; saveMy(); if (MY.pts != null) { PF.sort = 'mine'; PF.dir = 'desc'; } drawPermits(); });
     const rows = all.filter((r) => (!PF.w || (PF.w === 'x' ? !r.w : r.w === PF.w)) && (!PF.sex || r.sex === PF.sex || (PF.sex !== 'a' && r.sex === 'a')) && (!PF.open || r.open)
       && (!PF.pts || (PF.pts === '4' ? r.p4n > 0 : r.p5n > 0)) && (!PF.unit || r.h.units.includes(PF.unit)) && (!PF.q || (r.name + ' ' + r.num + ' ' + r.units).toLowerCase().includes(PF.q.toLowerCase())));
     sortRows(rows, PF.sort, PF.dir);
@@ -1361,6 +1384,8 @@ function start(S) {
     const controls = el('div', { class: 'ep-controls' },
       ctl('Weapon', seg2(wOpts, PF.w, (v) => { PF.w = v; }, 'Weapon')),
       ctl(cap(SP.male) + ' or ' + SP.females.replace(/s$/, ''), seg2([['', 'Any'], ['m', cap(SP.males)], ['f', cap(SP.females)]], PF.sex, (v) => { PF.sex = v; }, 'Legal animal')),
+      BYPTS ? ctl('You apply as', seg2([['res', 'Resident'], ['nr', 'Nonresident']], MY.res, (v) => { MY.res = v; saveMy(); }, 'Residency')) : null,
+      BYPTS ? ctl('Your ' + (R.pointsWord || 'points'), ptsIn) : null,
       PTS ? ctl('Bucks taken, ' + (R.year - 1) + ' harvest report', seg2([['', 'Any'], ['4', '4+ pt'], ['5', '5+ pt']], PF.pts, (v) => { PF.pts = v; }, 'Point class of bucks taken')) : null,
       ctl(cap(U), unitSel), ctl('Search', q),
       el('label', { class: 'ep-check' }, openCb, ' Open to all hunters only (hide master hunter, youth, senior, disabled and other restricted hunts)'));
@@ -1379,6 +1404,7 @@ function start(S) {
       { f: 'permits', t: 'Permits ' + R.year, v: (r) => r.permits != null ? comma(r.permits) : '—' },
       { f: 'apps', t: R.agency === 'WDFW' ? 'Applied ' + (R.year - 1) : 'Applied ' + R.year, v: (r) => r.apps != null ? comma(r.apps) : '—' },
       { f: 'odds', t: 'Draw odds', v: (r) => el('b', { text: oneIn(r.odds) }) },
+      BYPTS && MY.pts != null && { f: 'mine', t: 'Your odds (' + (MY.res === 'res' ? 'resident' : 'nonresident') + ', ' + MY.pts + ' pts)', v: (r) => r.mineAt ? el('span', {}, el('b', { text: oneIn(r.mine) }), el('div', { class: 'ep-sub', text: (r.mineAt.exact ? '' : 'at ' + r.mineAt.at + ' pts: ') + comma(r.mineAt.drew) + ' of ' + comma(r.mineAt.apps) })) : '—' },
       all.some((r) => r.nr != null) && { f: 'nr', t: 'Nonresident odds', v: (r) => oneIn(r.nr) },
       { f: 'success', t: 'Success ' + (R.year - 1), v: (r) => r.success != null ? pct(r.success) : '—' },
       PTS && { f: 'p4s', t: '4+ pt bucks', v: (r) => ptCell(r.p4, r.p4n, r.bucks) },
@@ -1402,6 +1428,7 @@ function start(S) {
       controls,
       el('p', { class: 'ep-note', text: R.agency === 'WDFW'
         ? 'Washington\'s special permits are drawn each spring, and you apply by hunt number. Draw odds here are ' + (R.year - 1) + ' permits ÷ applications for the same hunt, so they show how crowded a hunt is, not your own chance: the draw is weighted by your points. Success is the share of ' + (R.year - 1) + ' permit holders who reported a kill. Odds × success is a rough chance of drawing and then filling the tag.' + (PTS ? ' 4+ pt and 5+ pt bucks are shares of the bucks permit holders reported taking in ' + (R.year - 1) + ', in WDFW\'s harvest-report point classes (1, 2, 3, 4 and 5+ points; 4+ counts the 4 and 5+ classes). Many hunts took only a few bucks, so one buck swings these a lot.' : '')
+        : R.agency === 'FWP' ? 'Montana\'s deer and elk permits are drawn in April and B licenses in June; you apply by permit number. Draw odds are the share of applicants who drew in FWP\'s ' + R.year + ' drawing. Enter your bonus points to see the share who drew at your level (where no one applied with exactly your points, the nearest lower level is used). B licenses are antlerless. Permit seasons and legal animals vary: check FWP\'s regulations.'
         : 'Idaho\'s controlled hunts are drawn each June; you apply by hunt number. Draw odds are the share of first-choice applicants who drew in the ' + R.year + ' draw (nonresidents shown separately). Success is from the ' + (R.year - 1) + ' season. Odds × success is a rough chance of drawing and then filling the tag.' }),
       el('div', { class: 'ep-kpis' },
         el('div', { class: 'ep-card' }, el('p', { class: 'ep-kl', text: cap(word) + ' shown' }), el('div', { class: 'ep-big', text: comma(rows.length) }), el('div', { class: 'ep-sub', text: comma(d3.sum(rows, (r) => r.permits || 0)) + ' permits in ' + R.year })),
