@@ -22,6 +22,8 @@ if __name__ == "__main__":
     codes = sys.argv[1:] or STATES
     for code in codes:
         importlib.import_module(code).build()
+    import land
+    land.build(codes)   # state land and Access Yes!; keeps the last files if a source is down
     import migration
     try:
         migration.build(codes)

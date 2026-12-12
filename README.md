@@ -22,6 +22,7 @@ pipeline/              Python scripts that build site/data/
   summary.py           writes data/states.json for the home page
   migration.py         USGS ungulate migration maps laid over each planner's units (see below)
   regs.py              seasons, rules and draw hunts for each unit (see below)
+  land.py              state land and Idaho Access Yes! for each unit (see below)
 .github/workflows/     refresh-data.yml rebuilds the data on a schedule and commits it
 ```
 
@@ -85,6 +86,25 @@ Unit pages show these under "Seasons and rules", with a switch between general s
 The planner pages have the same switch in the header: the draw view ranks every hunt by draw odds,
 success and odds × success, with a map of the easiest draw in each unit. If an agency can't be reached,
 the build keeps the last files.
+
+## State land, access and flags
+
+`pipeline/land.py` writes `site/data/land-<st>.json`: each unit's share of federal land, state trust land
+(WA DNR, Idaho Dept. of Lands), state wildlife-agency land (WDFW, IDFG) and all of it together, from
+PAD-US 4.1 (land marked closed to the public and state parks left out) and the same Esri federal layer.
+Idaho units also list Access Yes! properties open for big game, from IDFG's public Access Yes! layer
+(its GIS server, gisportal-idfg.idaho.gov). The planner's "Public land" is then federal + state, with
+Federal land and State land columns beside it.
+
+`regs.py` adds `flags` to each unit: chronic wasting disease rules, closed areas and motor vehicle rules,
+in the agency's own words from the season notes. Washington's CWD rules aren't in its season table,
+so Region 1 GMUs (100-series) get WDFW's 2025 CWD rule text; update `add_flags` if WDFW changes them.
+
+Idaho deer units carry the nonresident general-tag draw results (`nrDraw`, first choice, regular and
+whitetail tags) read from IDFG's draw PDF (`NR_DRAW_YEAR` in `states/id.py`).
+
+Washington odds by preference points aren't shown: WDFW's per-point drawing results stopped being
+published in 2021, so the draw view shows permits ÷ applications and explains the points system.
 
 ## Shortlist, compare and deadlines
 

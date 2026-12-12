@@ -344,9 +344,43 @@ def id_build_all(datas):
     return out
 
 
+# ---------------------------------------------------------------- flags
+
+FLAG_PATTERNS = [
+    ("cwd", "Chronic wasting disease rules", r"chronic wasting|\bCWD\b"),
+    ("closed", "Closed areas", r"\bclosed\b"),
+    ("vehicle", "Motor vehicle restrictions", r"motori[sz]ed|motor vehicle|vehicle restrict"),
+]
+# Washington's CWD rules aren't in its season table. WDFW (2025 rules): harvested deer, elk and moose must be
+# tested in any WDFW region where CWD has been found (Region 1 so far: the 100-series GMUs), carcasses may
+# not leave Region 1 whole, and baiting is banned in GMUs 124, 127 and 130.
+WA_CWD_URL = "https://wdfw.wa.gov/species-habitats/diseases/chronic-wasting/info-for-hunters"
+
+
+def add_flags(st, units, hunts):
+    """Per unit: [{k, t, notes: [the agency's own wording]}] for CWD rules, closed areas and vehicle rules."""
+    for u, x in units.items():
+        texts = [n for s in x["general"] for n in (s.get("notes") or [])] + [s["where"] for s in x["general"] if s.get("where")]
+        texts += [n for k in x["hunts"] for n in (hunts[k].get("notes") or [])]
+        flags = []
+        for k, t, pat in FLAG_PATTERNS:
+            hits = []
+            for n in texts:
+                if re.search(pat, n, re.I) and n not in hits:
+                    hits.append(n)
+            if hits:
+                flags.append({"k": k, "t": t, "notes": hits[:3]})
+        if st == "wa" and re.fullmatch(r"1\d\d", u) and not any(f["k"] == "cwd" for f in flags):
+            flags.insert(0, {"k": "cwd", "t": "Chronic wasting disease rules", "url": WA_CWD_URL, "notes": [
+                "CWD has been found in WDFW Region 1. Deer, elk and moose taken here must be tested, and whole carcasses may not leave Region 1."
+                + (" Baiting is banned in this GMU." if u in ("124", "127", "130") else "")]})
+        x["flags"] = flags
+
+
 # ---------------------------------------------------------------- build
 
 def write(name, data):
+    add_flags(name[:2], data["units"], data["hunts"])
     data = {"built": datetime.date.today().isoformat(), **data}
     path = os.path.join(SITE_DATA, name + ".json")
     with open(path, "w") as f:
