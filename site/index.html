@@ -22,6 +22,22 @@
 .bar i { display: block; height: 8px; border-radius: 4px; background: var(--series-1); }
 .bar span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
 .soon { border-style: dashed; grid-template-columns: 1fr; color: var(--color-fg-muted); font-size: 15px; }
+.west { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: 18px 18px 12px; margin: 0 0 16px; position: relative; }
+.west svg { display: block; width: 100%; height: auto; max-height: 660px; margin: 0 auto; }
+.west .key { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; color: var(--color-fg-muted); margin: 6px 2px 0; }
+.west .key i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px; margin-right: 6px; }
+.west .live-sw { background: var(--spruce-2); }
+.west .soon-sw { background: var(--color-bg); box-shadow: inset 0 0 0 1.5px var(--color-border-line); }
+.west a.st path.fill { fill: var(--spruce-2); transition: fill .15s; }
+.west a.st:hover path.fill, .west a.st:focus path.fill { fill: var(--spruce); }
+.west a.st:focus { outline: none; }
+.west a.st:focus-visible path.edge { stroke: var(--blaze); stroke-width: 4; }
+.west .lbl { font-family: var(--font-cond); font-weight: 700; pointer-events: none; text-anchor: middle; }
+.west .lbl-live { fill: #fff; font-size: 20px; }
+.west .lbl-soon { fill: var(--color-fg-muted); font-size: 15px; font-weight: 600; }
+.west .sub { font-family: var(--font-sans); font-weight: 600; font-size: 12px; }
+.west .tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover);
+  border-radius: var(--cds-radius); padding: 9px 11px; font-size: 13px; line-height: 1.45; white-space: nowrap; z-index: 2; }
 .home .ep-foot { margin-top: 28px; }
 </style>
 </head>
@@ -29,6 +45,7 @@
 <div class="ep-wrap home">
   <h1>Big game planner</h1>
   <p class="lede">Twenty years of general-season elk harvest data, unit by unit. Rank units by hunter success, trophy bulls, draw odds and public land, then dig into any unit's trend.</p>
+  <section class="west" aria-label="Map of western states"><div id="west"></div><p class="key"><span><i class="live-sw"></i>Planner ready: tap a state to open it</span><span><i class="soon-sw"></i>On the way</span></p></section>
   <div class="states" id="states"><p class="ep-loading">Loading states…</p></div>
   <p class="ep-foot">Figures come from each state's wildlife agency. They are estimates from hunter reports, and seasons change every year, so check current regulations before you apply or hunt.</p>
 </div>
@@ -37,6 +54,49 @@
 {
   const box = document.getElementById('states');
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+  // ---------- map of the West ----------
+  const westBox = document.getElementById('west');
+  Promise.all([fetch('data/west.json').then((r) => r.json()), fetch('data/states.json').then((r) => r.json())]).then(([west, states]) => {
+    const live = new Map(states.map((s) => [s.code, s]));
+    const W = 1000, H = 760;
+    const proj = d3.geoConicConformal().parallels([33, 45]).rotate([111, 0]).fitExtent([[10, 10], [W - 10, H - 10]], west);
+    const path = d3.geoPath(proj);
+    const svg = d3.select(westBox).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img')
+      .attr('aria-label', 'Map of the western states. Planners are ready for ' + states.map((s) => s.name).join(' and ') + '.');
+    const tip = d3.select(westBox.parentNode).append('div').attr('class', 'tip').style('display', 'none');
+    const soon = west.features.filter((f) => !live.has(f.properties.code));
+    svg.append('g').selectAll('path').data(soon).join('path').attr('d', path)
+      .style('fill', 'var(--color-bg)').style('stroke', 'var(--color-border-line)').style('stroke-width', 1.5);
+    const fmt = d3.format('.1%');
+    for (const f of west.features.filter((f) => live.has(f.properties.code))) {
+      const s = live.get(f.properties.code);
+      const a = svg.append('a').attr('class', 'st').attr('href', s.code + '/').attr('aria-label', 'Open the ' + s.name + ' elk planner');
+      a.append('path').attr('class', 'fill').attr('d', path(f));
+      a.append('g').selectAll('path').data(s.mesh).join('path').attr('d', path)
+        .style('fill', 'none').style('stroke', '#fff').style('stroke-opacity', 0.28).style('stroke-width', 0.6).style('pointer-events', 'none');
+      a.append('path').attr('class', 'edge').attr('d', path(f)).style('fill', 'none').style('stroke', 'var(--spruce)').style('stroke-width', 2);
+      a.on('pointermove', (ev) => {
+        tip.style('display', null).html('');
+        tip.append('div').append('b').text(s.name + ' elk');
+        tip.append('div').text(s.units + ' ' + s.unitsWord + ', ' + (s.tagMode === 'draw' ? 'nonresident draw' : 'over-the-counter tags'));
+        Object.entries(s.success5).forEach(([w, v]) => tip.append('div').text(w + ': ' + (v == null ? '—' : fmt(v)) + ' success'));
+        const [x, y] = d3.pointer(ev, westBox.parentNode);
+        const tw = tip.node().offsetWidth;
+        tip.style('left', Math.max(0, Math.min(x + 14, westBox.parentNode.clientWidth - tw)) + 'px').style('top', Math.max(0, y - 90) + 'px');
+      }).on('pointerleave', () => tip.style('display', 'none'));
+    }
+    const lab = svg.append('g');
+    for (const f of west.features) {
+      const isLive = live.has(f.properties.code);
+      let [x, y] = path.centroid(f);
+      if (f.properties.code === 'id') y += 40;
+      if (f.properties.code === 'ca') x -= 18;
+      const t = lab.append('text').attr('class', 'lbl ' + (isLive ? 'lbl-live' : 'lbl-soon')).attr('x', x).attr('y', y);
+      t.append('tspan').attr('x', x).text(f.properties.name);
+      if (!isLive) t.append('tspan').attr('class', 'sub').attr('x', x).attr('dy', 17).text('Coming');
+    }
+  }).catch(() => { westBox.replaceChildren(el('p', 'ep-err', 'The map didn’t load. Reload the page to try again.')); });
   fetch('data/states.json').then((r) => r.json()).then((states) => {
     box.replaceChildren();
     const maxS = d3.max(states.flatMap((s) => Object.values(s.success5).filter((v) => v != null))) || 0.2;
