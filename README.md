@@ -20,6 +20,7 @@ pipeline/              Python scripts that build site/data/
   pages.py             writes the per-planner pages and _redirects
   states/id.py         Idaho: builds from pipeline/seed/idaho_seed.json (see below)
   summary.py           writes data/states.json for the home page
+  migration.py         USGS ungulate migration maps laid over each planner's units (see below)
 .github/workflows/     refresh-data.yml rebuilds the data on a schedule and commits it
 ```
 
@@ -37,6 +38,32 @@ Downloads are cached in `pipeline/.cache/`. Delete that folder to force fresh da
 
 Workers & Pages → Create → Pages → Connect to Git → pick this repo. Framework preset: **None**,
 build command: **(empty)**, build output directory: **`site`**. Every push to `main` redeploys.
+
+## Migration maps (USGS)
+
+`pipeline/migration.py` downloads the USGS Corridor Mapping Team's *Ungulate Migrations of the Western
+United States* data releases (ScienceBase, volumes 1–6, about 525 MB of zips, cached in
+`pipeline/.cache/usgs/`) and keeps the elk and mule deer winter ranges, migration corridors (low,
+medium and high use) and stopovers that touch each planner's units. A deer planner gets the mule deer
+herds. `build.py` runs it after the state scripts, and it finds new volumes by searching ScienceBase,
+so the scheduled refresh picks them up. Run it alone with `python pipeline/migration.py [wa id]`.
+
+It writes two files per planner:
+
+| file | what it holds |
+| --- | --- |
+| `<st>-<species>-migration.json` | `herds` (name, home states, volume, ScienceBase link, which map types exist) and `units`: per unit the herds in it (`w`/`c`/`s` = share of the unit that is that herd's winter range, corridor, stopover) and the unit totals `winter`, `corridor`, `high` (high-use corridor), `stopover`, `wc` (winter range or corridor) |
+| `<st>-<species>-migration-map.json` | the habitat polygons near the state as GeoJSON (`h` herd index, `t` type, `l` corridor use level 1–3), for the unit page's satellite map |
+
+The planner adds a migration filter and a "Winter range or corridor" column, the unit pages add a
+Migration section and a map layer. If either file is missing, the page works as before.
+
+Notes: a herd counts for a unit once its mapped habitat covers 1 km² of it (`MIN_KM2`). Shares use the
+simplified unit outlines in the data files. Line files (single animals' routes) are skipped; volume 5
+names the Owyhee elk corridor polygons "migration routes", and those count as corridors. Where a herd
+is mapped in two volumes (Washington's Wenatchee mule deer, volumes 3 and 4), the newer one is used.
+Whitetail herds (Washington's Selkirk) and annual-range files are left out. If ScienceBase can't be
+reached, the build keeps the existing migration files.
 
 ## Caching
 

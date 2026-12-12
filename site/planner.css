@@ -197,3 +197,14 @@ a { color: inherit; }
 }
 @media print { .ep-tablewrap { max-height: none; overflow: visible; } .band { background: none; color: #000; } }
 .ep-leaflet svg { width: auto; max-width: none; border-radius: 0; display: inline; }
+
+/* Migration (USGS Corridor Mapping Team) */
+:root { --mig: #1E88E5; }
+.ep-tip .ep-migtip { color: var(--mig); }
+.ep-migcard .ep-take { margin: 4px 0 6px; }
+.ep-migcard td a { white-space: nowrap; }
+.ep-miglegend { background: rgba(20, 28, 24, .82); color: #fff; padding: 8px 10px; border-radius: 6px; font: 12px/1.5 var(--font-sans); max-width: 210px; }
+.ep-miglegend b { display: block; margin-bottom: 3px; }
+.ep-miglegend span { display: block; }
+.ep-miglegend i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 6px; vertical-align: -2px; opacity: .85; }
+@media (max-width: 600px) { .ep-miglegend { font-size: 11px; padding: 6px 8px; max-width: 170px; } }

@@ -4,7 +4,7 @@ import json
 import os
 import time
 
-from common import ROOT, SITE_DATA
+from common import ROOT, SITE_DATA, planner_files
 
 SITE = os.path.join(ROOT, "site")
 PAGE = """<!DOCTYPE html>
@@ -34,7 +34,7 @@ OLD = {"wa": "/washington/elk/", "id": "/idaho/elk/"}
 def build():
     v = time.strftime("%Y%m%d%H%M")
     made = []
-    for path in sorted(glob.glob(os.path.join(SITE_DATA, "*-*.json"))):
+    for path in planner_files():
         code = os.path.basename(path)[:-5]
         with open(path) as f:
             C = json.load(f)["config"]

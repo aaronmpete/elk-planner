@@ -29,6 +29,14 @@ HUNTABLE_AGENCIES = ("Forest Service", "Bureau of Land Management",
                      "Bureau of Reclamation", "Fish and Wildlife Service")
 
 
+def planner_files():
+    """site/data/<st>-<species>.json for every planner (not the -migration files beside them)."""
+    import glob
+    import re
+    return [p for p in sorted(glob.glob(os.path.join(SITE_DATA, "*-*.json")))
+            if re.fullmatch(r"[a-z]{2}-[a-z]+", os.path.basename(p)[:-5])]
+
+
 def get_json(url, params=None, tries=4):
     """GET a URL and parse JSON, retrying on network hiccups."""
     if params:
