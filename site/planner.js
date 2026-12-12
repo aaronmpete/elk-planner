@@ -68,6 +68,9 @@ function start(S) {
   const lu = U === U.toUpperCase() ? U : U.toLowerCase();
   const uname = (u) => U + ' ' + u + (unitInfo.get(u) && unitInfo.get(u).name ? ' ' + unitInfo.get(u).name : '');
   const cap = (s) => s[0].toUpperCase() + s.slice(1);
+  // Species wording: elk by default; deer and others set these in their config.
+  const SP = Object.assign({ key: 'elk', singular: 'elk', plural: 'elk', male: 'bull', males: 'bulls', females: 'cows', trophy: '6+', trophyPts: '6 or more points' }, C.species || {});
+  const MALES = cap(SP.males), FEMALES = cap(SP.females), TROPHY_M = SP.trophy + ' ' + SP.males;
 
   // ---------- state, kept in the URL hash so a view can be shared ----------
   const EP = { method: C.weapons[0].key, win: '5', tag: DRAW ? C.tagOptions[0] : '', zone: '', max: 0, pub: C.pubDefault, sort: DRAW ? 'combo' : 'success', dir: 'desc', zsort: 'success', zdir: 'desc', sel: C.defaultSel, res: 'nr' };
@@ -174,7 +177,7 @@ function start(S) {
 
   // ---------- labels and formats ----------
   const key = (k) => (k === 'draw' || k === 'combo') ? k + '_' + EP.tag : k;
-  const MLABEL = { combo: 'Draw odds × success', draw: 'Draw odds', success: 'Success', bullSucc: 'Bulls per hunter', sixSucc: '6+ bulls per hunter', six: '% bulls 6+ points', spike: 'Spikes', cowShare: 'Cows in harvest', publicShare: 'Public land', hunters: 'Hunters per year', elk: 'Elk per year' };
+  const MLABEL = { combo: 'Draw odds × success', draw: 'Draw odds', success: 'Success', bullSucc: MALES + ' per hunter', sixSucc: TROPHY_M + ' per hunter', six: '% ' + SP.males + ' ' + SP.trophy + ' points', spike: 'Spikes', cowShare: FEMALES + ' in harvest', publicShare: 'Public land', hunters: 'Hunters per year', elk: cap(SP.plural) + ' per year' };
   const label = (k) => MLABEL[k] || MLABEL[k.replace(/_.*/, '')] || k;
   const mapKey = () => MLABEL[EP.sort] ? key(EP.sort) : (ODDS() ? key('combo') : 'success');
   const fmt = (k, v) => v == null || isNaN(v) ? '—' : k === 'hunters' ? comma(Math.round(v)) : (k === 'elk' || k === 'daysPer') ? d3.format('.1f')(v)
@@ -201,7 +204,15 @@ function start(S) {
   document.title = C.title + ' | Big game planner';
   root.replaceChildren();
   const take = el('p', { class: 'ep-take', 'aria-live': 'polite' });
-  root.append(el('header', { class: 'band' }, el('p', { class: 'ep-crumb' }, el('a', { href: '../', text: 'Big game planner' }), ' / ' + C.name), el('h1', { text: C.title }), take));
+  const spTabs = el('nav', { class: 'ep-sptabs', 'aria-label': C.name + ' species' });
+  root.append(el('header', { class: 'band' }, el('p', { class: 'ep-crumb' }, el('a', { href: '/', text: 'Big game planner' }), ' / ' + C.name), el('h1', { text: C.title }), spTabs, take));
+  fetch('/data/nav.json').then((r) => r.json()).then((nav) => {
+    const st = nav.find((n) => n.slug === C.state);
+    if (!st || st.species.length < 2) return;
+    spTabs.replaceChildren(...st.species.map((x) => x.key === SP.key
+      ? el('span', { class: 'on', 'aria-current': 'page', text: x.name })
+      : el('a', { href: x.path, text: x.name })));
+  }).catch(() => {});
 
   const seg = (name, opts, cur, aria) => {
     const s = el('span', { class: 'ep-seg', role: 'group', 'aria-label': aria });
@@ -271,13 +282,13 @@ function start(S) {
 
   const card = (title, cap, body) => el('section', { class: 'ep-card' }, title, el('p', { class: 'ep-cap', text: cap }), body);
   const mapTitle = el('h2'), mapBox = el('div', { class: 'ep-map' });
-  root.append(card(mapTitle, 'Each ' + lu + ' is shaded by the score you\'re sorting by: darker green is better. Gray ' + Us + ' are filtered out or have no data for this weapon. The color scale is set by ' + Us + ' with 25+ hunters a year, so tiny ' + Us + ' with a lucky year don\'t wash out the rest. Orange outlines mark the top 5 (among ' + Us + ' with 25+ hunters a year). Red stripes mark ' + Us + ' under your public-land flag.' + (S.split ? ' The thin dark line marks the ' + C.tagOptions.join(' / ') + ' tag split.' : '') + ' Point at a ' + lu + ' for its numbers; tap one to chart it.', mapBox));
+  root.append(card(mapTitle, 'Each ' + lu + ' is shaded by the score you\'re sorting by: darker green is better. Gray ' + Us + ' are filtered out or have no data for this weapon. The color scale is set by ' + Us + ' with 25+ hunters a year, so tiny ' + Us + ' with a lucky year don\'t wash out the rest. Orange outlines mark the top 5 (among ' + Us + ' with 25+ hunters a year). Red stripes mark ' + Us + ' under your public-land flag.' + (S.split ? ' The thin dark line marks the ' + C.tagOptions.join(' / ') + (C.areaColumn ? ' split.' : ' tag split.') : '') + ' Point at a ' + lu + ' for its numbers; tap one to chart it.', mapBox));
   const scatBox = el('div', { class: 'ep-chart' });
   const scatTitle = el('h2');
   const scatCap = el('p', { class: 'ep-cap' });
   root.append(el('section', { class: 'ep-card' }, scatTitle, scatCap, scatBox));
   const trendTitle = el('h2'), trendBox = el('div', { class: 'ep-trend' });
-  root.append(card(trendTitle, 'Single-season figures for one ' + lu + ' are built from a handful of hunters and animals, so they jump around. The bold line pools three seasons; the faint dots are single seasons. The 6+ point share is only shown for seasons with at least 10 bulls (hollow marks along the bottom are seasons with fewer). Point anywhere on the chart for that year\'s counts.', trendBox));
+  root.append(card(trendTitle, 'Single-season figures for one ' + lu + ' are built from a handful of hunters and animals, so they jump around. The bold line pools three seasons; the faint dots are single seasons. The ' + SP.trophy + ' point share is only shown for seasons with at least 10 ' + SP.males + ' (hollow marks along the bottom are seasons with fewer). Point anywhere on the chart for that year\'s counts.', trendBox));
 
   const unitCount = el('span');
   const uHead = el('tr'), uBody = el('tbody');
@@ -308,19 +319,19 @@ function start(S) {
   const unitCols = () => [
     { f: 'unit', t: U, l: L, v: (r) => r.unit },
     hasNames && { f: 'name', t: 'Name', l: L, v: (r) => r.name },
-    !DRAW && { f: 'area', t: 'Tag', l: L, v: (r) => r.area },
-    hasLegal && { f: 'legal', t: 'Legal elk (' + C.regYear + ')', l: L, v: (r) => r.legal || '—' },
+    !DRAW && { f: 'area', t: C.areaColumn || 'Tag', l: L, v: (r) => r.area },
+    hasLegal && { f: 'legal', t: 'Legal ' + SP.plural + ' (' + C.regYear + ')', l: L, v: (r) => r.legal || '—' },
     ODDS() && { f: 'combo', t: 'Draw × success (' + EP.tag + ')', v: (r) => pct(r['combo_' + EP.tag], '.1%') },
     { f: 'success', t: 'Success', v: (r) => pct(r.success, '.1%') },
-    !DRAW && { f: 'bullSucc', t: 'Bulls per hunter', v: (r) => pct(r.bullSucc, '.1%') },
-    { f: 'sixSucc', t: '6+ bulls per hunter', v: (r) => pct(r.sixSucc, '.1%') },
-    { f: 'cowShare', t: 'Cows in harvest', flag: 'cow' },
+    !DRAW && { f: 'bullSucc', t: MALES + ' per hunter', v: (r) => pct(r.bullSucc, '.1%') },
+    { f: 'sixSucc', t: TROPHY_M + ' per hunter', v: (r) => pct(r.sixSucc, '.1%') },
+    { f: 'cowShare', t: FEMALES + ' in harvest', flag: 'cow' },
     { f: 'publicShare', t: 'Public land', flag: 'pub' },
     ...(DRAW ? C.tagOptions.map((t) => ODDS() ? ({ f: 'draw_' + t, t: 'Draw odds (' + t + ')', v: (r) => r['draw_' + t] == null ? 'No ' + t + ' tag' : pct(r['draw_' + t]) }) : ({ f: 'draw_' + t, t: t + ' tag (resident)', l: L, v: (r) => resTag(r, t) })) : []),
     { f: 'spike', t: 'Spikes', v: (r) => pct(r.spike) },
-    hasDays && { f: 'daysPer', t: 'Days per elk', v: (r) => fmt('daysPer', r.daysPer) },
+    hasDays && { f: 'daysPer', t: 'Days per ' + SP.singular, v: (r) => fmt('daysPer', r.daysPer) },
     { f: 'hunters', t: 'Hunters/yr', v: (r) => comma(r.hunters) },
-    { f: 'elk', t: 'Elk/yr', v: (r) => d3.format('.1f')(r.elk) },
+    { f: 'elk', t: cap(SP.plural) + '/yr', v: (r) => d3.format('.1f')(r.elk) },
     { f: 'zone', t: cap(Z), l: L, v: (r) => r.zone },
     hasCapped && { f: 'capped', t: 'Capped', l: L, v: (r) => r.capped }
   ].filter(Boolean);
@@ -329,15 +340,15 @@ function start(S) {
     { f: 'units', t: cap(Us), l: L, v: (r) => r.units },
     { f: 'success', t: 'Success', v: (r) => pct(r.success, '.1%') },
     ...(DRAW ? C.tagOptions.map((t) => ODDS() ? ({ f: 'draw_' + t, t: 'Draw odds (' + t + ')', v: (r) => r['draw_' + t] == null ? 'No ' + t + ' tag' : pct(r['draw_' + t]) }) : ({ f: 'draw_' + t, t: t + ' tag (resident)', l: L, v: (r) => resTag(r, t) })) : []),
-    !DRAW && { f: 'bullSucc', t: 'Bulls per hunter', v: (r) => pct(r.bullSucc, '.1%') },
-    { f: 'sixSucc', t: '6+ bulls per hunter', v: (r) => pct(r.sixSucc, '.1%') },
-    { f: 'cowShare', t: 'Cows in harvest', flag: 'cow' },
+    !DRAW && { f: 'bullSucc', t: MALES + ' per hunter', v: (r) => pct(r.bullSucc, '.1%') },
+    { f: 'sixSucc', t: TROPHY_M + ' per hunter', v: (r) => pct(r.sixSucc, '.1%') },
+    { f: 'cowShare', t: FEMALES + ' in harvest', flag: 'cow' },
     { f: 'publicShare', t: 'Public land', flag: 'pub' },
-    hasDays && { f: 'daysPer', t: 'Days per elk', v: (r) => fmt('daysPer', r.daysPer) },
+    hasDays && { f: 'daysPer', t: 'Days per ' + SP.singular, v: (r) => fmt('daysPer', r.daysPer) },
     { f: 'hunters', t: 'Hunters/yr', v: (r) => comma(r.hunters) },
     hasNrTags && { f: 'nrTags', t: 'NR tags ' + C.tagYear, v: (r) => r.nrTags == null ? '—' : comma(r.nrTags) },
     hasCapped && { f: 'capped', t: 'Capped', l: L, v: (r) => r.capped },
-    !DRAW && { f: 'area', t: 'Tag', l: L, v: (r) => r.area }
+    !DRAW && { f: 'area', t: C.areaColumn || 'Tag', l: L, v: (r) => r.area }
   ].filter(Boolean);
   const ASC_FIRST = ['unit', 'name', 'area', 'legal', 'zone', 'units', 'capped', 'daysPer'];
   const flagCell = (kind, v) => {
@@ -345,7 +356,7 @@ function start(S) {
     const c = el('td', { text: (on ? '⚑ ' : '') + pct(v) });
     if (on) {
       c.className = kind === 'pub' ? 'ep-pub' : 'ep-cow';
-      c.title = kind === 'pub' ? 'Only ' + pct(v) + ' federal public land, under your ' + EP.pub + '% flag' : 'Antlerless elk made up ' + pct(v) + ' of the harvest';
+      c.title = kind === 'pub' ? 'Only ' + pct(v) + ' federal public land, under your ' + EP.pub + '% flag' : 'Antlerless ' + SP.plural + ' made up ' + pct(v) + ' of the harvest';
     }
     return c;
   };
@@ -469,22 +480,22 @@ function start(S) {
     else {
       const parts = [T(lead + ': ' + (scope.length ? 'of the ' + rows.length + ' ' + (rows.length === 1 ? U : Us) + ' ' + scope.join(' and ') + ', ' : '')),
         B(uname(t.unit)), T(' (' + (DRAW ? t.zone : t.area + ', ' + t.zone.split(' ')[0]) + ') ' + (asc ? 'has the lowest ' : 'ranks first on ') + label(k).toLowerCase() + ': '), el('b', { class: 'hit', text: fmt(k, t[k]) }), T('.')];
-      const facts = [['success', ' success'], ODDS() && ['draw_' + EP.tag, ' ' + EP.tag + '-tag draw odds'], ['sixSucc', ' 6+ bulls per hunter'], ['publicShare', ' public land']]
+      const facts = [['success', ' success'], ODDS() && ['draw_' + EP.tag, ' ' + EP.tag + '-tag draw odds'], ['sixSucc', ' ' + TROPHY_M + ' per hunter'], ['publicShare', ' public land']]
         .filter((f) => f && f[0] !== k && t[f[0]] != null);
       if (facts.length) {
         parts.push(T(' It also has '));
         facts.forEach(([f, l], i) => parts.push(el('span', { text: fmt(f, t[f]) }), T(l + (i === facts.length - 1 ? '.' : i === facts.length - 2 ? ' and ' : ', '))));
       }
-      if (t.legal) parts.push(T(' Legal elk in ' + C.regYear + ': ' + t.legal + '.'));
+      if (t.legal) parts.push(T(' Legal ' + SP.plural + ' in ' + C.regYear + ': ' + t.legal + '.'));
       if (RES()) parts.push(T(t['draw_' + EP.tag] == null ? ' Its zone has no ' + EP.tag + ' tag.' : cappedFor(t.capped, EP.tag) ? ' Its zone is capped for the ' + EP.tag + ' tag, so resident tags can sell out on sale day.' : ' Its ' + EP.tag + ' tag is sold over the counter.'));
-      if (cowFlag(t.cowShare) && (k === 'success' || k === 'six' || k === 'sixSucc')) parts.push(T(' Heads up: cows were ' + pct(t.cowShare) + ' of its harvest.'));
+      if (cowFlag(t.cowShare) && (k === 'success' || k === 'six' || k === 'sixSucc')) parts.push(T(' Heads up: ' + SP.females + ' were ' + pct(t.cowShare) + ' of its harvest.'));
       if (rows[1]) parts.push(T(' Next is ' + uname(rows[1].unit) + (DRAW ? ' (' + rows[1].zone + ')' : '') + ' at ' + fmt(k, rows[1][k]) + '.'));
       take.replaceChildren(...parts);
     }
 
     kStateL.textContent = 'Statewide success, ' + M + ', ' + W_SHORT[EP.win];
     kState.textContent = pct(statewide(EP.method, EP.win), '.1%');
-    kStateS.textContent = S.statewide && S.statewide.length ? 'Elk taken ÷ hunters, statewide general-season totals for this weapon' : 'Elk taken ÷ hunters, every general-season ' + lu + ' for this weapon';
+    kStateS.textContent = S.statewide && S.statewide.length ? cap(SP.plural) + ' taken ÷ hunters, statewide general-season totals for this weapon' : cap(SP.plural) + ' taken ÷ hunters, every general-season ' + lu + ' for this weapon';
     kTopL.textContent = 'Top ' + U + ': ' + label(k);
     if (t) {
       kTop.textContent = U + ' ' + t.unit + ' · ' + fmt(k, t[k]);
@@ -494,7 +505,7 @@ function start(S) {
     if (r) {
       kSel.textContent = U + ' ' + r.unit + ' · ' + pct(r.success, '.1%');
       kSelS.textContent = (DRAW ? [r.zone, ODDS() ? pct(r['draw_' + EP.tag]) + ' ' + EP.tag + ' draw' : resTag(r, EP.tag)] : [r.name, r.legal || 'no ' + C.regYear + ' season'])
-        .concat([pct(r.sixSucc, '.1%') + ' 6+ bulls per hunter', comma(r.hunters) + ' hunters/yr']).filter(Boolean).join(' · ');
+        .concat([pct(r.sixSucc, '.1%') + ' ' + TROPHY_M + ' per hunter', comma(r.hunters) + ' hunters/yr']).filter(Boolean).join(' · ');
     } else { kSel.textContent = U + ' ' + EP.sel + ': no ' + M + ' data'; kSelS.textContent = '—'; }
 
     const n = shown().length;
@@ -534,7 +545,7 @@ function start(S) {
     tip.append('div').append('b').text(uname(r.unit) + ' · ' + (DRAW ? r.zone : r.area));
     if (k) tip.append('div').text(label(k) + ': ' + fmt(k, r[k]));
     tip.append('div').text('Success ' + pct(r.success, '.1%') + (ODDS() ? ' · ' + EP.tag + ' draw ' + pct(r['draw_' + EP.tag]) : RES() ? ' · ' + resTag(r, EP.tag) : ' · ' + comma(r.hunters) + ' hunters/yr'));
-    tip.append('div').text((DRAW ? 'Bulls 6+ ' + pct(r.six) : (r.legal || 'No ' + C.regYear + ' general season')) + ' · ' + comma(r.hunters) + ' hunters/yr');
+    tip.append('div').text((DRAW ? MALES + ' ' + SP.trophy + ' ' + pct(r.six) : (r.legal || 'No ' + C.regYear + ' general season')) + ' · ' + comma(r.hunters) + ' hunters/yr');
   };
 
   function drawMap() {
@@ -572,7 +583,7 @@ function start(S) {
         else {
           rowTip(tip, r, k);
           if (!by.has(u)) tip.append('div').text('Filtered out by your current filters');
-          if (cowFlag(r.cowShare)) tip.append('div').attr('class', 'ep-cow').text('⚑ Cows were ' + pct(r.cowShare) + ' of elk taken');
+          if (cowFlag(r.cowShare)) tip.append('div').attr('class', 'ep-cow').text('⚑ ' + FEMALES + ' were ' + pct(r.cowShare) + ' of elk taken');
           tip.append('div').attr('class', pubFlag(r.publicShare) ? 'ep-pub' : null).text((pubFlag(r.publicShare) ? '⚑ ' : '') + 'Public land ' + pct(r.publicShare));
         }
         tipAt(tip, ev, mapBox, 90);
@@ -613,8 +624,8 @@ function start(S) {
   function drawScatter() {
     const xk = ODDS() ? 'draw_' + EP.tag : 'hunters';
     scatTitle.textContent = ODDS() ? 'Success vs. draw odds' : 'Success vs. hunting pressure';
-    scatCap.textContent = ODDS() ? 'Each dot is a ' + lu + '. Higher means more elk taken per hunter with this weapon; further right means an easier nonresident tag to draw (' + C.drawYear + ' draw, ' + Z + '-wide). Bigger dots have more hunters. ' + cap(Zs) + ' with no tag of the kind picked are left off. Tap a dot to see its trend.'
-      : 'Each dot is a ' + lu + '. Higher means more elk taken per hunter with this weapon; further right means more hunters a year, so more company in the woods. Bigger dots took more elk. The scale is logarithmic so small and crowded ' + Us + ' both fit. Tap a dot to see its trend.';
+    scatCap.textContent = ODDS() ? 'Each dot is a ' + lu + '. Higher means more ' + SP.plural + ' taken per hunter with this weapon; further right means an easier nonresident tag to draw (' + C.drawYear + ' draw, ' + Z + '-wide). Bigger dots have more hunters. ' + cap(Zs) + ' with no tag of the kind picked are left off. Tap a dot to see its trend.'
+      : 'Each dot is a ' + lu + '. Higher means more ' + SP.plural + ' taken per hunter with this weapon; further right means more hunters a year, so more company in the woods. Bigger dots took more ' + SP.plural + '. The scale is logarithmic so small and crowded ' + Us + ' both fit. Tap a dot to see its trend.';
     const pts = shown().filter((r) => r.success != null && r[xk] != null);
     const W = Math.max(280, scatBox.clientWidth), H = 350, m = { t: 26, r: 18, b: 42, l: 48 };
     const x = ODDS() ? d3.scaleLinear().domain([0, 1.05]).nice().range([m.l, W - m.r])
@@ -673,7 +684,7 @@ function start(S) {
     const H = m.t + PH + gap + PH + gap + BH + m.b;
     const x = d3.scalePoint().domain(years).range([m.l, W - m.r]).padding(0.3);
     const svg = d3.select(trendBox).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H).attr('role', 'img')
-      .attr('aria-label', `${uname(EP.sel)}: ${MNAME[EP.method]} success, share of bulls with 6+ points and hunters each year, ${FIRST} to ${LAST}, with three-season averages.`);
+      .attr('aria-label', `${uname(EP.sel)}: ${MNAME[EP.method]} success, share of ' + SP.males + ' with ' + SP.trophyPts + ' and hunters each year, ${FIRST} to ${LAST}, with three-season averages.`);
     const tip = d3.select(trendBox).append('div').attr('class', 'ep-tip').style('display', 'none');
     const xAxis = (top) => svg.append('g').attr('transform', `translate(0,${top})`).call(d3.axisBottom(x).tickValues(W < 760 ? years.filter((v) => v % 2 === 0) : years).tickFormat((v) => W < 1000 ? "'" + String(v).slice(2) : v))
       .call((g) => g.selectAll('line,path').style('stroke', 'var(--cds-chart-axis)'));
@@ -697,7 +708,7 @@ function start(S) {
       if (last && W >= 420) svg.append('text').attr('x', x(last.year)).attr('y', y(last[k]) - 9).attr('text-anchor', 'end').style('fill', 'var(--color-fg)').text(d3.format('.0%')(last[k]));
     };
     panel(m.t, 'success', W < 640 ? 'Success (dashed = statewide)' : 'Success: dots = each season, line = 3-season average, dashed = statewide', 'var(--series-1)', 0.1, ref);
-    panel(m.t + PH + gap, 'sixShare', W < 640 ? 'Bulls with 6+ points' : 'Bulls with 6+ points: dots = seasons with 10+ bulls, line = 3-season average', 'var(--series-2)', 0.3);
+    panel(m.t + PH + gap, 'sixShare', W < 640 ? MALES + ' with ' + SP.trophy + ' points' : MALES + ' with ' + SP.trophy + ' points: dots = seasons with 10+ ' + SP.males + ', line = 3-season average', 'var(--series-2)', 0.3);
     const bt = m.t + PH + gap + PH + gap;
     const hb = d3.scaleLinear().domain([0, d3.max(all, (d) => d.hunters) || 1]).nice().range([bt + BH, bt]);
     svg.append('text').attr('x', m.l).attr('y', bt - 8).style('fill', 'var(--color-fg)').text('Hunters each season');
@@ -716,9 +727,9 @@ function start(S) {
         tip.append('div').append('b').text(y + ' · ' + U + ' ' + EP.sel);
         if (!d) tip.append('div').text('No report this year');
         else {
-          tip.append('div').text('Success ' + pct(d.hunters ? d.harvest / d.hunters : null, '.1%') + ' (' + d.harvest + ' elk / ' + comma(d.hunters) + ' hunters)');
-          if (bulls6(d) != null) tip.append('div').text(Math.round(bulls6(d)) + ' of ' + d.antlered + ' bulls had 6+ points' + (d.antlered < 10 ? ' (too few to chart)' : ''));
-          else if (d.antlered != null) tip.append('div').text(d.antlered + ' bulls · no point breakdown');
+          tip.append('div').text('Success ' + pct(d.hunters ? d.harvest / d.hunters : null, '.1%') + ' (' + d.harvest + ' ' + SP.plural + ' / ' + comma(d.hunters) + ' hunters)');
+          if (bulls6(d) != null) tip.append('div').text(Math.round(bulls6(d)) + ' of ' + d.antlered + ' ' + SP.males + ' had ' + SP.trophy + ' points' + (d.antlered < 10 ? ' (too few to chart)' : ''));
+          else if (d.antlered != null) tip.append('div').text(d.antlered + ' ' + SP.males + ' · no point breakdown');
         }
         if (r && (r.success != null || r.sixShare != null)) tip.append('div').text('3-season avg: ' + pct(r.success, '.1%') + ' success' + (r.sixShare != null ? ' · ' + pct(r.sixShare) + ' 6+' : ''));
         if (ref.has(y)) tip.append('div').text('Statewide ' + MNAME[EP.method] + ': ' + pct(ref.get(y), '.1%'));

@@ -1,7 +1,11 @@
-"""Build the data files for every state, or the ones named:
+"""Build the data files and pages for every state, or the ones named:
 
     python pipeline/build.py          # all states
     python pipeline/build.py wa id    # just these
+
+Each state module writes site/data/<state>-<species>.json. Afterwards this script writes
+data/states.json for the home page and one small page per state and species
+(site/<state name>/<species>/index.html).
 """
 import importlib
 import os
@@ -16,5 +20,7 @@ STATES = ["id", "wa"]
 if __name__ == "__main__":
     for code in sys.argv[1:] or STATES:
         importlib.import_module(code).build()
+    import pages
     import summary
-    summary.build(STATES)
+    summary.build()
+    pages.build()

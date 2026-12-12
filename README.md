@@ -3,18 +3,21 @@
 Live at https://biggameplanner.com (also https://elk-planner.pages.dev).
 
 A static website that ranks general-season elk hunting units by hunter success, trophy bulls,
-draw odds and public land, using each state's own harvest data. Live states: **Idaho** and **Washington**.
+draw odds and public land, using each state's own harvest data. Live: **Idaho elk**, **Washington elk** and **Washington deer**.
 
 ```
 site/                  the website (plain HTML/CSS/JS, no build step)
-  index.html           home page: lists every state in data/states.json
-  planner.js/.css      the planner, shared by every state
-  wa/, id/             one small page per state (loads planner.js with data-state="wa")
-  data/<state>.json    one data file per state, written by the pipeline
+  index.html           home page: species picker, map of the West, state cards (data/states.json)
+  planner.js/.css      the planner, shared by every state and species
+  <state>/<species>/   one small page per planner, e.g. washington/deer/ (written by pipeline/pages.py)
+  data/<st>-<species>.json  one data file per planner, e.g. wa-deer.json
+  data/nav.json        which species each state has (species tabs on planner pages)
+  _redirects           old /wa/ and /id/ links forward to the new pages
 pipeline/              Python scripts that build site/data/
   build.py             python pipeline/build.py [wa id ...]
   common.py            ArcGIS paging, public-land overlay, map geometry, file writer
-  states/wa.py         Washington: WDFW Hunt Planner GIS service
+  states/wa.py         Washington elk and deer: WDFW Hunt Planner GIS service
+  pages.py             writes the per-planner pages and _redirects
   states/id.py         Idaho: builds from pipeline/seed/idaho_seed.json (see below)
   summary.py           writes data/states.json for the home page
 .github/workflows/     refresh-data.yml rebuilds the data on a schedule and commits it
@@ -59,13 +62,17 @@ The planner turns on features from what the file holds: draw odds and "draw × s
 `tagMode` is `"draw"`, a tag-area filter when it's `"area"`, a legal-elk column when units carry
 `legal`, days per elk when rows carry `days`.
 
-## Adding a state
+## Adding a state or species
 
-1. Copy `pipeline/states/wa.py` to `pipeline/states/<code>.py` and rewrite its download and
-   cleanup for that agency's data. Keep the output shape the same; `common.write_state` checks it.
-2. Add the code to `STATES` in `pipeline/build.py` and run `python pipeline/build.py <code>`.
-3. Copy `site/wa/` to `site/<code>/` and change `data-state` and the title in its `index.html`.
-4. Spot-check a few units against the agency's published report before you publish.
+1. Write `pipeline/states/<code>.py` (copy `wa.py`) so it downloads and cleans that agency's data and
+   calls `write_state("<code>-<species>", config, ...)`. Set `config["state"]` (URL name, e.g.
+   `montana`) and `config["species"]` (key, name and wording: `males`, `females`, `trophy` threshold).
+2. Add the code to `STATES` in `pipeline/build.py` and run `python pipeline/build.py <code>`. That also
+   writes the page at `site/<state>/<species>/` and updates the home page and species tabs.
+3. Spot-check a few units against the agency's published report before you publish.
+
+`sixPct` in the harvest rows is the trophy share for the species: 6+ point bulls for elk,
+4+ point bucks for deer.
 
 Point-class figures (6+ bulls, spikes) are optional: leave `spikePct`/`sixPct` null if a state
 doesn't report them and those columns show blanks.

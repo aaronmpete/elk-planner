@@ -1,0 +1,10 @@
+/wa /washington/elk/ 301
+/wa/ /washington/elk/ 301
+/wa/* /washington/elk/ 301
+/id /idaho/elk/ 301
+/id/ /idaho/elk/ 301
+/id/* /idaho/elk/ 301
+/idaho /idaho/elk/ 302
+/idaho/ /idaho/elk/ 302
+/washington /washington/elk/ 302
+/washington/ /washington/elk/ 302

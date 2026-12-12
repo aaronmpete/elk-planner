@@ -16,6 +16,8 @@ METHODS = {"archery": "archery", "muzzleloader": "muzzleloader", "any weapon": "
 
 CONFIG = {
     "name": "Idaho",
+    "state": "idaho",
+    "species": {"key": "elk", "name": "Elk"},
     "title": "Idaho elk planner",
     "unitWord": "Unit", "unitsWord": "units",
     "zoneWord": "zone", "zonesWord": "zones",
@@ -91,7 +93,7 @@ def build():
 
     feats = [{"type": "Feature", "properties": {"unit": f["properties"]["unit"]},
               "geometry": d3_geometry(f["geometry"], nd=4)} for f in d["g"]["features"]]
-    return write_state("id", CONFIG, rows, units, zones, {"type": "FeatureCollection", "features": feats})
+    return write_state("id-elk", CONFIG, rows, units, zones, {"type": "FeatureCollection", "features": feats})
 
 
 if __name__ == "__main__":

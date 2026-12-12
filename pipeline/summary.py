@@ -1,4 +1,6 @@
-"""Write site/data/states.json: a small index of every built state for the home page."""
+"""Write site/data/states.json: every state with a planner, its outline and unit lines for the
+home page map, and a short summary of each species planner it has."""
+import glob
 import json
 import os
 
@@ -8,38 +10,52 @@ from shapely.ops import unary_union
 
 from common import SITE_DATA, d3_geometry
 
+SPECIES_ORDER = ["elk", "deer", "mule-deer", "whitetail", "pronghorn", "moose", "bighorn", "goat"]
 
-def build(codes):
-    out = []
-    for code in codes:
-        path = os.path.join(SITE_DATA, code + ".json")
-        if not os.path.exists(path):
-            continue
+
+def species_summary(d):
+    C = d["config"]
+    last = C["lastYear"]
+    years = set(range(last - 4, last + 1))
+    cols = d["harvest"]["cols"]
+    rows = [dict(zip(cols, r)) for r in d["harvest"]["rows"]]
+    succ = {}
+    for w in C["weapons"]:
+        if d["statewide"]:
+            ys = [s for s in d["statewide"] if s["method"] == w["key"] and s["year"] in years]
+        else:
+            ys = [r for r in rows if r["method"] == w["key"] and r["year"] in years]
+        n = sum(s["hunters"] for s in ys)
+        succ[w["label"]] = round(sum(s["harvest"] for s in ys) / n, 4) if n else None
+    sp = C.get("species", {"key": "elk", "name": "Elk"})
+    return {"key": sp["key"], "name": sp["name"], "path": "/" + C["state"] + "/" + sp["key"] + "/",
+            "tagMode": C["tagMode"], "units": len(d["units"]), "unitsWord": C["unitsWord"],
+            "firstYear": C["firstYear"], "lastYear": last, "built": d["built"], "success5": succ}
+
+
+def build():
+    states = {}
+    for path in sorted(glob.glob(os.path.join(SITE_DATA, "*-*.json"))):
         with open(path) as f:
             d = json.load(f)
         C = d["config"]
-        last = C["lastYear"]
-        years = set(range(last - 4, last + 1))
-        cols = d["harvest"]["cols"]
-        rows = [dict(zip(cols, r)) for r in d["harvest"]["rows"]]
-        succ = {}
-        for w in C["weapons"]:
-            if d["statewide"]:
-                ys = [s for s in d["statewide"] if s["method"] == w["key"] and s["year"] in years]
-            else:
-                ys = [r for r in rows if r["method"] == w["key"] and r["year"] in years]
-            n = sum(s["hunters"] for s in ys)
-            succ[w["label"]] = round(sum(s["harvest"] for s in ys) / n, 4) if n else None
-        u = unary_union([make_valid(shape(f["geometry"])).buffer(0.01) for f in d["geo"]["features"]]).buffer(-0.01)
+        code = os.path.basename(path).split("-")[0]
+        st = states.setdefault(code, {"code": code, "slug": C["state"], "name": C["name"], "species": [], "geo": d["geo"]})
+        st["species"].append(species_summary(d))
+    out = []
+    for code, st in states.items():
+        feats = st.pop("geo")["features"]
+        u = unary_union([make_valid(shape(f["geometry"])).buffer(0.01) for f in feats]).buffer(-0.01)
         polys = [u] if u.geom_type == "Polygon" else list(u.geoms)
-        shape_ = MultiPolygon([Polygon(p.exterior) for p in polys if p.area > 0.002]).simplify(0.02)
-        out.append({"code": code, "name": C["name"], "title": C["title"], "tagMode": C["tagMode"],
-                    "units": len(d["units"]), "unitsWord": C["unitsWord"], "firstYear": C["firstYear"],
-                    "lastYear": last, "built": d["built"], "success5": succ,
-                    "outline": d3_geometry(mapping(shape_), nd=2),
-                    "mesh": [d3_geometry(mapping(make_valid(shape(f["geometry"])).simplify(0.012)), nd=2)
-                             for f in d["geo"]["features"]]})
-        out[-1]["mesh"] = [g for g in out[-1]["mesh"] if g]
+        st["outline"] = d3_geometry(mapping(MultiPolygon([Polygon(p.exterior) for p in polys if p.area > 0.002]).simplify(0.02)), nd=2)
+        st["mesh"] = [g for g in (d3_geometry(mapping(make_valid(shape(f["geometry"])).simplify(0.012)), nd=2) for f in feats) if g]
+        st["species"].sort(key=lambda s: SPECIES_ORDER.index(s["key"]) if s["key"] in SPECIES_ORDER else 99)
+        out.append(st)
+    out.sort(key=lambda s: s["name"])
+    nav = [{"code": s["code"], "slug": s["slug"], "name": s["name"],
+            "species": [{"key": x["key"], "name": x["name"], "path": x["path"]} for x in s["species"]]} for s in out]
+    with open(os.path.join(SITE_DATA, "nav.json"), "w") as f:
+        json.dump(nav, f, separators=(",", ":"))
     with open(os.path.join(SITE_DATA, "states.json"), "w") as f:
         json.dump(out, f, separators=(",", ":"))
-    print(f"  wrote site/data/states.json: {[s['code'] for s in out]}")
+    print("  wrote site/data/states.json:", [(s["code"], [x["key"] for x in s["species"]]) for s in out])

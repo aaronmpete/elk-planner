@@ -1,0 +1,64 @@
+"""Write one small HTML page per state and species, plus Cloudflare redirects for old links."""
+import glob
+import json
+import os
+import time
+
+from common import ROOT, SITE_DATA
+
+SITE = os.path.join(ROOT, "site")
+PAGE = """<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title} | Big game planner</title>
+<meta name="description" content="Rank {state} general-season {plural} hunting units by success, trophy {males}, public land{draw}, with maps, trends and 20 years of state harvest data.">
+<link rel="stylesheet" href="/planner.css?v={v}">
+</head>
+<body>
+<div class="ep-wrap">
+<div class="ep" data-state="{code}" data-src="/data/{code}.json">
+  <header class="band"><h1>{title}</h1><p class="ep-loading">Loading harvest data…</p></header>
+</div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="/planner.js?v={v}"></script>
+</body>
+</html>
+"""
+# Links from before the site had species pages.
+OLD = {"wa": "/washington/elk/", "id": "/idaho/elk/"}
+
+
+def build():
+    v = time.strftime("%Y%m%d%H%M")
+    made = []
+    for path in sorted(glob.glob(os.path.join(SITE_DATA, "*-*.json"))):
+        code = os.path.basename(path)[:-5]
+        with open(path) as f:
+            C = json.load(f)["config"]
+        sp = C.get("species", {"key": "elk"})
+        out = os.path.join(SITE, C["state"], sp["key"], "index.html")
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        with open(out, "w") as f:
+            f.write(PAGE.format(title=C["title"], state=C["name"], plural=sp.get("plural", "elk"),
+                                males=sp.get("males", "bulls"), draw=", draw odds" if C["tagMode"] == "draw" else "",
+                                v=v, code=code))
+        made.append("/" + C["state"] + "/" + sp["key"] + "/")
+    with open(os.path.join(SITE, "_redirects"), "w") as f:
+        for old, new in OLD.items():
+            f.write(f"/{old} {new} 301\n/{old}/ {new} 301\n/{old}/* {new} 301\n")
+        for state in sorted({p.split("/")[1] for p in made}):
+            first = sorted(p for p in made if p.split("/")[1] == state)
+            elk = [p for p in first if p.endswith("/elk/")]
+            f.write(f"/{state} {(elk or first)[0]} 302\n/{state}/ {(elk or first)[0]} 302\n")
+    # keep the home page's file versions in step
+    idx = os.path.join(SITE, "index.html")
+    with open(idx) as f:
+        s = f.read()
+    import re
+    s = re.sub(r"planner\.(css|js)\?v=\d+", lambda m: f"planner.{m.group(1)}?v={v}", s)
+    with open(idx, "w") as f:
+        f.write(s)
+    print("  wrote pages:", made)
