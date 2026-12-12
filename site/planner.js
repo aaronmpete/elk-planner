@@ -637,13 +637,18 @@ function start(S) {
   function drawScatter() {
     const xk = ODDS() ? 'draw_' + EP.tag : 'hunters';
     scatTitle.textContent = ODDS() ? 'Success vs. draw odds' : 'Success vs. hunting pressure';
-    scatCap.textContent = ODDS() ? 'Each dot is a ' + lu + '. Higher means more ' + SP.plural + ' taken per hunter with this weapon; further right means an easier nonresident tag to draw (' + C.drawYear + ' draw, ' + Z + '-wide). Bigger dots have more hunters. ' + cap(Zs) + ' with no tag of the kind picked are left off. Tap a dot to see its trend.'
-      : 'Each dot is a ' + lu + '. Higher means more ' + SP.plural + ' taken per hunter with this weapon; further right means more hunters a year, so more company in the woods. Bigger dots took more ' + SP.plural + '. The scale is logarithmic so small and crowded ' + Us + ' both fit. Tap a dot to see its trend.';
+    scatCap.textContent = ODDS() ? 'Each dot is a ' + lu + '. Higher means more ' + SP.plural + ' taken per hunter with this weapon; further right means an easier nonresident tag to draw (' + C.drawYear + ' draw, ' + Z + '-wide). Bigger dots have more hunters. ' + cap(Zs) + ' with no tag of the kind picked are left off. Tiny ' + Us + ' whose success runs off the top sit on the top edge as hollow dots. Tap a dot to see its trend.'
+      : 'Each dot is a ' + lu + '. Higher means more ' + SP.plural + ' taken per hunter with this weapon; further right means more hunters a year, so more company in the woods. Bigger dots took more ' + SP.plural + '. The scale is logarithmic so small and crowded ' + Us + ' both fit. Tiny ' + Us + ' whose success runs off the top sit on the top edge as hollow dots. Tap a dot to see its trend.';
     const pts = shown().filter((r) => r.success != null && r[xk] != null);
     const W = Math.max(280, scatBox.clientWidth), H = 350, m = { t: 26, r: 18, b: 42, l: 48 };
     const x = ODDS() ? d3.scaleLinear().domain([0, 1.05]).nice().range([m.l, W - m.r])
       : d3.scaleLog().domain([Math.max(1, d3.min(pts, (d) => d.hunters) || 1), Math.max(10, d3.max(pts, (d) => d.hunters) || 10) * 1.15]).range([m.l, W - m.r]).clamp(true);
-    const y = d3.scaleLinear().domain([0, Math.max(0.1, d3.max(pts, (d) => d.success) || 0.1) * 1.08]).nice().range([H - m.b, m.t]);
+    // Top of the chart: 10% above the highest unit with 25+ hunters a year. Tiny units above that are pinned to the top edge.
+    const solid = pts.filter((d) => d.hunters >= 25);
+    const yTop = (d3.max(solid.length ? solid : pts, (d) => d.success) || 0.1) * 1.1;
+    const y = d3.scaleLinear().domain([0, yTop]).range([H - m.b, m.t]);
+    const yc = (v) => y(Math.min(v, yTop));
+    const over = (d) => d.success > yTop;
     const sizeKey = ODDS() ? 'hunters' : 'elk';
     const rs = d3.scaleSqrt().domain([0, d3.max(pts, (d) => d[sizeKey]) || 1]).range([3, 16]);
     scatBox.replaceChildren();
@@ -658,9 +663,9 @@ function start(S) {
     if (!pts.length) { svg.append('text').attr('x', W / 2).attr('y', H / 2).attr('text-anchor', 'middle').text('No ' + Us + ' match these filters.'); return; }
     const tip = d3.select(scatBox).append('div').attr('class', 'ep-tip').style('display', 'none');
     svg.append('g').selectAll('circle').data(pts.slice().sort((a, b) => b.hunters - a.hunters)).join('circle')
-      .attr('cx', (d) => x(d[xk])).attr('cy', (d) => y(d.success)).attr('r', (d) => rs(d[sizeKey]))
-      .style('fill', (d) => d.unit === EP.sel ? 'var(--series-2)' : 'var(--series-1)').style('fill-opacity', (d) => d.unit === EP.sel ? 0.95 : 0.55)
-      .style('stroke', (d) => d.unit === EP.sel ? 'var(--color-fg)' : 'var(--color-bg)').style('stroke-width', (d) => d.unit === EP.sel ? 2 : 1).style('cursor', 'pointer')
+      .attr('cx', (d) => x(d[xk])).attr('cy', (d) => yc(d.success)).attr('r', (d) => over(d) ? 4 : rs(d[sizeKey]))
+      .style('fill', (d) => over(d) ? 'var(--color-panel)' : d.unit === EP.sel ? 'var(--series-2)' : 'var(--series-1)').style('fill-opacity', (d) => over(d) ? 1 : d.unit === EP.sel ? 0.95 : 0.55)
+      .style('stroke', (d) => over(d) ? 'var(--series-1)' : d.unit === EP.sel ? 'var(--color-fg)' : 'var(--color-bg)').style('stroke-width', (d) => over(d) || d.unit === EP.sel ? 2 : 1).style('cursor', 'pointer')
       .on('pointerenter pointermove', (ev, d) => { tip.style('display', null).html(''); rowTip(tip, d); tipAt(tip, ev, scatBox, 60); })
       .on('pointerleave', () => tip.style('display', 'none')).on('click', (ev, d) => select(d.unit));
     const big = pts.filter((d) => d.hunters >= 25);
@@ -668,7 +673,7 @@ function start(S) {
     big.slice().sort((a, b) => b.success - a.success).slice(0, 3).forEach((d) => { if (!lab.includes(d.unit)) lab.push(d.unit); });
     if (!lab.includes(EP.sel)) lab.push(EP.sel);
     svg.append('g').selectAll('text').data(pts.filter((d) => lab.includes(d.unit))).join('text')
-      .attr('x', (d) => x(d[xk]) + rs(d[sizeKey]) + 3).attr('y', (d) => y(d.success) + 4)
+      .attr('x', (d) => x(d[xk]) + rs(d[sizeKey]) + 3).attr('y', (d) => yc(d.success) + 4)
       .attr('text-anchor', (d) => x(d[xk]) > W - 60 ? 'end' : 'start').attr('dx', (d) => x(d[xk]) > W - 60 ? -2 * rs(d[sizeKey]) - 6 : 0)
       .style('fill', 'var(--color-fg)').style('pointer-events', 'none').text((d) => d.unit);
   }
@@ -704,7 +709,7 @@ function start(S) {
     const panel = (top, k, title, color, ymin, refMap) => {
       const pts = yr.filter((d) => d[k] != null), rl = roll.filter((d) => d[k] != null);
       const refPts = refMap ? [...refMap].map(([y, v]) => ({ year: y, v })) : [];
-      const y = d3.scaleLinear().domain([0, Math.max(ymin, d3.max(pts, (d) => d[k]) || 0, d3.max(refPts, (d) => d.v) || 0)]).nice().range([top + PH, top]);
+      const y = d3.scaleLinear().domain([0, Math.max(0.02, d3.max(pts, (d) => d[k]) || 0, d3.max(rl, (d) => d[k]) || 0, d3.max(refPts, (d) => d.v) || 0) * 1.1]).range([top + PH, top]);
       svg.append('text').attr('x', m.l).attr('y', top - 8).style('fill', 'var(--color-fg)').text(title);
       svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(4).tickFormat(d3.format('.0%')).tickSize(-(W - m.l - m.r)))
         .call((g) => g.select('.domain').remove()).call((g) => g.selectAll('line').style('stroke', 'var(--cds-chart-grid)'));
