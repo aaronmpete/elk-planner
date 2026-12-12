@@ -281,11 +281,11 @@ function start(S) {
 
   const kState = el('div', { class: 'ep-big' }), kStateL = el('p', { class: 'ep-kl' }), kStateS = el('div', { class: 'ep-sub' });
   const kTop = el('div', { class: 'ep-big' }), kTopL = el('p', { class: 'ep-kl' }), kTopS = el('div', { class: 'ep-sub' });
-  const kSel = el('div', { class: 'ep-big' }), kSelS = el('div', { class: 'ep-sub' });
+  const kSel = el('div', { class: 'ep-big' }), kSelS = el('div', { class: 'ep-sub' }), kSelA = el('a', { class: 'ep-open' });
   root.append(el('div', { class: 'ep-kpis' },
     el('div', { class: 'ep-card' }, kStateL, kState, kStateS),
     el('div', { class: 'ep-card' }, kTopL, kTop, kTopS),
-    el('div', { class: 'ep-card' }, el('p', { class: 'ep-kl', text: 'Selected ' + U }), kSel, kSelS)));
+    el('div', { class: 'ep-card' }, el('p', { class: 'ep-kl', text: 'Selected ' + U }), kSel, kSelS, kSelA)));
 
   const card = (title, cap, body) => el('section', { class: 'ep-card' }, title, el('p', { class: 'ep-cap', text: cap }), body);
   const mapTitle = el('h2'), mapBox = el('div', { class: 'ep-map' });
@@ -512,6 +512,7 @@ function start(S) {
     const r = selRow();
     if (r) {
       kSel.textContent = U + ' ' + r.unit + ' · ' + pct(r.success, '.1%');
+      kSelA.href = unitHref(r.unit); kSelA.textContent = 'Open the ' + U + ' ' + r.unit + ' page';
       kSelS.textContent = (DRAW ? [r.zone, ODDS() ? pct(r['draw_' + EP.tag]) + ' ' + EP.tag + ' draw' : resTag(r, EP.tag)] : [r.name, hasLegal ? (r.legal || 'no ' + C.regYear + ' season') : ''])
         .concat([pct(r.sixSucc, '.1%') + ' ' + TROPHY_LC + ' per hunter', comma(r.hunters) + ' hunters/yr']).filter(Boolean).join(' · ');
     } else { kSel.textContent = U + ' ' + EP.sel + ': no ' + M + ' data'; kSelS.textContent = '—'; }
@@ -530,7 +531,10 @@ function start(S) {
     const uc = visible('unit');
     uBody.replaceChildren(...shown().map((r) => {
       const tr = el('tr', { class: r.unit === EP.sel ? 'sel' : null });
-      uc.forEach((c) => tr.append(c.flag ? flagCell(c.flag, r[c.f]) : el('td', { class: c.l ? 'l' : null, text: c.v(r) })));
+      uc.forEach((c, i) => {
+        if (i === 0) { const a = el('a', { href: unitHref(r.unit), class: 'ep-unitlink', text: c.v(r), title: 'Open the ' + lu + ' page' }); a.addEventListener('click', (e) => e.stopPropagation()); return tr.append(el('td', { class: 'l' }, a)); }
+        tr.append(c.flag ? flagCell(c.flag, r[c.f]) : el('td', { class: c.l ? 'l' : null, text: c.v(r) }));
+      });
       tr.addEventListener('click', () => select(r.unit));
       return tr;
     }));
@@ -552,7 +556,7 @@ function start(S) {
   const rowTip = (tip, r, k) => {
     tip.append('div').append('b').text(uname(r.unit) + (where_(r) ? ' · ' + where_(r) : ''));
     if (k) tip.append('div').text(label(k) + ': ' + fmt(k, r[k]));
-    tip.append('div').text('Success ' + pct(r.success, '.1%') + (ODDS() ? ' · ' + EP.tag + ' draw ' + pct(r['draw_' + EP.tag]) : RES() ? ' · ' + resTag(r, EP.tag) : ' · ' + comma(r.hunters) + ' hunters/yr'));
+    tip.append('div').text('Success ' + pct(r.success, '.1%') + (ODDS() ? ' · ' + EP.tag + ' draw ' + pct(r['draw_' + EP.tag]) : RES() ? ' · ' + resTag(r, EP.tag) : ''));
     tip.append('div').text([DRAW ? MALES + ' ' + SP.trophy + ' ' + pct(r.six) : hasLegal ? (r.legal || 'No ' + C.regYear + ' general season') : '', comma(r.hunters) + ' hunters/yr'].filter(Boolean).join(' · '));
   };
 
@@ -591,13 +595,14 @@ function start(S) {
         else {
           rowTip(tip, r, k);
           if (!by.has(u)) tip.append('div').text('Filtered out by your current filters');
-          if (cowFlag(r.cowShare)) tip.append('div').attr('class', 'ep-cow').text('⚑ ' + FEMALES + ' were ' + pct(r.cowShare) + ' of elk taken');
+          if (cowFlag(r.cowShare)) tip.append('div').attr('class', 'ep-cow').text('⚑ ' + FEMALES + ' were ' + pct(r.cowShare) + ' of ' + SP.plural + ' taken');
           tip.append('div').attr('class', pubFlag(r.publicShare) ? 'ep-pub' : null).text((pubFlag(r.publicShare) ? '⚑ ' : '') + 'Public land ' + pct(r.publicShare));
+          tip.append('div').attr('class', 'ep-tiphint').text('Click for the ' + lu + ' page');
         }
         tipAt(tip, ev, mapBox, 90);
       })
       .on('pointerleave', () => tip.style('display', 'none'))
-      .on('click', (ev, f) => { if (all.has(f.properties.unit)) select(f.properties.unit); });
+      .on('click', (ev, f) => { if (all.has(f.properties.unit)) openUnit(f.properties.unit); });
     const hid = 'ep-hatch-' + code;
     const hp = svg.append('defs').append('pattern').attr('id', hid).attr('patternUnits', 'userSpaceOnUse').attr('width', 7).attr('height', 7).attr('patternTransform', 'rotate(45)');
     hp.append('line').attr('x1', 0).attr('y1', 0).attr('x2', 0).attr('y2', 7).style('stroke', 'var(--color-bad)').style('stroke-width', 1.6);
@@ -746,11 +751,163 @@ function start(S) {
       .on('pointerleave', () => tip.style('display', 'none'));
   }
 
+
+  // ---------- unit page: one unit in depth (site/<state>/<species>/unit/#u=...) ----------
+  const VIEW = root.getAttribute('data-view') || 'planner';
+  const hashFor = (u) => { const h = new URLSearchParams(); h.set('u', u); h.set('w', EP.method); h.set('y', EP.win); if (DRAW) { h.set('t', EP.tag); h.set('r', EP.res); } return h.toString(); };
+  const unitHref = (u) => (VIEW === 'unit' ? '' : 'unit/') + '#' + hashFor(u);
+  const openUnit = (u) => { location.href = unitHref(u); };
+  const U_ = {};
+  const rankOf = (r, k) => {
+    if (!r || r[k] == null || r.hunters < 25) return null;
+    const pool_ = unitStats.filter((x) => x.method === r.method && x.win === r.win && x.hunters >= 25 && x[k] != null);
+    return { rank: 1 + pool_.filter((x) => x[k] > r[k]).length, of: pool_.length };
+  };
+  const rankText = (rk) => rk ? '#' + rk.rank + ' of ' + rk.of + ' ' + Us : 'Too few hunters to rank';
+  function buildUnitPage() {
+    U_.title = el('h1');
+    U_.sub = el('p', { class: 'ep-take' });
+    U_.tabs = el('nav', { class: 'ep-sptabs', 'aria-label': 'This ' + lu + ' for other species' });
+    U_.back = el('a', { href: '../' });
+    root.replaceChildren(
+      el('header', { class: 'band' }, el('p', { class: 'ep-crumb' }, el('a', { href: '/', text: 'Big Game Planner' }), ' / ', U_.back), U_.title, U_.tabs, U_.sub),
+      el('div', { class: 'ep-controls' },
+        ctl('Weapon', seg('method', C.weapons.map((w) => [w.key, w.label]), EP.method, 'Weapon')),
+        ctl('Averaging window', seg('win', [['1', LAST + ' only'], ['5', '5 years'], ['10', '10 years'], ['20', '20 years']], EP.win, 'Averaging window'))),
+      U_.kpis = el('div', { class: 'ep-kpis' }),
+      el('section', { class: 'ep-card' }, U_.mapTitle = el('h2'), el('p', { class: 'ep-cap', text: 'The ' + lu + ' is outlined in orange. Neighboring ' + Us + ' are shaded by success for the same weapon and window, darker green being better. Tap a neighbor to open its page.' }), U_.map = el('div', { class: 'ep-map ep-umap' })),
+      el('section', { class: 'ep-card' }, el('h2', { text: 'Every weapon' }), U_.wcap = el('p', { class: 'ep-cap' }), el('div', { class: 'ep-tablewrap' }, U_.wtable = el('table', { 'aria-label': 'This ' + lu + ' by weapon' }))),
+      el('section', { class: 'ep-card' }, trendTitle, el('p', { class: 'ep-cap', text: 'Single seasons for one ' + lu + ' are built from a handful of hunters and animals, so they jump around. The bold line pools three seasons; the faint dots are single seasons. Point anywhere on the chart for that year\'s counts.' }), trendBox),
+      U_.rules = el('section', { class: 'ep-card' }),
+      el('p', { class: 'ep-foot', text: 'Data built ' + S.built + '. ' + C.foot }));
+    fetch('/data/nav.json?v=' + Date.now().toString(36).slice(0, -3)).then((r) => r.json()).then((nav) => {
+      const st = nav.find((n) => n.slug === C.state);
+      if (!st || st.species.length < 2) return;
+      U_.tabs.replaceChildren(...st.species.map((x) => x.key === SP.key
+        ? el('span', { class: 'on', 'aria-current': 'page', text: x.name })
+        : el('a', { href: x.path + 'unit/#u=' + encodeURIComponent(EP.sel), text: x.name })));
+    }).catch(() => {});
+    window.addEventListener('hashchange', () => {
+      try { const h = new URLSearchParams(location.hash.slice(1)); if (h.get('u') && h.get('u') !== EP.sel) { EP.sel = h.get('u'); redraw(); } } catch (e) { /* ignore */ }
+    });
+  }
+  function drawUnit() {
+    const info = unitInfo.get(EP.sel) || {};
+    const r = selRow();
+    const M = MNAME[EP.method];
+    document.title = uname(EP.sel) + ' | ' + C.title + ' | Big Game Planner';
+    U_.title.textContent = uname(EP.sel);
+    U_.back.textContent = C.title;
+    U_.back.href = '../#' + hashFor(EP.sel);
+    const facts = [C.name + ' ' + SP.plural,
+      info.zone ? (DRAW ? info.zone + ' ' + Z : info.zone) : '',
+      info.area ? info.area : '',
+      info.publicShare != null ? pct(info.publicShare) + ' federal public land' : '',
+      info.areaKm2 ? comma(Math.round(info.areaKm2 * 0.386102)) + ' sq mi' : ''].filter(Boolean);
+    U_.sub.textContent = facts.join(' · ') + '.';
+    if (U_.tabs.querySelector('a')) U_.tabs.querySelectorAll('a').forEach((a) => { a.href = a.href.split('#')[0] + '#u=' + encodeURIComponent(EP.sel); });
+
+    // KPI cards
+    const card = (lbl, big, sub, hot) => el('div', { class: 'ep-card' }, el('p', { class: 'ep-kl', text: lbl }), el('div', { class: 'ep-big', text: big }), el('div', { class: 'ep-sub', text: sub }));
+    const st = statewide(EP.method, EP.win);
+    U_.kpis.replaceChildren(
+      card('Success, ' + M + ', ' + W_SHORT[EP.win], r ? pct(r.success, '.1%') : '—', r ? rankText(rankOf(r, 'success')) + (st != null ? '. Statewide ' + pct(st, '.1%') + '.' : '') : 'No ' + M + ' reports in this window.'),
+      card(TROPHY_M + ' per hunter', r ? pct(r.sixSucc, '.1%') : '—', r ? rankText(rankOf(r, 'sixSucc')) : '—'),
+      card('Hunters per year', r ? comma(r.hunters) : '—', r ? (r.elk >= 100 ? comma(Math.round(r.elk)) : fmt('elk', r.elk)) + ' ' + SP.plural + ' taken a year' + (r.daysPer != null ? ', ' + fmt('daysPer', r.daysPer) + ' days per ' + SP.singular : '') : '—'),
+      card('Public land', pct(info.publicShare), pubFlag(info.publicShare) ? 'Under your ' + EP.pub + '% flag' : 'Federal land open to hunting'));
+
+    // zoomed map with neighbors
+    drawUnitMap();
+
+    // every weapon, this window
+    U_.wcap.textContent = 'Each weapon\'s general season in this ' + lu + ', ' + (EP.win === '1' ? LAST : W_SHORT[EP.win] + ' average') + '. Rank is among ' + Us + ' with 25+ hunters a year for that weapon.';
+    const cols = [['Weapon', null], ['Success', 'success', '.1%'], ['Rank', null], [MALES + ' per hunter', 'bullSucc', '.1%'], [TROPHY_M + ' per hunter', 'sixSucc', '.1%'],
+      [FEMALES + ' in harvest', 'cowShare'], ...(hasDays ? [['Days per ' + SP.singular, 'daysPer']] : []), ['Hunters/yr', 'hunters'], [cap(SP.plural) + '/yr', 'elk']];
+    const head = el('tr', {}, ...cols.map((c, i) => el('th', { class: i === 0 ? 'l' : null, text: c[0] })));
+    const body = el('tbody', {}, ...C.weapons.map((w) => {
+      const x = unitStats.find((q) => q.unit === EP.sel && q.method === w.key && q.win === EP.win);
+      const tr = el('tr', { class: w.key === EP.method ? 'sel' : null });
+      cols.forEach((c, i) => {
+        if (i === 0) return tr.append(el('td', { class: 'l', text: w.label }));
+        if (c[0] === 'Rank') { const rk = rankOf(x, 'success'); return tr.append(el('td', { text: rk ? rk.rank + ' of ' + rk.of : '—' })); }
+        tr.append(el('td', { text: x ? (c[1] === 'hunters' ? comma(x.hunters) : c[1] === 'elk' ? (x.elk >= 100 ? comma(Math.round(x.elk)) : fmt('elk', x.elk)) : c[1] === 'daysPer' ? fmt(c[1], x[c[1]]) : pct(x[c[1]], c[2])) : '—' }));
+      });
+      tr.addEventListener('click', () => { EP.method = w.key; document.querySelectorAll('.ep-controls .ep-seg')[0].querySelectorAll('button').forEach((b, i) => { b.classList.toggle('on', C.weapons[i].key === w.key); b.setAttribute('aria-pressed', String(C.weapons[i].key === w.key)); }); redraw(); });
+      return tr;
+    }));
+    U_.wtable.replaceChildren(el('thead', {}, head), body);
+
+    // rules and tags
+    const items = [];
+    if (hasLegal && info.legal) C.weapons.forEach((w) => items.push([w.label + ': legal ' + SP.plural + ' (' + C.regYear + ')', info.legal[w.key] || '—']));
+    if (DRAW) {
+      const z = zoneInfo.get(info.zone) || {};
+      C.tagOptions.forEach((t) => items.push([t + ' tag', (z.draw && z.draw[t] != null ? 'Nonresident draw odds ' + pct(z.draw[t]) + ' (' + C.drawYear + ')' : 'No ' + t + ' tag in this ' + Z) + (z.draw && z.draw[t] != null ? '. Residents: ' + (cappedFor(z.capped, t) ? 'over the counter, capped (can sell out)' : 'over the counter') : '')]));
+      if (z.nrTags != null) items.push(['Nonresident A tags, ' + C.tagYear, comma(z.nrTags) + ' for the ' + info.zone + ' ' + Z]);
+      if (z.units) items.push([cap(Z) + ' ' + Us, z.units.join(', ')]);
+    }
+    EXTRA.forEach((x) => { if (r && r[x.f] != null) items.push([x.t, pct(r[x.f]) + ' of ' + SP.plural + ' taken, ' + W_SHORT[EP.win]]); });
+    U_.rules.replaceChildren(el('h2', { text: 'Tags and rules' }),
+      items.length ? el('dl', { class: 'ep-dl' }, ...items.flatMap(([a, b]) => [el('dt', { text: a }), el('dd', { text: b })]))
+        : el('p', { class: 'ep-cap', text: 'Check the ' + C.name + ' regulations for this ' + lu + '\'s seasons and legal ' + SP.plural + '.' }),
+      el('p', { class: 'ep-cap', text: C.foot }));
+  }
+  function drawUnitMap() {
+    const box = U_.map;
+    const feat = S.geo.features.find((f) => f.properties.unit === EP.sel);
+    const k = 'success';
+    U_.mapTitle.textContent = uname(EP.sel) + ' and its neighbors: success, ' + MNAME[EP.method] + ', ' + W_SHORT[EP.win];
+    box.replaceChildren();
+    if (!feat) { box.textContent = 'No map outline for this ' + lu + '.'; return; }
+    const rows = new Map(unitStats.filter((r) => r.method === EP.method && r.win === EP.win).map((r) => [r.unit, r]));
+    const css = getComputedStyle(document.documentElement);
+    const stops = [1, 2, 3, 4, 5].map((i, n) => css.getPropertyValue('--map-' + i).trim() || ['#EEF3E0', '#BCD8A4', '#6FA77E', '#2C6B52', '#0F3A2C'][n]);
+    const vals = [...rows.values()].filter((r) => r.hunters >= 25).map((r) => r[k]).filter((v) => v != null);
+    const max = d3.max(vals) || 1;
+    const color = d3.scaleSequential(d3.interpolateRgbBasis(stops)).domain([0, max]).clamp(true);
+    const W = Math.max(280, box.clientWidth), H = Math.round(Math.min(W * 0.62, 560));
+    const [[x0, y0], [x1, y1]] = d3.geoBounds(S.geo);
+    const proj = d3.geoConicConformal().parallels([y0 + (y1 - y0) / 6, y1 - (y1 - y0) / 6]).rotate([-(x0 + x1) / 2, 0])
+      .fitExtent([[W * 0.25, H * 0.18], [W * 0.75, H * 0.82]], feat);
+    const path = d3.geoPath(proj);
+    const svg = d3.select(box).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H).attr('role', 'img')
+      .attr('aria-label', 'Map of ' + uname(EP.sel) + ' and the ' + Us + ' around it.');
+    const cid = 'ep-uclip-' + code;
+    svg.append('defs').append('clipPath').attr('id', cid).append('rect').attr('width', W).attr('height', H).attr('rx', 6);
+    const g = svg.append('g').attr('clip-path', `url(#${cid})`);
+    const tip = d3.select(box).append('div').attr('class', 'ep-tip').style('display', 'none');
+    const near = S.geo.features.filter((f) => { const b = path.bounds(f); return b[1][0] > 0 && b[0][0] < W && b[1][1] > 0 && b[0][1] < H; });
+    g.append('rect').attr('width', W).attr('height', H).style('fill', 'var(--color-bg)');
+    g.selectAll('path.n').data(near).join('path').attr('class', 'n').attr('d', path)
+      .style('fill', (f) => { const r = rows.get(f.properties.unit); return r && r[k] != null ? color(r[k]) : 'var(--map-empty)'; })
+      .style('stroke', 'var(--color-panel)').style('stroke-width', 1.2).style('cursor', (f) => f.properties.unit === EP.sel ? 'default' : 'pointer')
+      .on('pointerenter pointermove', (ev, f) => {
+        const r = rows.get(f.properties.unit);
+        tip.style('display', null).html('');
+        tip.append('div').append('b').text(uname(f.properties.unit));
+        tip.append('div').text(r ? 'Success ' + pct(r.success, '.1%') + ' · ' + comma(r.hunters) + ' hunters/yr' : 'No ' + MNAME[EP.method] + ' data');
+        if (f.properties.unit !== EP.sel) tip.append('div').text('Tap to open its page');
+        tipAt(tip, ev, box, 70);
+      })
+      .on('pointerleave', () => tip.style('display', 'none'))
+      .on('click', (ev, f) => { if (f.properties.unit !== EP.sel) { tip.style('display', 'none'); select(f.properties.unit); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
+    if (S.split) g.append('path').datum(S.split).attr('d', path).style('fill', 'none').style('stroke', 'var(--color-fg)').style('stroke-width', 1.4).style('stroke-opacity', 0.5).style('pointer-events', 'none');
+    g.append('path').datum(feat).attr('d', path).style('fill', 'none').style('stroke', 'var(--blaze)').style('stroke-width', 4).style('stroke-linejoin', 'round').style('pointer-events', 'none');
+    const darkFill = (v) => v != null && d3.lab(color(v)).l < 55;
+    g.selectAll('text').data(near.filter((f) => path.area(f) > 900)).join('text')
+      .attr('transform', (f) => { const c = path.centroid(f); return `translate(${c[0]},${c[1]})`; })
+      .attr('text-anchor', 'middle').attr('dy', '0.35em').style('pointer-events', 'none')
+      .style('font-size', (f) => f.properties.unit === EP.sel ? '18px' : '12px').style('font-weight', (f) => f.properties.unit === EP.sel ? 700 : 500)
+      .style('fill', (f) => { const r = rows.get(f.properties.unit); return r && darkFill(r[k]) ? '#fff' : 'var(--color-fg)'; })
+      .text((f) => f.properties.unit);
+  }
+
   const safe = (fn) => { try { fn(); } catch (e) { console.error(e); } };
-  function redraw() { saveHash(); [drawText, drawTables, drawMap, drawScatter, drawTrend].forEach(safe); }
+  function redraw() { saveHash(); if (VIEW === 'unit') { [drawUnit, drawTrend].forEach(safe); return; } [drawText, drawTables, drawMap, drawScatter, drawTrend].forEach(safe); }
   function select(u) { EP.sel = u; redraw(); }
+  if (VIEW === 'unit') buildUnitPage();
   redraw();
   let rt;
-  new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => [drawMap, drawScatter, drawTrend].forEach(safe), 150); }).observe(root);
+  new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => (VIEW === 'unit' ? [drawUnitMap, drawTrend] : [drawMap, drawScatter, drawTrend]).forEach(safe), 150); }).observe(root);
 }
 }

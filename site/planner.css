@@ -139,6 +139,20 @@ a { color: inherit; }
 .ep-switch[aria-checked=false] .ep-sw-off, .ep-switch[aria-checked=true] .ep-sw-on { color: var(--color-fg); font-weight: 600; }
 .ep-switch:focus-visible { outline: 3px solid var(--blaze); outline-offset: 3px; border-radius: 4px; }
 
+/* ---------- unit pages ---------- */
+.ep-unitlink { font-weight: 600; color: var(--spruce-2); text-underline-offset: 3px; }
+.ep-unitlink:hover { color: var(--blaze); }
+.ep-open { display: inline-flex; align-items: center; min-height: 40px; margin-top: 10px; padding: 0 14px; border-radius: var(--cds-radius);
+  background: var(--spruce); color: #fff; font-weight: 600; font-size: 14px; text-decoration: none; }
+.ep-open:hover { background: var(--spruce-2); }
+.ep-open:not([href]) { display: none; }
+.ep-tip .ep-tiphint { color: var(--color-fg-muted); font-style: italic; margin-top: 2px; }
+.ep-umap svg { border-radius: var(--cds-radius); }
+.ep-dl { display: grid; grid-template-columns: minmax(0, 14em) minmax(0, 1fr); gap: 8px 20px; margin: 6px 0 14px; font-size: 15px; }
+.ep-dl dt { font-weight: 600; }
+.ep-dl dd { margin: 0; }
+@media (max-width: 600px) { .ep-dl { grid-template-columns: minmax(0, 1fr); gap: 2px; } .ep-dl dd { margin-bottom: 10px; } }
+
 /* ---------- table column controls ---------- */
 .ep-tablehead { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .ep-colbtn, .ep-reset, .ep-mv { font: 600 14px/1 var(--font-sans); min-height: 40px; padding: 0 14px; border-radius: var(--cds-radius); cursor: pointer;
