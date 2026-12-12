@@ -381,7 +381,7 @@ function start(S) {
   migSel.value = EP.mig;
   migSel.addEventListener('change', () => { EP.mig = migSel.value; redraw(); });
   root.append(el('div', { class: 'ep-controls' },
-    ctl('Weapon', seg('method', C.weapons.map((w) => [w.key, w.label]), EP.method, 'Weapon')),
+    ctl(C.methodWord || 'Weapon', seg('method', C.weapons.map((w) => [w.key, w.label]), EP.method, C.methodWord || 'Weapon')),
     ctl('Averaging window', seg('win', [['1', LAST + ' only'], ['5', '5 years'], ['10', '10 years'], ['20', '20 years']], EP.win, 'Averaging window')),
     NOTAG ? null : C.residency ? el('div', { class: 'ep-stack' }, tagLbl = ctl(C.tagLabel, seg('tag', tagOpts, EP.tag, C.tagLabel)), resSwitch()) : ctl(C.tagLabel, seg('tag', tagOpts, EP.tag, C.tagLabel)),
     ZONES ? ctl(cap(Z), zoneSel) : null, ctl('Max. hunters per year', maxSel), pubLbl, MIG ? ctl(cap(MIG.species) + ' migration (USGS)', migSel) : null, ctl('Sort ' + Us + ' by', sortSel)));
@@ -907,19 +907,19 @@ function start(S) {
     U_.sub = el('p', { class: 'ep-take' });
     U_.tabs = el('nav', { class: 'ep-sptabs', 'aria-label': 'This ' + lu + ' for other species' });
     U_.back = el('a', { href: '../' });
-    root.replaceChildren(
+    root.replaceChildren(...[
       el('header', { class: 'band' }, el('p', { class: 'ep-crumb' }, el('a', { href: '/', text: 'Big Game Planner' }), ' / ', U_.back, slLink()), U_.title, U_.star = el('div', { class: 'ep-starrow' }), U_.tabs, U_.sub, U_.flags = el('div', { class: 'ep-flags' })),
       el('div', { class: 'ep-controls' },
-        ctl('Weapon', seg('method', C.weapons.map((w) => [w.key, w.label]), EP.method, 'Weapon')),
+        ctl(C.methodWord || 'Weapon', seg('method', C.weapons.map((w) => [w.key, w.label]), EP.method, C.methodWord || 'Weapon')),
         ctl('Averaging window', seg('win', [['1', LAST + ' only'], ['5', '5 years'], ['10', '10 years'], ['20', '20 years']], EP.win, 'Averaging window'))),
       U_.kpis = el('div', { class: 'ep-kpis' }),
       el('section', { class: 'ep-card' }, U_.mapTitle = el('h2'), el('p', { class: 'ep-cap', text: window.L ? 'The ' + lu + ' is outlined in orange; neighboring ' + Us + ' in white. Drag to pan, pinch or use + and − to zoom, and click a neighbor to open its page. Use the layer button at the top right to switch to topo or turn on public land by agency (BLM data; state and private land show uncolored). Satellite photos are USGS aerial imagery.' + (MIG ? ' The migration layer (same button) shows USGS-mapped ' + MIG.species + ' winter range, migration corridors and stopovers.' : '') + ' ' + cap(U) + ' lines are simplified, so check exact boundaries in the regulations.' : 'The ' + lu + ' is outlined in orange. Neighboring ' + Us + ' are shaded by success for the same weapon and window, darker green being better. Tap a neighbor to open its page.' }), U_.map = el('div', { class: 'ep-map ep-umap' }), U_.dl = el('p', { class: 'ep-dlrow' })),
       MIG ? (U_.mig = el('section', { class: 'ep-card ep-migcard' })) : null,
       LAND && LAND.accessYes ? (U_.access = el('section', { class: 'ep-card' })) : null,
-      el('section', { class: 'ep-card' }, el('h2', { text: 'Every weapon' }), U_.wcap = el('p', { class: 'ep-cap' }), el('div', { class: 'ep-tablewrap' }, U_.wtable = el('table', { 'aria-label': 'This ' + lu + ' by weapon' }))),
+      el('section', { class: 'ep-card' }, el('h2', { text: C.methodWord ? 'Residents and nonresidents' : 'Every weapon' }), U_.wcap = el('p', { class: 'ep-cap' }), el('div', { class: 'ep-tablewrap' }, U_.wtable = el('table', { 'aria-label': 'This ' + lu + ' by weapon' }))),
       el('section', { class: 'ep-card' }, trendTitle, el('p', { class: 'ep-cap', text: 'Single seasons for one ' + lu + ' are built from a handful of hunters and animals, so they jump around. The bold line pools three seasons; the faint dots are single seasons. Point anywhere on the chart for that year\'s counts.' }), trendBox),
       U_.rules = el('section', { class: 'ep-card' }),
-      el('p', { class: 'ep-foot', text: 'Data built ' + S.built + '. ' + C.foot }));
+      el('p', { class: 'ep-foot', text: 'Data built ' + S.built + '. ' + C.foot })].filter(Boolean));
     fetch('/data/nav.json?v=' + Date.now().toString(36).slice(0, -3)).then((r) => r.json()).then((nav) => {
       const st = nav.find((n) => n.slug === C.state);
       if (!st || st.species.length < 2) return;
@@ -1032,7 +1032,14 @@ function start(S) {
     const box = U_.rules;
     if (!REGS) {
       box.replaceChildren(el('h2', { text: 'Seasons and rules' }), el('p', { class: 'ep-cap', text: 'Loading seasons…' }));
-      loadRegs().then((d) => { if (d) drawRules(); else box.replaceChildren(el('h2', { text: 'Tags and rules' }), U_.items && U_.items.length ? el('dl', { class: 'ep-dl' }, ...U_.items.flatMap(([a, b]) => [el('dt', { text: a }), el('dd', { text: b })])) : null, el('p', { class: 'ep-cap', text: C.foot })); });
+      loadRegs().then((d) => {
+        if (d) return drawRules();
+        const inf = unitInfo.get(EP.sel) || {};
+        box.replaceChildren(el('h2', { text: 'Tags and rules' }), U_.items && U_.items.length ? el('dl', { class: 'ep-dl' }, ...U_.items.flatMap(([a, b]) => [el('dt', { text: a }), el('dd', { text: b })])) : null,
+          inf.regsUrl || inf.mapUrl ? el('p', {}, 'Seasons, legal ' + SP.plural + ' and permits for this ' + lu + ': ', inf.regsUrl ? el('a', { href: inf.regsUrl, target: '_blank', rel: 'noopener', text: 'agency hunting guide for ' + U + ' ' + EP.sel }) : null,
+            inf.regsUrl && inf.mapUrl ? ' · ' : null, inf.mapUrl ? el('a', { href: inf.mapUrl, target: '_blank', rel: 'noopener', text: U + ' map (PDF)' }) : null) : null,
+          el('p', { class: 'ep-cap', text: C.foot }));
+      });
       return;
     }
     const R = REGS, ru = R.units[EP.sel] || { general: [], hunts: [] };

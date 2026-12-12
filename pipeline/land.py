@@ -30,8 +30,10 @@ PADUS = ("https://services.arcgis.com/v01gqwM5QqNysAAi/arcgis/rest/services/"
 STATE_KINDS = {"SDNR": "trust", "SDOL": "trust", "SLB": "trust", "SFW": "wildlife"}
 ACCESS_YES = ("https://gisportal-idfg.idaho.gov/hosting/rest/services/Hosted/"
               "Access_Yes_2026_public/FeatureServer/0/query")
+# Montana is left out: PAD-US 4.1 holds only about 240,000 acres of Montana trust land (of some 5 million),
+# so its state share would mislead. Add it back with a better source (e.g. BLM Surface Management Agency).
 BBOX = {"wa": (-124.9, 45.5, -116.9, 49.1), "id": (-117.3, 41.9, -111.0, 49.1)}
-FINE_GEO = {"wa": ("wa_gmu_fine", "GMU_Num")}   # finer unit outlines cached by the state script
+FINE_GEO = {"wa": ("wa_gmu_fine", "GMU_Num"), "mt": ("mt_hd_fine", "DISTRICT")}   # finer unit outlines cached by the state script
 
 
 def state_lands(st):
