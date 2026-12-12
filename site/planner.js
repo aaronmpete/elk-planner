@@ -86,7 +86,8 @@ const migUrl = dataUrl.replace('.json', '-migration.json');
 const loadMig = () => fetch(migUrl).then((r) => r.ok ? r.json() : null).catch(() => null);
 const landUrl = '/data/land-' + code.slice(0, 2) + '.json';
 const loadLand = () => fetch(landUrl).then((r) => r.ok ? r.json() : null).catch(() => null);
-Promise.all([load(), loadMig(), loadLand()]).then(([S, M, LND]) => { S.mig = M; S.land = LND; start(S); }).catch((e) => {
+const loadRec = () => fetch('/data/records-' + code.slice(0, 2) + '.json').then((r) => r.ok ? r.json() : null).catch(() => null);
+Promise.all([load(), loadMig(), loadLand(), loadRec()]).then(([S, M, LND, REC]) => { S.mig = M; S.land = LND; S.rec = REC; start(S); }).catch((e) => {
   console.error(e);
   if (status) { status.textContent = 'Couldn’t load the harvest data. Reload the page to try again.'; status.classList.add('ep-err'); }
 });
@@ -117,6 +118,23 @@ function start(S) {
   });
   if (LAND) C.notes = C.notes.map(([b, t]) => b === 'Public land' ? [b, 'is the share of each ' + C.unitWord + ' that is federal land open to hunting (Forest Service, BLM, Bureau of Reclamation, Fish and Wildlife Service; Esri USA Federal Lands) or state land: state trust land (' + (C.name === 'Idaho' ? 'Idaho Department of Lands endowment land' : 'Washington DNR land') + ') and ' + (C.name === 'Idaho' ? 'IDFG' : 'WDFW') + ' land, from the USGS Protected Areas Database (PAD-US 4.1), leaving out land it marks closed to the public and state parks. Overlaps count once. The Federal land and State land columns split it. Some public parcels have no legal access, and some state land has its own rules or closures.'] : [b, t]);
   const unitInfo = new Map(S.units.map((u) => [u.unit, u]));
+  // Record-book counties (pipeline/records.py) and the top 10% of units for trophy share over 10 seasons,
+  // all weapons pooled, among units with at least 30 antlered animals measured.
+  const RECU = (S.rec && S.rec.species && S.rec.species[(C.species || {}).key || 'elk']) || {};
+  const TROPHY10 = new Map();
+  {
+    const last = C.lastYear, by = new Map();
+    for (const a of S.harvest.rows) {
+      const r = Object.fromEntries(S.harvest.cols.map((c, i) => [c, a[i]]));
+      if (r.year <= last - 10 || r.sixPct == null || !r.antlered) continue;
+      const x = by.get(r.unit) || { n: 0, t: 0 };
+      x.n += r.antlered; x.t += r.antlered * r.sixPct / 100; by.set(r.unit, x);
+    }
+    const ok = [...by].filter(([, x]) => x.n >= 30).map(([u, x]) => [u, x.t / x.n]).sort((a, b) => b[1] - a[1]);
+    const cut = Math.max(1, Math.round(ok.length * 0.1));
+    ok.forEach(([u, v], i) => TROPHY10.set(u, { share: v, rank: i + 1, of: ok.length, top: i < cut }));
+  }
+  const T10_YEARS = (C.lastYear - 9) + '–' + C.lastYear;
   const hasNrDraw = S.units.some((u) => u.nrDraw);
   const zoneInfo = new Map(S.zones.map((z) => [z.zone, z]));
   const zoneOfUnit = new Map();
@@ -221,6 +239,7 @@ function start(S) {
           capped: z && z.capped ? z.capped : '', publicShare: info.publicShare ?? null,
           mig: MIG ? (migOf(unit) ? migOf(unit).wc : 0) : null,
           fedShare: info.fedShare ?? null, stateShare: info.stateShare ?? null,
+          trophy10: TROPHY10.has(unit) ? TROPHY10.get(unit).share : null,
           nrReg: info.nrDraw && info.nrDraw.regular ? info.nrDraw.regular.odds : null, nrWt: info.nrDraw && info.nrDraw.whitetail ? info.nrDraw.whitetail.odds : null,
           hunters: Math.round(P.N / ys.length), elk: Math.round(P.H / ys.length * 10) / 10,
           density: info.areaKm2 ? P.N / ys.length / (info.areaKm2 * 0.386102) : null,
@@ -427,6 +446,7 @@ function start(S) {
     !DRAW && { f: 'bullSucc', t: MALES + ' per hunter', v: (r) => pct(r.bullSucc, '.1%') },
     { f: 'sixSucc', t: TROPHY_M + ' per hunter', v: (r) => pct(r.sixSucc, '.1%') },
     { f: 'cowShare', t: FEMALES + ' in harvest', flag: 'cow' },
+    { f: 'trophy10', t: SP.trophy + ' ' + SP.males + ', 10 yr', v: (r) => r.trophy10 == null ? '—' : (TROPHY10.get(r.unit).top ? '🏆 ' : '') + pct(r.trophy10) + (RECU[r.unit] ? ' 📖' : '') },
     { f: 'publicShare', t: 'Public land', flag: 'pub' },
     LAND && { f: 'fedShare', t: 'Federal land', v: (r) => pct(r.fedShare) },
     LAND && { f: 'stateShare', t: 'State land', v: (r) => pct(r.stateShare) },
@@ -701,6 +721,8 @@ function start(S) {
           const fl = REGS && REGS.units[u] ? REGS.units[u].flags || [] : [];
           if (fl.length) tip.append('div').attr('class', 'ep-cow').text('⚠ ' + fl.map((f) => f.t).join(' · '));
           if (migOf(u)) tip.append('div').attr('class', 'ep-migtip').text('Migration: ' + migLine(u));
+          if (TROPHY10.has(u) && TROPHY10.get(u).top) tip.append('div').text('🏆 Top 10% for ' + SP.trophy + ' ' + SP.males + ', ' + T10_YEARS);
+          if (RECU[u]) tip.append('div').text('📖 ' + RECU[u].map((x) => x.county + ' County: B&C top trophy county for ' + x.category).join('; '));
           tip.append('div').attr('class', 'ep-tiphint').text('Click for the ' + lu + ' page');
         }
         tipAt(tip, ev, mapBox, 90);
@@ -1134,7 +1156,14 @@ function start(S) {
     if (!U_.flags) return;
     if (!REGS) { loadRegs().then((d) => { if (d) drawFlags(); }); return; }
     const fl = (REGS.units[EP.sel] || {}).flags || [];
-    U_.flags.replaceChildren(...fl.map((f) => {
+    const good = [];
+    const t10 = TROPHY10.get(EP.sel);
+    if (t10 && t10.top) good.push(el('details', { class: 'ep-flag ep-good' }, el('summary', { text: '🏆 Top 10% for ' + SP.trophy + ' ' + SP.males }),
+      el('p', { text: '#' + t10.rank + ' of ' + t10.of + ' ' + Us + ': ' + pct(t10.share) + ' of ' + SP.males + ' taken in ' + T10_YEARS + ' had ' + SP.trophyPts + ', all weapons together (' + Us + ' with at least 30 ' + SP.males + ' measured). From ' + C.name + '\'s own harvest reports.' })));
+    (RECU[EP.sel] || []).forEach((x) => good.push(el('details', { class: 'ep-flag ep-good' }, el('summary', { text: '📖 Record-book county: ' + x.county }),
+      el('p', { text: x.county + ' County, which covers ' + pct(x.share) + ' of this ' + lu + ', is #' + x.rank + ' on the Boone and Crockett Club\'s Top 125 trophy counties with ' + x.entries + ' ' + x.category + ' in the records (all-time entries, list published 2012).' }),
+      el('p', {}, el('a', { href: x.url, target: '_blank', rel: 'noopener', text: 'B&C list' })))));
+    U_.flags.replaceChildren(...good, ...fl.map((f) => {
       const d = el('details', { class: 'ep-flag ep-flag-' + f.k }, el('summary', { text: '⚠ ' + f.t }),
         ...f.notes.map((n) => el('p', { text: n })), f.url ? el('p', {}, el('a', { href: f.url, target: '_blank', rel: 'noopener', text: 'Agency details' })) : null);
       return d;

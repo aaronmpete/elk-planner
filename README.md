@@ -23,6 +23,7 @@ pipeline/              Python scripts that build site/data/
   migration.py         USGS ungulate migration maps laid over each planner's units (see below)
   regs.py              seasons, rules and draw hunts for each unit (see below)
   land.py              state land and Idaho Access Yes! for each unit (see below)
+  records.py           record-book counties laid over units (see below)
 .github/workflows/     refresh-data.yml rebuilds the data on a schedule and commits it
 ```
 
@@ -105,6 +106,18 @@ whitetail tags) read from IDFG's draw PDF (`NR_DRAW_YEAR` in `states/id.py`).
 
 Washington odds by preference points aren't shown: WDFW's per-point drawing results stopped being
 published in 2021, so the draw view shows permits ÷ applications and explains the points system.
+
+## Record books and trophy units
+
+Boone and Crockett and Pope and Young keep county records in paid searches, so the site uses published
+figures only. `pipeline/records.py` holds a hand-kept table (`RECORD_COUNTIES`, now the B&C Top 125 trophy
+counties that apply: Clallam for Roosevelt's elk, Lewis and Pierce for blacktail) and writes
+`site/data/records-<st>.json` with the units each county covers. Add rows to extend it; check the clubs'
+terms before publishing figures from their paid tools.
+
+The planners also mark the top 10% of units for trophy share (6+ bulls, 4+ bucks) over the last 10
+seasons, all weapons together, among units with at least 30 antlered animals measured, computed in
+the browser from the harvest data.
 
 ## Shortlist, compare and deadlines
 
