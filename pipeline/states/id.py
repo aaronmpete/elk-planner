@@ -31,6 +31,10 @@ CONFIG = {
     "drawYear": 2026, "tagYear": 2027,
     "pubDefault": 50,
     "defaultSel": "12",
+    "residency": True,
+    "residentIntro": ("Residents buy A or B zone tags over the counter, so there's no draw. Capped zones have a set number of "
+                      "resident tags that go on sale on one day in early July and can sell out. Pick A or B to match the tag "
+                      "whose season covers your weapon."),
     "intro": ("Which tag covers your weapon's season varies by zone, so check the zone's seasons and pick A or B "
               "to match. In most zones the general muzzleloader seasons are cow hunts, so muzzleloader bull "
               "figures are thin."),
