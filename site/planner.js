@@ -84,7 +84,9 @@ const load = async () => {
 // USGS migration herds for this planner (pipeline/migration.py). Optional: the planner works without it.
 const migUrl = dataUrl.replace('.json', '-migration.json');
 const loadMig = () => fetch(migUrl).then((r) => r.ok ? r.json() : null).catch(() => null);
-Promise.all([load(), loadMig()]).then(([S, M]) => { S.mig = M; start(S); }).catch((e) => {
+const landUrl = '/data/land-' + code.slice(0, 2) + '.json';
+const loadLand = () => fetch(landUrl).then((r) => r.ok ? r.json() : null).catch(() => null);
+Promise.all([load(), loadMig(), loadLand()]).then(([S, M, LND]) => { S.mig = M; S.land = LND; start(S); }).catch((e) => {
   console.error(e);
   if (status) { status.textContent = 'Couldn’t load the harvest data. Reload the page to try again.'; status.classList.add('ep-err'); }
 });
@@ -104,7 +106,18 @@ function start(S) {
   const W_YEARS = { '1': [LAST], '5': d3.range(LAST - 4, LAST + 1), '10': d3.range(LAST - 9, LAST + 1), '20': d3.range(LAST - 19, LAST + 1) };
   const W_SHORT = { '1': String(LAST), '5': (LAST - 4) + '–' + LAST, '10': (LAST - 9) + '–' + LAST, '20': (LAST - 19) + '–' + LAST };
   const MNAME = Object.fromEntries(C.weapons.map((w) => [w.key, w.name]));
+  // State land (pipeline/land.py): public land becomes federal + state, with both kept for the columns.
+  const LAND = S.land && S.land.units ? S.land : null;
+  if (LAND) S.units.forEach((u) => {
+    const l = LAND.units[u.unit];
+    u.fedShare = u.publicShare;
+    if (!l) return;
+    u.publicShare = l.all; u.stateShare = l.state; u.trustShare = l.trust; u.wildShare = l.wildlife;
+    if (l.ay) u.accessYes = l.ay;
+  });
+  if (LAND) C.notes = C.notes.map(([b, t]) => b === 'Public land' ? [b, 'is the share of each ' + C.unitWord + ' that is federal land open to hunting (Forest Service, BLM, Bureau of Reclamation, Fish and Wildlife Service; Esri USA Federal Lands) or state land: state trust land (' + (C.name === 'Idaho' ? 'Idaho Department of Lands endowment land' : 'Washington DNR land') + ') and ' + (C.name === 'Idaho' ? 'IDFG' : 'WDFW') + ' land, from the USGS Protected Areas Database (PAD-US 4.1), leaving out land it marks closed to the public and state parks. Overlaps count once. The Federal land and State land columns split it. Some public parcels have no legal access, and some state land has its own rules or closures.'] : [b, t]);
   const unitInfo = new Map(S.units.map((u) => [u.unit, u]));
+  const hasNrDraw = S.units.some((u) => u.nrDraw);
   const zoneInfo = new Map(S.zones.map((z) => [z.zone, z]));
   const zoneOfUnit = new Map();
   S.zones.forEach((z) => z.units.forEach((u) => zoneOfUnit.set(u, z.zone)));
@@ -207,6 +220,8 @@ function start(S) {
           unit, method, win, zone, name: info.name || '', area: info.area || '', legal: info.legal ? (info.legal[method] || '') : '',
           capped: z && z.capped ? z.capped : '', publicShare: info.publicShare ?? null,
           mig: MIG ? (migOf(unit) ? migOf(unit).wc : 0) : null,
+          fedShare: info.fedShare ?? null, stateShare: info.stateShare ?? null,
+          nrReg: info.nrDraw && info.nrDraw.regular ? info.nrDraw.regular.odds : null, nrWt: info.nrDraw && info.nrDraw.whitetail ? info.nrDraw.whitetail.odds : null,
           hunters: Math.round(P.N / ys.length), elk: Math.round(P.H / ys.length * 10) / 10,
           density: info.areaKm2 ? P.N / ys.length / (info.areaKm2 * 0.386102) : null,
           success: P.success, bullSucc: P.bullSucc, six: P.six, sixSucc: P.sixSucc, spike: P.spike, cowShare: P.cowShare, daysPer: P.daysPer,
@@ -413,6 +428,10 @@ function start(S) {
     { f: 'sixSucc', t: TROPHY_M + ' per hunter', v: (r) => pct(r.sixSucc, '.1%') },
     { f: 'cowShare', t: FEMALES + ' in harvest', flag: 'cow' },
     { f: 'publicShare', t: 'Public land', flag: 'pub' },
+    LAND && { f: 'fedShare', t: 'Federal land', v: (r) => pct(r.fedShare) },
+    LAND && { f: 'stateShare', t: 'State land', v: (r) => pct(r.stateShare) },
+    hasNrDraw && { f: 'nrReg', t: 'NR draw, regular deer (' + C.nrDrawYear + ')', v: (r) => r.nrReg == null ? 'No tag' : pct(r.nrReg) },
+    hasNrDraw && { f: 'nrWt', t: 'NR draw, whitetail (' + C.nrDrawYear + ')', v: (r) => r.nrWt == null ? 'No tag' : pct(r.nrWt) },
     MIG && { f: 'mig', t: 'Winter range or corridor', v: (r) => migOf(r.unit) ? migPct(r.mig) || '—' : '—' },
     ...(DRAW ? C.tagOptions.map((t) => ODDS() ? ({ f: 'draw_' + t, t: 'Draw odds (' + t + ')', v: (r) => r['draw_' + t] == null ? 'No ' + t + ' tag' : pct(r['draw_' + t]) }) : ({ f: 'draw_' + t, t: t + ' tag (resident)', l: L, v: (r) => resTag(r, t) })) : []),
     ...EXTRA.map((x) => ({ f: x.f, t: x.t, v: (r) => pct(r[x.f]) })),
@@ -677,7 +696,10 @@ function start(S) {
           rowTip(tip, r, k);
           if (!by.has(u)) tip.append('div').text('Filtered out by your current filters');
           if (cowFlag(r.cowShare)) tip.append('div').attr('class', 'ep-cow').text('⚑ ' + FEMALES + ' were ' + pct(r.cowShare) + ' of ' + SP.plural + ' taken');
-          tip.append('div').attr('class', pubFlag(r.publicShare) ? 'ep-pub' : null).text((pubFlag(r.publicShare) ? '⚑ ' : '') + 'Public land ' + pct(r.publicShare));
+          tip.append('div').attr('class', pubFlag(r.publicShare) ? 'ep-pub' : null).text((pubFlag(r.publicShare) ? '⚑ ' : '') + 'Public land ' + pct(r.publicShare) + (r.stateShare ? ' (' + pct(r.fedShare) + ' federal, ' + pct(r.stateShare) + ' state)' : ''));
+          if (hasNrDraw) tip.append('div').text('NR draw: regular ' + (r.nrReg == null ? 'no tag' : pct(r.nrReg)) + ', whitetail ' + (r.nrWt == null ? 'no tag' : pct(r.nrWt)));
+          const fl = REGS && REGS.units[u] ? REGS.units[u].flags || [] : [];
+          if (fl.length) tip.append('div').attr('class', 'ep-cow').text('⚠ ' + fl.map((f) => f.t).join(' · '));
           if (migOf(u)) tip.append('div').attr('class', 'ep-migtip').text('Migration: ' + migLine(u));
           tip.append('div').attr('class', 'ep-tiphint').text('Click for the ' + lu + ' page');
         }
@@ -864,13 +886,14 @@ function start(S) {
     U_.tabs = el('nav', { class: 'ep-sptabs', 'aria-label': 'This ' + lu + ' for other species' });
     U_.back = el('a', { href: '../' });
     root.replaceChildren(
-      el('header', { class: 'band' }, el('p', { class: 'ep-crumb' }, el('a', { href: '/', text: 'Big Game Planner' }), ' / ', U_.back, slLink()), U_.title, U_.star = el('div', { class: 'ep-starrow' }), U_.tabs, U_.sub),
+      el('header', { class: 'band' }, el('p', { class: 'ep-crumb' }, el('a', { href: '/', text: 'Big Game Planner' }), ' / ', U_.back, slLink()), U_.title, U_.star = el('div', { class: 'ep-starrow' }), U_.tabs, U_.sub, U_.flags = el('div', { class: 'ep-flags' })),
       el('div', { class: 'ep-controls' },
         ctl('Weapon', seg('method', C.weapons.map((w) => [w.key, w.label]), EP.method, 'Weapon')),
         ctl('Averaging window', seg('win', [['1', LAST + ' only'], ['5', '5 years'], ['10', '10 years'], ['20', '20 years']], EP.win, 'Averaging window'))),
       U_.kpis = el('div', { class: 'ep-kpis' }),
       el('section', { class: 'ep-card' }, U_.mapTitle = el('h2'), el('p', { class: 'ep-cap', text: window.L ? 'The ' + lu + ' is outlined in orange; neighboring ' + Us + ' in white. Drag to pan, pinch or use + and − to zoom, and click a neighbor to open its page. Use the layer button at the top right to switch to topo or turn on public land by agency (BLM data; state and private land show uncolored). Satellite photos are USGS aerial imagery.' + (MIG ? ' The migration layer (same button) shows USGS-mapped ' + MIG.species + ' winter range, migration corridors and stopovers.' : '') + ' ' + cap(U) + ' lines are simplified, so check exact boundaries in the regulations.' : 'The ' + lu + ' is outlined in orange. Neighboring ' + Us + ' are shaded by success for the same weapon and window, darker green being better. Tap a neighbor to open its page.' }), U_.map = el('div', { class: 'ep-map ep-umap' }), U_.dl = el('p', { class: 'ep-dlrow' })),
       MIG ? (U_.mig = el('section', { class: 'ep-card ep-migcard' })) : null,
+      LAND && LAND.accessYes ? (U_.access = el('section', { class: 'ep-card' })) : null,
       el('section', { class: 'ep-card' }, el('h2', { text: 'Every weapon' }), U_.wcap = el('p', { class: 'ep-cap' }), el('div', { class: 'ep-tablewrap' }, U_.wtable = el('table', { 'aria-label': 'This ' + lu + ' by weapon' }))),
       el('section', { class: 'ep-card' }, trendTitle, el('p', { class: 'ep-cap', text: 'Single seasons for one ' + lu + ' are built from a handful of hunters and animals, so they jump around. The bold line pools three seasons; the faint dots are single seasons. Point anywhere on the chart for that year\'s counts.' }), trendBox),
       U_.rules = el('section', { class: 'ep-card' }),
@@ -897,7 +920,7 @@ function start(S) {
     const facts = [C.name + ' ' + SP.plural,
       info.zone ? (DRAW ? info.zone + ' ' + Z : info.zone) : '',
       info.area ? info.area : '',
-      info.publicShare != null ? pct(info.publicShare) + ' federal public land' : '',
+      info.publicShare != null ? pct(info.publicShare) + ' public land' + (info.stateShare != null ? ' (' + pct(info.fedShare) + ' federal, ' + pct(info.stateShare) + ' state)' : '') : '',
       info.areaKm2 ? comma(Math.round(info.areaKm2 * 0.386102)) + ' sq mi' : ''].filter(Boolean);
     U_.sub.textContent = facts.join(' · ') + '.';
     U_.star.replaceChildren(starBtn(unitItem(EP.sel)));
@@ -916,8 +939,11 @@ function start(S) {
     U_.kpis.replaceChildren(
       card('Success, ' + M + ', ' + W_SHORT[EP.win], r ? pct(r.success, '.1%') : '—', r ? rankText(rankOf(r, 'success')) + (st != null ? '. Statewide ' + pct(st, '.1%') + '.' : '') : 'No ' + M + ' reports in this window.'),
       card(TROPHY_M + ' per hunter', r ? pct(r.sixSucc, '.1%') : '—', r ? rankText(rankOf(r, 'sixSucc')) : '—'),
-      card('Hunters per year', r ? comma(r.hunters) : '—', r ? (r.density != null ? d3.format(r.density < 1 ? '.2f' : '.1f')(r.density) + ' per sq mi' + (info.publicShare ? ' (' + d3.format(r.density / info.publicShare < 1 ? '.2f' : '.1f')(r.density / info.publicShare) + ' per sq mi of federal land)' : '') + '. ' : '') + (r.elk >= 100 ? comma(Math.round(r.elk)) : fmt('elk', r.elk)) + ' ' + SP.plural + ' taken a year' + (r.daysPer != null ? ', ' + fmt('daysPer', r.daysPer) + ' days per ' + SP.singular : '') : '—'),
-      card('Public land', pct(info.publicShare), pubFlag(info.publicShare) ? 'Under your ' + EP.pub + '% flag' : 'Federal land open to hunting'));
+      card('Hunters per year', r ? comma(r.hunters) : '—', r ? (r.density != null ? d3.format(r.density < 1 ? '.2f' : '.1f')(r.density) + ' per sq mi' + (info.publicShare ? ' (' + d3.format(r.density / info.publicShare < 1 ? '.2f' : '.1f')(r.density / info.publicShare) + ' per sq mi of public land)' : '') + '. ' : '') + (r.elk >= 100 ? comma(Math.round(r.elk)) : fmt('elk', r.elk)) + ' ' + SP.plural + ' taken a year' + (r.daysPer != null ? ', ' + fmt('daysPer', r.daysPer) + ' days per ' + SP.singular : '') : '—'),
+      card('Public land', pct(info.publicShare), (info.stateShare != null ? pct(info.fedShare) + ' federal, ' + pct(info.stateShare) + ' state (' + pct(info.trustShare) + ' trust land, ' + pct(info.wildShare) + ' ' + (C.name === 'Idaho' ? 'IDFG' : 'WDFW') + ').' : 'Federal land open to hunting.') + (pubFlag(info.publicShare) ? ' Under your ' + EP.pub + '% flag.' : '')));
+    // flags and Access Yes!
+    drawFlags();
+    drawAccess(info);
 
     // zoomed map with neighbors
     drawUnitMap();
@@ -943,6 +969,8 @@ function start(S) {
 
     // rules and tags
     const items = [];
+    // Idaho nonresident deer draw
+    if (info.nrDraw) ['regular', 'whitetail'].forEach((k) => { const x = info.nrDraw[k]; if (x) items.push(['Nonresident ' + (k === 'regular' ? 'regular deer' : 'whitetail') + ' tag, ' + C.nrDrawYear + ' draw', pct(x.odds) + ' of first-choice applicants drew (' + comma(x.drew) + ' of ' + comma(x.apps) + '; ' + comma(x.tags) + ' tags)']); });
     if (hasLegal && info.legal) C.weapons.forEach((w) => items.push([w.label + ': legal ' + SP.plural + ' (' + C.regYear + ')', info.legal[w.key] || '—']));
     if (DRAW) {
       const z = zoneInfo.get(info.zone) || {};
@@ -1100,6 +1128,32 @@ function start(S) {
       return LF.marker(ll, { interactive: false, icon: LF.divIcon({ className: 'ep-ulabel' + (f.properties.unit === EP.sel ? ' sel' : ''), html: f.properties.unit.replace(/[&<>]/g, ''), iconSize: null }) });
     })).addTo(map);
     if (LM.unit !== EP.sel) { map.fitBounds(LM.unitLayer.getBounds(), { padding: [30, 30] }); LM.unit = EP.sel; }
+  }
+  // Flags from the agency's own rules: CWD, closed areas, motor vehicle rules (pipeline/regs.py).
+  function drawFlags() {
+    if (!U_.flags) return;
+    if (!REGS) { loadRegs().then((d) => { if (d) drawFlags(); }); return; }
+    const fl = (REGS.units[EP.sel] || {}).flags || [];
+    U_.flags.replaceChildren(...fl.map((f) => {
+      const d = el('details', { class: 'ep-flag ep-flag-' + f.k }, el('summary', { text: '⚠ ' + f.t }),
+        ...f.notes.map((n) => el('p', { text: n })), f.url ? el('p', {}, el('a', { href: f.url, target: '_blank', rel: 'noopener', text: 'Agency details' })) : null);
+      return d;
+    }));
+  }
+  // Idaho Access Yes!: private land open to the public through IDFG (pipeline/land.py).
+  function drawAccess(info) {
+    if (!U_.access) return;
+    const ay = info.accessYes || [];
+    const fmtD = (iso) => iso ? range(iso, null) : '';
+    U_.access.replaceChildren(el('h2', { text: 'Access Yes! properties' }),
+      ay.length ? el('div', { class: 'ep-tablewrap' }, el('table', { class: 'ep-rtable' },
+        el('thead', {}, el('tr', {}, ...['Property', 'Acres', 'Open', 'Rules'].map((t, i) => el('th', { class: i !== 1 ? 'l' : null, text: t })))),
+        el('tbody', {}, ...ay.map((p) => el('tr', {}, el('td', { class: 'l', text: p.name }), el('td', { text: p.acres ? comma(p.acres) : '—' }),
+          el('td', { class: 'l', text: p.from || p.to ? fmtD(p.from) + ' – ' + fmtD(p.to) : '—' }),
+          el('td', { class: 'l', text: [p.notify ? 'Notify the landowner' : 'No notification', p.noVehicles ? 'no vehicles' : '', p.noCamping ? 'no camping' : ''].filter(Boolean).join(', ') }))))))
+        : el('p', { text: 'No Access Yes! properties open for big game overlap this unit.' }),
+      el('p', { class: 'ep-cap' }, 'Private land that IDFG has opened to public hunting. Check each property\'s rules and dates before you go: ',
+        el('a', { href: 'https://idfg.idaho.gov/ifwis/huntplanner/accessyesguide.aspx', target: '_blank', rel: 'noopener', text: 'IDFG Access Yes! guide' }), '.'));
   }
   // Migration section: USGS-mapped herds that use this unit.
   function drawMigration() {

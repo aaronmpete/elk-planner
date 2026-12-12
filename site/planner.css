@@ -251,3 +251,12 @@ td.nowrap, span.nowrap { white-space: nowrap; }
 .ep-deadlines li { margin: 8px 0; line-height: 1.45; }
 .ep-open-now { color: var(--blaze); font-weight: 700; }
 #cmp > .ep-card, #cmp > .ep-note { margin-bottom: 16px; }
+
+/* Flags on unit pages */
+.ep-flags { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
+.ep-flag { background: rgba(255, 196, 120, .14); border: 1px solid rgba(255, 196, 120, .55); border-radius: 8px; padding: 6px 12px; font-size: 14px; max-width: 46em; }
+.ep-flag summary { cursor: pointer; font-weight: 600; }
+.ep-flag p { margin: 6px 0 2px; font-size: 13px; }
+.ep-flag a { color: inherit; }
+.band .ep-flag { background: rgba(255, 196, 120, .16); color: #fff; border-color: rgba(255, 196, 120, .6); }
+.band .ep-flag summary { color: #fff; }

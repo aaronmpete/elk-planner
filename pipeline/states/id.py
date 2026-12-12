@@ -65,6 +65,8 @@ def load_seed():
         return json.load(f)
 
 
+NR_DRAW_YEAR = 2026   # nonresident general-tag draw shown on the deer planner (bump when IDFG posts the next one)
+
 DEER_CONFIG = {
     "name": "Idaho",
     "state": "idaho",
@@ -84,7 +86,8 @@ DEER_CONFIG = {
     "defaultSel": "39",
     "extraCols": [{"f": "whitetail", "t": "Whitetail share", "src": "whitetailPct"}],
     "intro": ("Idaho reports mule deer and whitetail together, with each unit's whitetail share. Residents buy general "
-              "deer tags over the counter; nonresidents draw for them by unit, and those draw odds aren't shown here yet. "
+              "deer tags over the counter; nonresidents draw for regular (mule deer and whitetail) or whitetail-only tags by unit, "
+              "and the nonresident draw columns show how that draw went. "
               "Check the seasons for your unit: some are whitetail-only or have antler-point rules."),
     "notes": [
         ["Success", "is deer taken ÷ hunters for the weapon picked, summed over the window's years. It counts does where a season allowed them."],
@@ -93,13 +96,44 @@ DEER_CONFIG = {
         ["Trophy bucks", "follow IDFG's own measures: mule deer bucks with 4 or more points and whitetail bucks with 5 or more points. IDFG reports each as a share of that species' bucks, so trophy bucks here are worked out from those shares and the whitetail share. IDFG has measured it this way since 2016, so earlier years are left out of the trophy figures."],
         ["Bucks per hunter", "is antlered deer taken ÷ hunters. Trophy bucks per hunter counts only trophy bucks."],
         ["Public land", "is the share of each unit that is Forest Service, BLM, Bureau of Reclamation or Fish and Wildlife Service land, from Esri's USA Federal Lands layer. State endowment land counts as non-public here."],
+        ["Nonresident draw", "is the share of first-choice applicants who drew a general deer tag for the unit in Idaho's " + str(NR_DRAW_YEAR) + " nonresident draw (IDFG draw results): regular deer tags and whitetail-only tags separately. Tags left after first choices went to second and third choices."],
         ["Does in harvest", "is the share of all deer taken that were antlerless, flagged at 10% or more."],
         ["Year-to-year swings are noise, not bad data.", "Unit figures come from hunter reports. Lean on the 5- and 10-year windows."],
     ],
-    "sources": "IDFG Hunt Planner general-season deer harvest statistics, 2006–2025; IDFG game management units; Esri USA Federal Lands.",
+    "sources": "IDFG Hunt Planner general-season deer harvest statistics, 2006–2025; IDFG " + str(NR_DRAW_YEAR) + " nonresident general tag draw results; IDFG game management units; Esri USA Federal Lands.",
     "foot": "Check current IDFG regulations before you apply or hunt.",
 }
 DEER_METHODS = {"Archery": "archery", "Muzzleloader": "muzzleloader", "Any Weapon": "rifle"}
+NR_DRAW_PDF = "https://idfg.idaho.gov/sites/default/files/nonresident-draw-data-and-descriptions_{y}-draw.pdf"
+
+
+def nr_deer_draw(year=NR_DRAW_YEAR):
+    """First-choice results of Idaho's nonresident general deer tag draw, by unit, from IDFG's draw PDF:
+    {unit: {"regular": {tags, apps, drew, odds}, "whitetail": {...}}}. Odds = drew / first-choice applicants."""
+    import io
+    import re
+    import urllib.request
+    import pypdf
+
+    def fetch():
+        req = urllib.request.Request(NR_DRAW_PDF.format(y=year), headers={"User-Agent": "elk-planner data build"})
+        with urllib.request.urlopen(req, timeout=180) as r:
+            pdf = pypdf.PdfReader(io.BytesIO(r.read()))
+        txt = " ".join(pg.extract_text() for pg in pdf.pages)
+        toks = re.findall(r"[A-Z]{2}\d+[A-Z]?|\d[\d,]*\.?\d*%?", txt)
+        out = {}
+        for i, t in enumerate(toks):
+            m = re.fullmatch(r"(RD|WD)(\d+[A-Z]?)", t)
+            nums = toks[i + 1:i + 5]
+            if m and len(nums) == 4 and all(re.fullmatch(r"[\d,.]+%?", n) for n in nums) and nums[3].endswith("%"):
+                tags, apps, drew = (int(n.replace(",", "")) for n in nums[:3])
+                unit = m.group(2).lstrip("0") or "0"
+                out.setdefault(unit, {})["regular" if m.group(1) == "RD" else "whitetail"] = {
+                    "tags": tags, "apps": apps, "drew": drew, "odds": round(min(1, drew / apps), 4) if apps else None}
+        if len(out) < 50:
+            raise RuntimeError(f"only {len(out)} units read from the {year} nonresident draw PDF")
+        return out
+    return cached(f"id_nr_deer_draw_{year}", fetch)
 
 
 def num(v):
@@ -141,6 +175,14 @@ def build_deer(seed):
             rows.append(row)
     rows.sort(key=lambda r: (r[2], r[0], r[1]))
     units = [{k: v for k, v in u.items() if k != "zone"} | {"zone": ""} for u in seed["units"]]
+    try:
+        draw = nr_deer_draw()
+        for u in units:
+            if u["unit"] in draw:
+                u["nrDraw"] = draw[u["unit"]]
+        DEER_CONFIG["nrDrawYear"] = NR_DRAW_YEAR
+    except Exception as e:
+        print("  note: nonresident deer draw not read:", e)
     return write_state("id-deer", DEER_CONFIG, rows, units, [], seed["geo"], extra_cols=["whitetailPct"])
 
 
