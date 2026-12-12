@@ -24,6 +24,8 @@ if __name__ == "__main__":
         importlib.import_module(code).build()
     import land
     land.build(codes)   # state land and Access Yes!; keeps the last files if a source is down
+    import records
+    records.build(codes)   # record-book counties (hand-kept table in records.py)
     import migration
     try:
         migration.build(codes)
