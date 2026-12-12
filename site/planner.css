@@ -120,6 +120,28 @@ a { color: inherit; }
 .ep-seg button:focus-visible, .dash-select:focus-visible, .ep th[data-field]:focus-visible, .ep-range:focus-visible, a:focus-visible, .state:focus-visible {
   outline: 3px solid var(--blaze); outline-offset: 2px; }
 
+
+/* ---------- table column controls ---------- */
+.ep-tablehead { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ep-colbtn, .ep-reset, .ep-mv { font: 600 14px/1 var(--font-sans); min-height: 40px; padding: 0 14px; border-radius: var(--cds-radius); cursor: pointer;
+  border: 1px solid var(--color-border-line); background: var(--color-bg); color: var(--color-fg); }
+.ep-colbtn[aria-expanded=true] { background: var(--spruce); border-color: var(--spruce); color: #fff; }
+.ep-colbtn:hover, .ep-reset:hover, .ep-mv:hover:not(:disabled) { border-color: var(--spruce-2); }
+.ep-colpanel { border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); background: var(--color-bg); padding: 14px 16px; margin: 0 0 14px; }
+.ep-colpanel .ep-cap { margin-bottom: 10px; }
+.ep-collist { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 6px 18px; }
+.ep-collist li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 2px 0; }
+.ep-collist input { width: 20px; height: 20px; accent-color: var(--spruce-2); margin: 0; }
+.ep-collist label { font-size: 15px; cursor: pointer; }
+.ep-mv { min-width: 40px; padding: 0; font-size: 16px; }
+.ep-mv:disabled { opacity: .35; cursor: default; }
+.ep-colactions { display: flex; gap: 10px; margin-top: 12px; }
+.ep th[draggable=true] { cursor: grab; }
+.ep th.ep-dragging { opacity: .45; }
+.ep th.ep-drop-l { box-shadow: inset 3px 0 0 var(--blaze); }
+.ep th.ep-drop-r { box-shadow: inset -3px 0 0 var(--blaze); }
+.ep-colbtn:focus-visible, .ep-reset:focus-visible, .ep-mv:focus-visible, .ep-collist input:focus-visible { outline: 3px solid var(--blaze); outline-offset: 2px; }
+
 @media (max-width: 600px) {
   .ep-wrap { padding: 0 14px 40px; }
   .band { padding: 22px calc(50vw - 50% + 14px) 30px; }

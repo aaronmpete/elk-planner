@@ -254,12 +254,20 @@ function start(S) {
 
   const unitCount = el('span');
   const uHead = el('tr'), uBody = el('tbody');
-  root.append(el('section', { class: 'ep-card' }, el('h2', { text: 'All ' + Us }),
-    el('p', { class: 'ep-cap' }, unitCount, ' Tap a column heading to sort by it (tap again to reverse), or a row to chart it.'),
+  const uPanel = el('div', { class: 'ep-colpanel', hidden: true }), zPanel = el('div', { class: 'ep-colpanel', hidden: true });
+  const colBtn = (panel, which) => {
+    const b = el('button', { type: 'button', class: 'ep-colbtn', 'aria-expanded': 'false', text: 'Columns' });
+    b.addEventListener('click', () => { panel.hidden = !panel.hidden; b.setAttribute('aria-expanded', String(!panel.hidden)); if (!panel.hidden) drawPanel(which); });
+    return b;
+  };
+  root.append(el('section', { class: 'ep-card' }, el('div', { class: 'ep-tablehead' }, el('h2', { text: 'All ' + Us }), colBtn(uPanel, 'unit')),
+    el('p', { class: 'ep-cap' }, unitCount, ' Tap a column heading to sort by it (tap again to reverse), or a row to chart it. Drag a heading left or right to move it, or use Columns to hide or reorder fields.'),
+    uPanel,
     el('div', { class: 'ep-tablewrap' }, el('table', { 'aria-label': cap(Us) }, el('thead', {}, uHead), uBody))));
   const zHead = el('tr'), zBody = el('tbody');
-  root.append(el('section', { class: 'ep-card' }, el('h2', { text: 'All ' + Zs }),
-    el('p', { class: 'ep-cap', text: C.zoneCaption + ' Tap a heading to sort, or a row to filter the page to that ' + Z + '.' }),
+  root.append(el('section', { class: 'ep-card' }, el('div', { class: 'ep-tablehead' }, el('h2', { text: 'All ' + Zs }), colBtn(zPanel, 'zone')),
+    el('p', { class: 'ep-cap', text: C.zoneCaption + ' Tap a heading to sort, or a row to filter the page to that ' + Z + '. Drag headings or use Columns to arrange the fields.' }),
+    zPanel,
     el('div', { class: 'ep-tablewrap' }, el('table', { 'aria-label': cap(Zs) }, el('thead', {}, zHead), zBody))));
 
   const notes = el('ul');
@@ -314,8 +322,62 @@ function start(S) {
     }
     return c;
   };
+  // ---------- column order and visibility, remembered per state in this browser ----------
+  const PREF_KEY = 'bgp-columns-' + code;
+  let colPrefs = { unit: { order: [], hidden: [] }, zone: { order: [], hidden: [] } };
+  try { const saved = JSON.parse(localStorage.getItem(PREF_KEY) || 'null'); if (saved && saved.unit && saved.zone) colPrefs = saved; } catch (e) { /* storage may be off */ }
+  const savePrefs = () => { try { localStorage.setItem(PREF_KEY, JSON.stringify(colPrefs)); } catch (e) { /* storage may be off */ } };
+  const colsFor = (which) => which === 'zone' ? zoneCols() : unitCols();
+  // All columns in the viewer's order (first column stays put), hidden ones included.
+  const ordered = (which) => {
+    const all = colsFor(which), first = all[0], rest = all.slice(1);
+    const order = colPrefs[which].order.filter((f) => rest.some((c) => c.f === f));
+    const out = order.map((f) => rest.find((c) => c.f === f));
+    rest.forEach((c, i) => { if (!order.includes(c.f)) { const prev = rest.slice(0, i).map((x) => x.f).reverse().find((f) => out.some((o) => o.f === f)); out.splice(prev ? out.findIndex((o) => o.f === prev) + 1 : 0, 0, c); } });
+    return [first, ...out];
+  };
+  const visible = (which) => ordered(which).filter((c, i) => i === 0 || !colPrefs[which].hidden.includes(c.f));
+  const setOrder = (which, fields) => { colPrefs[which].order = fields; savePrefs(); };
+  const moveCol = (which, f, to) => {
+    const rest = ordered(which).slice(1).map((c) => c.f);
+    const from = rest.indexOf(f);
+    if (from < 0) return;
+    rest.splice(from, 1); rest.splice(Math.max(0, Math.min(rest.length, to)), 0, f);
+    setOrder(which, rest);
+  };
+  function drawPanel(which) {
+    const panel = which === 'zone' ? zPanel : uPanel;
+    const cols = ordered(which), hidden = colPrefs[which].hidden;
+    const list = el('ol', { class: 'ep-collist' });
+    cols.forEach((c, i) => {
+      const li = el('li');
+      const cb = el('input', { type: 'checkbox', id: 'col-' + which + '-' + c.f, checked: !hidden.includes(c.f), disabled: i === 0 });
+      cb.addEventListener('change', () => {
+        const h = colPrefs[which].hidden.filter((f) => f !== c.f);
+        if (!cb.checked) h.push(c.f);
+        colPrefs[which].hidden = h; savePrefs(); drawTables();
+      });
+      const lab = el('label', { for: cb.id, text: c.t + (i === 0 ? ' (always shown)' : '') });
+      const mv = (d, txt, aria) => {
+        const b = el('button', { type: 'button', class: 'ep-mv', text: txt, 'aria-label': aria, disabled: i === 0 || (d < 0 && i === 1) || (d > 0 && i === cols.length - 1) });
+        b.addEventListener('click', () => { moveCol(which, c.f, i - 1 + d); drawTables(); drawPanel(which); const again = panel.querySelector('[data-f="' + c.f + '"] .ep-mv' + (d < 0 ? ':first-of-type' : ':last-of-type')); if (again && !again.disabled) again.focus(); });
+        return b;
+      };
+      li.setAttribute('data-f', c.f);
+      li.append(cb, lab, mv(-1, '←', 'Move ' + c.t + ' left'), mv(1, '→', 'Move ' + c.t + ' right'));
+      list.append(li);
+    });
+    const reset = el('button', { type: 'button', class: 'ep-reset', text: 'Reset columns' });
+    reset.addEventListener('click', () => { colPrefs[which] = { order: [], hidden: [] }; savePrefs(); drawTables(); drawPanel(which); });
+    const done = el('button', { type: 'button', class: 'ep-reset', text: 'Done' });
+    done.addEventListener('click', () => { panel.hidden = true; const b = panel.parentNode.querySelector('.ep-colbtn'); if (b) { b.setAttribute('aria-expanded', 'false'); b.focus(); } });
+    panel.replaceChildren(el('p', { class: 'ep-cap', text: 'Uncheck a field to hide it. The arrows move it left or right in the table.' }), list, el('div', { class: 'ep-colactions' }, reset, done));
+  }
+
+  let dragField = null;
   const head = (tr, cols, isZone) => {
-    tr.replaceChildren(...cols.map((c) => {
+    const which = isZone ? 'zone' : 'unit';
+    tr.replaceChildren(...cols.map((c, i) => {
       const cur = isZone ? EP.zsort : EP.sort, dir = isZone ? EP.zdir : EP.dir;
       const on = c.f === cur;
       const th = el('th', { 'data-field': c.f, tabindex: 0, class: [c.l ? 'l' : '', on ? 'ep-' + dir : ''].join(' ').trim() || null, 'aria-sort': on ? (dir === 'asc' ? 'ascending' : 'descending') : 'none', text: c.t });
@@ -327,10 +389,35 @@ function start(S) {
       };
       th.addEventListener('click', go);
       th.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+      if (i > 0) {
+        th.draggable = true;
+        th.addEventListener('dragstart', (e) => { dragField = which + ':' + c.f; th.classList.add('ep-dragging'); try { e.dataTransfer.setData('text/plain', c.f); e.dataTransfer.effectAllowed = 'move'; } catch (err) { /* ignore */ } });
+        th.addEventListener('dragend', () => { dragField = null; tr.querySelectorAll('th').forEach((x) => x.classList.remove('ep-dragging', 'ep-drop-l', 'ep-drop-r')); });
+        th.addEventListener('dragover', (e) => {
+          if (!dragField || !dragField.startsWith(which + ':')) return;
+          e.preventDefault();
+          const r = th.getBoundingClientRect(), left = e.clientX < r.left + r.width / 2;
+          tr.querySelectorAll('th').forEach((x) => x.classList.remove('ep-drop-l', 'ep-drop-r'));
+          th.classList.add(left ? 'ep-drop-l' : 'ep-drop-r');
+        });
+        th.addEventListener('drop', (e) => {
+          if (!dragField || !dragField.startsWith(which + ':')) return;
+          e.preventDefault();
+          const f = dragField.split(':')[1];
+          if (f !== c.f) {
+            const r = th.getBoundingClientRect(), left = e.clientX < r.left + r.width / 2;
+            const rest = ordered(which).slice(1).map((x) => x.f).filter((x) => x !== f);
+            let to = rest.indexOf(c.f) + (left ? 0 : 1);
+            rest.splice(to, 0, f); setOrder(which, rest);
+            drawTables();
+            const panel = isZone ? zPanel : uPanel; if (!panel.hidden) drawPanel(which);
+          }
+        });
+      }
       return th;
     }));
   };
-  const buildHeads = () => { head(uHead, unitCols(), false); head(zHead, zoneCols(), true); };
+  const buildHeads = () => { head(uHead, visible('unit'), false); head(zHead, visible('zone'), true); };
 
   // ---------- drawing ----------
   const T = (x) => document.createTextNode(x);
@@ -390,14 +477,14 @@ function start(S) {
 
   function drawTables() {
     buildHeads();
-    const uc = unitCols();
+    const uc = visible('unit');
     uBody.replaceChildren(...shown().map((r) => {
       const tr = el('tr', { class: r.unit === EP.sel ? 'sel' : null });
       uc.forEach((c) => tr.append(c.flag ? flagCell(c.flag, r[c.f]) : el('td', { class: c.l ? 'l' : null, text: c.v(r) })));
       tr.addEventListener('click', () => select(r.unit));
       return tr;
     }));
-    const zc = zoneCols();
+    const zc = visible('zone');
     const zr = sortRows(zoneStats.filter((r) => r.win === EP.win && r.method === EP.method && (DRAW || !EP.tag || r.area === EP.tag) && (!EP.zone || r.zone === EP.zone) && r.hunters > 0),
       EP.zsort === 'units' ? 'zone' : EP.zsort, EP.zdir);
     zBody.replaceChildren(...zr.map((r) => {
