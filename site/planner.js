@@ -38,7 +38,10 @@ const load = async () => {
   return JSON.parse(new TextDecoder().decode(all));
 };
 
-load().then(start).catch((e) => {
+// USGS migration herds for this planner (pipeline/migration.py). Optional: the planner works without it.
+const migUrl = dataUrl.replace('.json', '-migration.json');
+const loadMig = () => fetch(migUrl).then((r) => r.ok ? r.json() : null).catch(() => null);
+Promise.all([load(), loadMig()]).then(([S, M]) => { S.mig = M; start(S); }).catch((e) => {
   console.error(e);
   if (status) { status.textContent = 'Couldn’t load the harvest data. Reload the page to try again.'; status.classList.add('ep-err'); }
 });
@@ -77,10 +80,26 @@ function start(S) {
   const SP = Object.assign({ key: 'elk', singular: 'elk', plural: 'elk', male: 'bull', males: 'bulls', females: 'cows', trophy: '6+', trophyPts: '6 or more points' }, C.species || {});
   const MALES = cap(SP.males), FEMALES = cap(SP.females), TROPHY_M = SP.trophyM || (SP.trophy + ' ' + SP.males);
   const TROPHY_LC = TROPHY_M[0].toLowerCase() + TROPHY_M.slice(1);
+  // Migration habitat from the USGS Corridor Mapping Team, when the file is there.
+  const MIG = S.mig && S.mig.units && S.mig.herds && S.mig.herds.length ? S.mig : null;
+  const migOf = (u) => (MIG && MIG.units[u]) || null;
+  const migPct = (v) => v == null ? '—' : v <= 0 ? '—' : v < 0.005 ? '<1%' : d3.format('.0%')(v);
+  const herdName = (h) => h.name + (h.homes && h.homes.length && !h.homes.includes(C.name) ? ' (' + h.homes.join('–') + ')' : '');
+  const migLine = (u) => {
+    const m = migOf(u);
+    if (!m) return '';
+    const parts = [m.winter > 0 ? migPct(m.winter) + ' winter range' : '', m.corridor > 0 ? migPct(m.corridor) + ' corridor' : '', !m.winter && !m.corridor && m.stopover > 0 ? migPct(m.stopover) + ' stopover' : ''].filter(Boolean);
+    return parts.join(', ') + ' (' + m.herds.map((r) => MIG.herds[r.h].name).join(', ') + ')';
+  };
+  const migPass = (u) => {
+    if (!EP.mig || !MIG) return true;
+    const m = migOf(u);
+    return !!m && (EP.mig === 'any' || (EP.mig === 'winter' ? m.winter > 0 : m.corridor > 0));
+  };
 
   // ---------- state, kept in the URL hash so a view can be shared ----------
-  const EP = { method: C.weapons[0].key, win: '5', tag: DRAW ? C.tagOptions[0] : '', zone: '', max: 0, pub: C.pubDefault, sort: DRAW ? 'combo' : 'success', dir: 'desc', zsort: 'success', zdir: 'desc', sel: C.defaultSel, res: 'nr' };
-  const HK = { method: 'w', win: 'y', tag: 't', zone: 'z', max: 'm', pub: 'p', sort: 's', dir: 'd', sel: 'u', res: 'r' };
+  const EP = { method: C.weapons[0].key, win: '5', tag: DRAW ? C.tagOptions[0] : '', zone: '', max: 0, pub: C.pubDefault, sort: DRAW ? 'combo' : 'success', dir: 'desc', zsort: 'success', zdir: 'desc', sel: C.defaultSel, res: 'nr', mig: '' };
+  const HK = { method: 'w', win: 'y', tag: 't', zone: 'z', max: 'm', pub: 'p', sort: 's', dir: 'd', sel: 'u', res: 'r', mig: 'g' };
   try {
     const h = new URLSearchParams(location.hash.slice(1));
     for (const [k, s] of Object.entries(HK)) if (h.has(s)) EP[k] = (k === 'max' || k === 'pub') ? +h.get(s) : h.get(s);
@@ -91,6 +110,7 @@ function start(S) {
     if (EP.res === 'r' && (EP.sort === 'combo' || EP.sort === 'draw')) EP.sort = 'success';
     if (EP.sort === 'six' || (!DRAW && EP.sort === 'publicShare')) EP.sort = DRAW ? 'combo' : 'success';
     if (EP.zsort === 'six') EP.zsort = 'success';
+    if (!MIG || !['any', 'winter', 'corridor'].includes(EP.mig)) EP.mig = '';
   } catch (e) { /* ignore a bad hash */ }
   const saveHash = () => {
     try {
@@ -139,6 +159,7 @@ function start(S) {
         const r = {
           unit, method, win, zone, name: info.name || '', area: info.area || '', legal: info.legal ? (info.legal[method] || '') : '',
           capped: z && z.capped ? z.capped : '', publicShare: info.publicShare ?? null,
+          mig: MIG ? (migOf(unit) ? migOf(unit).wc : 0) : null,
           hunters: Math.round(P.N / ys.length), elk: Math.round(P.H / ys.length * 10) / 10,
           success: P.success, bullSucc: P.bullSucc, six: P.six, sixSucc: P.sixSucc, spike: P.spike, cowShare: P.cowShare, daysPer: P.daysPer,
           ...Object.fromEntries(EXTRA.map((x) => { const w = ys.filter((r) => r[x.src] != null && r.harvest > 0), h = d3.sum(w, (r) => r.harvest); return [x.f, h >= 10 ? d3.sum(w, (r) => r.harvest * r[x.src]) / h / 100 : null]; })),
@@ -200,7 +221,7 @@ function start(S) {
     return dir === 'asc' ? c : -c;
   });
   const shown = () => sortRows(unitStats.filter((r) => r.win === EP.win && r.method === EP.method
-    && (DRAW || !EP.tag || r.area === EP.tag) && (!EP.zone || r.zone === EP.zone) && (!EP.max || r.hunters <= EP.max)), key(EP.sort), EP.dir);
+    && (DRAW || !EP.tag || r.area === EP.tag) && (!EP.zone || r.zone === EP.zone) && (!EP.max || r.hunters <= EP.max) && migPass(r.unit)), key(EP.sort), EP.dir);
   const selRow = () => unitStats.find((r) => r.unit === EP.sel && r.win === EP.win && r.method === EP.method) || null;
   const topRows = () => {
     const k = mapKey(), dir = (MLABEL[EP.sort] ? EP.dir : 'desc') === 'asc' ? 1 : -1;
@@ -271,11 +292,15 @@ function start(S) {
     return b;
   }
   const pubLbl = el('label', {}, el('span', {}, 'Flag ' + Us + ' under ', pubVal, ' public land'), pubSel);
+  const migSel = el('select', { class: 'dash-select', 'aria-label': 'Show only ' + Us + ' with migration habitat' },
+    ...[['', 'All ' + Us], ['any', 'Any migration habitat'], ['winter', 'Winter range'], ['corridor', 'Migration corridor']].map(([v, t]) => el('option', { value: v, text: t })));
+  migSel.value = EP.mig;
+  migSel.addEventListener('change', () => { EP.mig = migSel.value; redraw(); });
   root.append(el('div', { class: 'ep-controls' },
     ctl('Weapon', seg('method', C.weapons.map((w) => [w.key, w.label]), EP.method, 'Weapon')),
     ctl('Averaging window', seg('win', [['1', LAST + ' only'], ['5', '5 years'], ['10', '10 years'], ['20', '20 years']], EP.win, 'Averaging window')),
     NOTAG ? null : C.residency ? el('div', { class: 'ep-stack' }, tagLbl = ctl(C.tagLabel, seg('tag', tagOpts, EP.tag, C.tagLabel)), resSwitch()) : ctl(C.tagLabel, seg('tag', tagOpts, EP.tag, C.tagLabel)),
-    ZONES ? ctl(cap(Z), zoneSel) : null, ctl('Max. hunters per year', maxSel), pubLbl, ctl('Sort ' + Us + ' by', sortSel)));
+    ZONES ? ctl(cap(Z), zoneSel) : null, ctl('Max. hunters per year', maxSel), pubLbl, MIG ? ctl(cap(MIG.species) + ' migration (USGS)', migSel) : null, ctl('Sort ' + Us + ' by', sortSel)));
   const intro = el('p', { class: 'ep-note', text: C.intro });
   root.append(intro);
 
@@ -289,7 +314,7 @@ function start(S) {
 
   const card = (title, cap, body) => el('section', { class: 'ep-card' }, title, el('p', { class: 'ep-cap', text: cap }), body);
   const mapTitle = el('h2'), mapBox = el('div', { class: 'ep-map' });
-  root.append(card(mapTitle, 'Each ' + lu + ' is shaded by the score you\'re sorting by: darker green is better. Gray ' + Us + ' are filtered out or have no data for this weapon. The color scale is set by ' + Us + ' with 25+ hunters a year, so tiny ' + Us + ' with a lucky year don\'t wash out the rest. Orange outlines mark the top 5 (among ' + Us + ' with 25+ hunters a year). Red stripes mark ' + Us + ' under your public-land flag.' + (S.split ? ' The thin dark line marks the ' + C.tagOptions.join(' / ') + (C.areaColumn ? ' split.' : ' tag split.') : '') + ' Point at a ' + lu + ' for its numbers; tap one to chart it.', mapBox));
+  root.append(card(mapTitle, 'Each ' + lu + ' is shaded by the score you\'re sorting by: darker green is better. Gray ' + Us + ' are filtered out or have no data for this weapon. The color scale is set by ' + Us + ' with 25+ hunters a year, so tiny ' + Us + ' with a lucky year don\'t wash out the rest. Orange outlines mark the top 5 (among ' + Us + ' with 25+ hunters a year). Red stripes mark ' + Us + ' under your public-land flag.' + (S.split ? ' The thin dark line marks the ' + C.tagOptions.join(' / ') + (C.areaColumn ? ' split.' : ' tag split.') : '') + ' Point at a ' + lu + ' for its numbers; tap one to chart it.' + (MIG ? ' Blue dots mark ' + Us + ' with USGS-mapped ' + MIG.species + ' winter range or migration corridors; use the migration filter above to show only those.' : ''), mapBox));
   const scatBox = el('div', { class: 'ep-chart' });
   const scatTitle = el('h2');
   const scatCap = el('p', { class: 'ep-cap' });
@@ -334,6 +359,7 @@ function start(S) {
     { f: 'sixSucc', t: TROPHY_M + ' per hunter', v: (r) => pct(r.sixSucc, '.1%') },
     { f: 'cowShare', t: FEMALES + ' in harvest', flag: 'cow' },
     { f: 'publicShare', t: 'Public land', flag: 'pub' },
+    MIG && { f: 'mig', t: 'Winter range or corridor', v: (r) => migOf(r.unit) ? migPct(r.mig) || '—' : '—' },
     ...(DRAW ? C.tagOptions.map((t) => ODDS() ? ({ f: 'draw_' + t, t: 'Draw odds (' + t + ')', v: (r) => r['draw_' + t] == null ? 'No ' + t + ' tag' : pct(r['draw_' + t]) }) : ({ f: 'draw_' + t, t: t + ' tag (resident)', l: L, v: (r) => resTag(r, t) })) : []),
     ...EXTRA.map((x) => ({ f: x.f, t: x.t, v: (r) => pct(r[x.f]) })),
     hasSpike && { f: 'spike', t: 'Spikes', v: (r) => pct(r.spike) },
@@ -597,6 +623,7 @@ function start(S) {
           if (!by.has(u)) tip.append('div').text('Filtered out by your current filters');
           if (cowFlag(r.cowShare)) tip.append('div').attr('class', 'ep-cow').text('⚑ ' + FEMALES + ' were ' + pct(r.cowShare) + ' of ' + SP.plural + ' taken');
           tip.append('div').attr('class', pubFlag(r.publicShare) ? 'ep-pub' : null).text((pubFlag(r.publicShare) ? '⚑ ' : '') + 'Public land ' + pct(r.publicShare));
+          if (migOf(u)) tip.append('div').attr('class', 'ep-migtip').text('Migration: ' + migLine(u));
           tip.append('div').attr('class', 'ep-tiphint').text('Click for the ' + lu + ' page');
         }
         tipAt(tip, ev, mapBox, 90);
@@ -613,6 +640,9 @@ function start(S) {
       .attr('d', path).style('fill', 'none').style('stroke', 'var(--blaze)').style('stroke-width', 3).style('stroke-linejoin', 'round').style('pointer-events', 'none');
     svg.append('g').selectAll('path').data(feats.filter((f) => f.properties.unit === EP.sel)).join('path')
       .attr('d', path).style('fill', 'none').style('stroke', 'var(--color-fg)').style('stroke-width', 2.5).style('stroke-dasharray', '5 3').style('pointer-events', 'none');
+    if (MIG) svg.append('g').selectAll('circle').data(feats.filter((f) => { const m = migOf(f.properties.unit); return m && (m.winter > 0 || m.corridor > 0) && by.has(f.properties.unit); })).join('circle')
+      .attr('transform', (f) => { const c = path.centroid(f); return isNaN(c[0]) ? 'translate(-99,-99)' : `translate(${c[0]},${c[1] + (W >= 420 ? 9 : 0)})`; })
+      .attr('r', W >= 700 ? 3.5 : 2.5).style('fill', 'var(--mig)').style('stroke', '#fff').style('stroke-width', 1).style('pointer-events', 'none');
     if (W >= 420) {
       svg.append('g').selectAll('text').data(feats.filter((f) => path.area(f) > (W >= 700 ? 120 : 220))).join('text')
         .attr('transform', (f) => { const c = path.centroid(f); return isNaN(c[0]) ? 'translate(-99,-99)' : `translate(${c[0]},${c[1]})`; })
@@ -629,6 +659,10 @@ function start(S) {
     svg.append('rect').attr('x', lx).attr('y', ly).attr('width', lw).attr('height', 10).attr('rx', 2).style('fill', `url(#${gid})`);
     svg.append('rect').attr('x', lx + lw + 14).attr('y', ly - 1).attr('width', 18).attr('height', 12).attr('rx', 2).style('fill', 'none').style('stroke', 'var(--blaze)').style('stroke-width', 3);
     svg.append('text').attr('x', lx + lw + 38).attr('y', ly + 9).text('Top 5');
+    if (MIG && W >= 480) {
+      svg.append('circle').attr('cx', lx + lw + 98).attr('cy', ly + 5).attr('r', 4).style('fill', 'var(--mig)').style('stroke', '#fff');
+      svg.append('text').attr('x', lx + lw + 108).attr('y', ly + 9).text('Migration habitat');
+    }
     svg.append('text').attr('x', lx).attr('y', ly + 24).text(fmt(k, 0));
     svg.append('text').attr('x', lx + lw).attr('y', ly + 24).attr('text-anchor', 'end').text(fmt(k, max));
     svg.append('text').attr('x', lx + lw / 2).attr('y', ly + 24).attr('text-anchor', 'middle').text(label(k));
@@ -780,7 +814,8 @@ function start(S) {
         ctl('Weapon', seg('method', C.weapons.map((w) => [w.key, w.label]), EP.method, 'Weapon')),
         ctl('Averaging window', seg('win', [['1', LAST + ' only'], ['5', '5 years'], ['10', '10 years'], ['20', '20 years']], EP.win, 'Averaging window'))),
       U_.kpis = el('div', { class: 'ep-kpis' }),
-      el('section', { class: 'ep-card' }, U_.mapTitle = el('h2'), el('p', { class: 'ep-cap', text: window.L ? 'The ' + lu + ' is outlined in orange; neighboring ' + Us + ' in white. Drag to pan, pinch or use + and − to zoom, and click a neighbor to open its page. Use the layer button at the top right to switch to topo or turn on public land by agency (BLM data; state and private land show uncolored). Satellite photos are USGS aerial imagery. ' + cap(U) + ' lines are simplified, so check exact boundaries in the regulations.' : 'The ' + lu + ' is outlined in orange. Neighboring ' + Us + ' are shaded by success for the same weapon and window, darker green being better. Tap a neighbor to open its page.' }), U_.map = el('div', { class: 'ep-map ep-umap' })),
+      el('section', { class: 'ep-card' }, U_.mapTitle = el('h2'), el('p', { class: 'ep-cap', text: window.L ? 'The ' + lu + ' is outlined in orange; neighboring ' + Us + ' in white. Drag to pan, pinch or use + and − to zoom, and click a neighbor to open its page. Use the layer button at the top right to switch to topo or turn on public land by agency (BLM data; state and private land show uncolored). Satellite photos are USGS aerial imagery.' + (MIG ? ' The migration layer (same button) shows USGS-mapped ' + MIG.species + ' winter range, migration corridors and stopovers.' : '') + ' ' + cap(U) + ' lines are simplified, so check exact boundaries in the regulations.' : 'The ' + lu + ' is outlined in orange. Neighboring ' + Us + ' are shaded by success for the same weapon and window, darker green being better. Tap a neighbor to open its page.' }), U_.map = el('div', { class: 'ep-map ep-umap' })),
+      MIG ? (U_.mig = el('section', { class: 'ep-card ep-migcard' })) : null,
       el('section', { class: 'ep-card' }, el('h2', { text: 'Every weapon' }), U_.wcap = el('p', { class: 'ep-cap' }), el('div', { class: 'ep-tablewrap' }, U_.wtable = el('table', { 'aria-label': 'This ' + lu + ' by weapon' }))),
       el('section', { class: 'ep-card' }, trendTitle, el('p', { class: 'ep-cap', text: 'Single seasons for one ' + lu + ' are built from a handful of hunters and animals, so they jump around. The bold line pools three seasons; the faint dots are single seasons. Point anywhere on the chart for that year\'s counts.' }), trendBox),
       U_.rules = el('section', { class: 'ep-card' }),
@@ -823,6 +858,7 @@ function start(S) {
 
     // zoomed map with neighbors
     drawUnitMap();
+    if (MIG) drawMigration();
 
     // every weapon, this window
     U_.wcap.textContent = 'Each weapon\'s general season in this ' + lu + ', ' + (EP.win === '1' ? LAST : W_SHORT[EP.win] + ' average') + '. Rank is among ' + Us + ' with 25+ hunters a year for that weapon.';
@@ -885,9 +921,10 @@ function start(S) {
       const map = LF.map(mapEl, { scrollWheelZoom: false, zoomSnap: 0.5, layers: [base['Satellite']] });
       map.on('click focus', () => map.scrollWheelZoom.enable());
       map.on('mouseout', () => map.scrollWheelZoom.disable());
-      LF.control.layers(base, { 'Public land by agency (BLM)': land }, { collapsed: window.innerWidth < 700 }).addTo(map);
+      const ctl = LF.control.layers(base, { 'Public land by agency (BLM)': land }, { collapsed: window.innerWidth < 700 }).addTo(map);
       LF.control.scale({ imperial: true, metric: false }).addTo(map);
       LM = { map, layer: null, unitLayer: null, unit: null };
+      if (MIG) addMigLayer(LF, map, ctl);
     }
     const map = LM.map;
     if (LM.layer) map.removeLayer(LM.layer);
@@ -910,6 +947,63 @@ function start(S) {
       return LF.marker(ll, { interactive: false, icon: LF.divIcon({ className: 'ep-ulabel' + (f.properties.unit === EP.sel ? ' sel' : ''), html: f.properties.unit.replace(/[&<>]/g, ''), iconSize: null }) });
     })).addTo(map);
     if (LM.unit !== EP.sel) { map.fitBounds(LM.unitLayer.getBounds(), { padding: [30, 30] }); LM.unit = EP.sel; }
+  }
+  // Migration section: USGS-mapped herds that use this unit.
+  function drawMigration() {
+    const m = migOf(EP.sel), spn = MIG.species, n = MIG.herds.length;
+    const vol = (h) => el('a', { href: h.url, target: '_blank', rel: 'noopener', text: 'USGS vol. ' + h.volume });
+    const about = el('p', { class: 'ep-cap', text: 'Winter range is where collared ' + spn + ' spent the winter; corridors are the paths they took between summer and winter range (shaded low, medium and high use by the share of animals); stopovers are places they lingered to feed along the way. These maps come from GPS collars on particular herds, and only ' + n + ' ' + spn + ' herd' + (n === 1 ? '' : 's') + ' in or next to ' + C.name + ' have been mapped so far, so a ' + lu + ' with no herd listed can still hold migrating or wintering ' + SP.plural + '. Winter range often has seasonal closures: check the regulations and the land manager.' });
+    if (!m) {
+      U_.mig.replaceChildren(el('h2', { text: 'Migration' }),
+        el('p', { text: 'None of the ' + n + ' USGS-mapped ' + spn + ' herds in ' + C.name + ' (' + MIG.herds.map((h) => h.name).join(', ') + ') use this ' + lu + '.' }), about);
+      return;
+    }
+    const lead = [migPct(m.wc) + ' of this ' + lu + ' is mapped ' + spn + ' winter range or migration corridor'];
+    if (m.winter > 0) lead.push(migPct(m.winter) + ' is winter range');
+    if (m.corridor > 0) lead.push(migPct(m.corridor) + ' is corridor' + (m.high > 0 ? ' (' + migPct(m.high) + ' high use)' : ''));
+    if (m.stopover > 0) lead.push(migPct(m.stopover) + ' is stopover habitat');
+    const names = m.herds.map((r) => MIG.herds[r.h].name);
+    const usedBy = 'Used by the ' + (names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] + ' herds' : names[0] + ' herd') + '.';
+    const head = el('tr', {}, ...['Herd', 'Winter range', 'Corridor', 'Stopovers', 'Data'].map((t, i) => el('th', { class: i === 0 ? 'l' : null, text: t })));
+    const cell = (h, r, k, kind) => el('td', { text: h.kinds.includes(kind) ? migPct(r[k] || 0) : 'Not mapped' });
+    const body = el('tbody', {}, ...m.herds.map((r) => {
+      const h = MIG.herds[r.h];
+      return el('tr', {}, el('td', { class: 'l', text: herdName(h) }), cell(h, r, 'w', 'winter'), cell(h, r, 'c', 'corridor'), cell(h, r, 's', 'stopover'), el('td', {}, vol(h)));
+    }));
+    U_.mig.replaceChildren(el('h2', { text: 'Migration' }),
+      el('p', { class: 'ep-take', text: lead[0] + (lead.length > 1 ? ': ' + lead.slice(1).join(', ') : '') + '. ' + usedBy }),
+      el('p', { class: 'ep-cap', text: 'Share of the ' + lu + '\'s area that each herd uses. A herd is listed when its mapped habitat covers at least ' + MIG.minKm2 + ' km² of the ' + lu + '. ' + (!m.winter && MIG.herds.every((h) => !h.kinds.includes('winter')) ? 'Winter range hasn\'t been released for these herds. ' : '') + 'Turn on the migration layer on the map above to see where.' }),
+      el('div', { class: 'ep-tablewrap' }, el('table', { 'aria-label': 'Migration herds in this ' + lu }, el('thead', {}, head), body)),
+      about);
+  }
+  // The migration layer for the satellite map, loaded once when a unit page opens.
+  let migMapP = null;
+  const migMap = () => migMapP || (migMapP = fetch(dataUrl.replace('.json', '-migration-map.json')).then((r) => r.ok ? r.json() : null).catch(() => null));
+  const MIG_COL = { winter: '#4FC3F7', stopover: '#FFE14D', 1: '#F8A5C8', 2: '#EE5A9C', 3: '#C2185B' };
+  const MIG_NAME = { winter: 'winter range', stopover: 'stopover', 1: 'corridor, low use', 2: 'corridor, medium use', 3: 'corridor, high use' };
+  function addMigLayer(LF, map, ctl) {
+    migMap().then((gj) => {
+      if (!gj || !gj.features || !gj.features.length || !LM || LM.map !== map) return;
+      map.createPane('ep-mig').style.zIndex = 350;   // under the unit outlines, above the photos
+      const kindOf = (p) => p.t === 'corridor' ? (p.l || 1) : p.t;
+      const lay = LF.geoJSON(gj, {
+        pane: 'ep-mig',
+        style: (f) => { const k = kindOf(f.properties); return { color: MIG_COL[k], weight: f.properties.t === 'stopover' ? 1.2 : 0.6, opacity: 0.9, fillColor: MIG_COL[k], fillOpacity: f.properties.t === 'winter' ? 0.32 : f.properties.t === 'stopover' ? 0.45 : 0.28 + 0.08 * (f.properties.l || 1) }; },
+        onEachFeature: (f, layer) => { const h = MIG.herds[f.properties.h]; if (h) layer.bindTooltip(herdName(h) + ' ' + MIG.species + ': ' + MIG_NAME[kindOf(f.properties)], { sticky: true }); }
+      });
+      const legend = LF.control({ position: 'bottomright' });
+      legend.onAdd = () => {
+        const d = LF.DomUtil.create('div', 'ep-miglegend');
+        d.innerHTML = '<b>' + cap(MIG.species) + ' migration (USGS)</b>' + ['winter', 3, 2, 1, 'stopover'].map((k) => '<span><i style="background:' + MIG_COL[k] + '"></i>' + cap(MIG_NAME[k]) + '</span>').join('');
+        return d;
+      };
+      const label = cap(MIG.species) + ' migration: winter range, corridors, stopovers (USGS)';
+      ctl.addOverlay(lay, label);
+      map.on('overlayadd', (e) => { if (e.layer === lay) legend.addTo(map); });
+      map.on('overlayremove', (e) => { if (e.layer === lay) legend.remove(); });
+      LM.mig = lay;
+      if (migOf(EP.sel)) lay.addTo(map);   // on by default where the unit has migration habitat
+    });
   }
   function drawUnitMapSvg() {
     const box = U_.map;

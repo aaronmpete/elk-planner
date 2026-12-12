@@ -1,6 +1,6 @@
 name: Refresh harvest data
 
-# Rebuilds site/data/*.json from the state agencies and commits any changes.
+# Rebuilds site/data/*.json from the state agencies (plus the USGS migration maps) and commits any changes.
 # Cloudflare Pages redeploys the site on every push, so new data goes live on its own.
 on:
   workflow_dispatch: {}          # run by hand from the Actions tab

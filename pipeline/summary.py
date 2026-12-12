@@ -8,7 +8,7 @@ from shapely import make_valid
 from shapely.geometry import MultiPolygon, Polygon, mapping, shape
 from shapely.ops import unary_union
 
-from common import SITE_DATA, d3_geometry
+from common import SITE_DATA, d3_geometry, planner_files
 
 SPECIES_ORDER = ["elk", "deer", "mule-deer", "whitetail", "pronghorn", "moose", "bighorn", "goat"]
 
@@ -35,7 +35,7 @@ def species_summary(d):
 
 def build():
     states = {}
-    for path in sorted(glob.glob(os.path.join(SITE_DATA, "*-*.json"))):
+    for path in planner_files():
         with open(path) as f:
             d = json.load(f)
         C = d["config"]
