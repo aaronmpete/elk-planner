@@ -208,11 +208,11 @@ function start(S) {
   };
 
   // ---------- page skeleton ----------
-  document.title = C.title + ' | Big game planner';
+  document.title = C.title + ' | Big Game Planner';
   root.replaceChildren();
   const take = el('p', { class: 'ep-take', 'aria-live': 'polite' });
   const spTabs = el('nav', { class: 'ep-sptabs', 'aria-label': C.name + ' species' });
-  root.append(el('header', { class: 'band' }, el('p', { class: 'ep-crumb' }, el('a', { href: '/', text: 'Big game planner' }), ' / ' + C.name), el('h1', { text: C.title }), spTabs, take));
+  root.append(el('header', { class: 'band' }, el('p', { class: 'ep-crumb' }, el('a', { href: '/', text: 'Big Game Planner' }), ' / ' + C.name), el('h1', { text: C.title }), spTabs, take));
   fetch('/data/nav.json?v=' + (document.currentScript ? '' : '') + Date.now().toString(36).slice(0, -3)).then((r) => r.json()).then((nav) => {
     const st = nav.find((n) => n.slug === C.state);
     if (!st || st.species.length < 2) return;

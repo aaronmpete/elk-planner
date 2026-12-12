@@ -12,7 +12,7 @@ PAGE = """<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{title} | Big game planner</title>
+<title>{title} | Big Game Planner</title>
 <meta name="description" content="Rank {state} general-season {plural} hunting units by success, trophy {males}, public land{draw}, with maps, trends and 20 years of state harvest data.">
 <link rel="stylesheet" href="/planner.css?v={v}">
 </head>

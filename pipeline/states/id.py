@@ -20,7 +20,7 @@ CONFIG = {
     "name": "Idaho",
     "state": "idaho",
     "species": {"key": "elk", "name": "Elk"},
-    "title": "Idaho elk planner",
+    "title": "Idaho Elk Planner",
     "unitWord": "Unit", "unitsWord": "units",
     "zoneWord": "zone", "zonesWord": "zones",
     "weapons": [
@@ -70,7 +70,7 @@ DEER_CONFIG = {
     "state": "idaho",
     "species": {"key": "deer", "name": "Deer", "singular": "deer", "plural": "deer", "male": "buck", "males": "bucks",
                 "females": "does", "trophy": "4+/5+", "trophyM": "Trophy bucks", "trophyPts": "4+ points (mule deer) or 5+ points (whitetail)"},
-    "title": "Idaho deer planner",
+    "title": "Idaho Deer Planner",
     "unitWord": "Unit", "unitsWord": "units",
     "zoneWord": "zone", "zonesWord": "zones",
     "weapons": [

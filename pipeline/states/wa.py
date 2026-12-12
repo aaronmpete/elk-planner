@@ -30,7 +30,7 @@ ELK_CONFIG = {
     "name": "Washington",
     "state": "washington",
     "species": {"key": "elk", "name": "Elk"},
-    "title": "Washington elk planner",
+    "title": "Washington Elk Planner",
     "unitWord": "GMU", "unitsWord": "GMUs",
     "zoneWord": "district", "zonesWord": "districts",
     "weapons": [
@@ -72,7 +72,7 @@ DEER_CONFIG = copy.deepcopy(ELK_CONFIG)
 DEER_CONFIG.update({
     "species": {"key": "deer", "name": "Deer", "singular": "deer", "plural": "deer", "male": "buck", "males": "bucks",
                 "females": "does", "trophy": "4+", "trophyPts": "4 or more points"},
-    "title": "Washington deer planner",
+    "title": "Washington Deer Planner",
     "defaultSel": "117",
     "tagLabel": "Side of the state",
     "areaColumn": "Side",
