@@ -3,7 +3,7 @@
 Live at https://biggameplanner.com (also https://elk-planner.pages.dev).
 
 A static website that ranks general-season elk hunting units by hunter success, trophy bulls,
-draw odds and public land, using each state's own harvest data. Live: **Idaho elk**, **Washington elk** and **Washington deer**.
+draw odds and public land, using each state's own harvest data. Live: **Idaho elk and deer**, **Washington elk and deer**.
 
 ```
 site/                  the website (plain HTML/CSS/JS, no build step)
@@ -82,7 +82,10 @@ doesn't report them and those columns show blanks.
 - **Washington**: WDFW's website blocks scripted downloads, but its public Hunt Planner GIS
   service (`geodataservices.wdfw.wa.gov`) serves the same harvest numbers as the published reports.
   No hunter counts for 2008, no point breakdown before 2008. Legal elk is the 2026 season.
-- **Idaho**: built from the dataset behind the original Idaho planner (IDFG Hunt Planner harvest
+- **Idaho deer**: downloaded from IDFG's Hunt Planner harvest tables (idfg.idaho.gov/ifwis/huntplanner/stats),
+  2006–2025. IDFG reports mule deer and whitetail together, with a whitetail share; trophy bucks are
+  4+ point mule deer and 5+ point whitetails, which IDFG has measured that way since 2016.
+- **Idaho elk**: built from the dataset behind the original Idaho planner (IDFG Hunt Planner harvest
   2006–2025, 2026 nonresident draw, 2027 Nonresident Supplement), saved in `pipeline/seed/`.
   To refresh it, update the seed file or replace `load_seed()` with a live IDFG download.
 - **New seasons**: the scheduled refresh re-downloads what's there, but each state script names its

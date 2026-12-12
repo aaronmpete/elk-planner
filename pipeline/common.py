@@ -139,20 +139,20 @@ def harvest_row(method, unit, year, harvest, hunters, antlered=None, spike_pct=N
 HARVEST_COLS = ["method", "unit", "year", "harvest", "hunters", "antlered", "spikePct", "sixPct", "days"]
 
 
-def write_state(code, config, harvest_rows, units, zones, geo, statewide=None, split=None):
+def write_state(code, config, harvest_rows, units, zones, geo, statewide=None, split=None, extra_cols=None):
     """Check and write site/data/<code>.json."""
     unit_ids = {u["unit"] for u in units}
     missing = sorted({r[1] for r in harvest_rows} - unit_ids, key=lambda s: (len(s), s))
     if missing:
         print(f"  note: {len(missing)} units have harvest rows but no unit record: {missing[:10]}")
     for r in harvest_rows:
-        assert len(r) == len(HARVEST_COLS), r
+        assert len(r) == len(HARVEST_COLS) + len(extra_cols or []), r
         assert r[4] >= 0 and r[3] >= 0, r
     data = {
         "state": code,
         "built": date.today().isoformat(),
         "config": config,
-        "harvest": {"cols": HARVEST_COLS, "rows": harvest_rows},
+        "harvest": {"cols": HARVEST_COLS + list(extra_cols or []), "rows": harvest_rows},
         "units": units,
         "zones": zones,
         "statewide": statewide or [],
@@ -166,3 +166,28 @@ def write_state(code, config, harvest_rows, units, zones, geo, statewide=None, s
     print(f"  wrote {os.path.relpath(path, ROOT)}: {len(harvest_rows)} harvest rows, {len(units)} units, "
           f"{len(zones)} zones, {os.path.getsize(path) // 1024} KB")
     return path
+
+
+def get_text(url, tries=4):
+    """GET a URL and return its text, retrying on network hiccups."""
+    for i in range(tries):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "elk-planner data build"})
+            with urllib.request.urlopen(req, timeout=180) as r:
+                return r.read().decode("utf-8", "ignore")
+        except Exception:
+            if i == tries - 1:
+                raise
+            time.sleep(3 * (i + 1))
+
+
+def html_table(page, table_id):
+    """Header names and rows (lists of cell text) of the HTML table with the given id."""
+    import html as _html
+    import re as _re
+    t = page[page.find('id="%s"' % table_id):]
+    t = t[:t.find("</table>")]
+    clean = lambda c: _html.unescape(_re.sub(r"<[^>]+>", "", c)).strip()
+    head = [clean(h) for h in _re.findall(r"<th[^>]*>(.*?)</th>", t, _re.S)]
+    rows = [[clean(c) for c in _re.findall(r"<td[^>]*>(.*?)</td>", r, _re.S)] for r in _re.findall(r"<tr[^>]*>(.*?)</tr>", t, _re.S)]
+    return head, [r for r in rows if r]
