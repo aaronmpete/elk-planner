@@ -196,3 +196,4 @@ a { color: inherit; }
   .ep-big { font-size: 28px; }
 }
 @media print { .ep-tablewrap { max-height: none; overflow: visible; } .band { background: none; color: #000; } }
+.ep-leaflet svg { width: auto; max-width: none; border-radius: 0; display: inline; }
