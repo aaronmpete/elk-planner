@@ -4,7 +4,7 @@
     python pipeline/build.py wa id    # just these
 
 Each state module writes site/data/<state>-<species>.json. Afterwards this script lays the USGS
-ungulate migration maps over each planner's units (pipeline/migration.py), then writes
+ungulate migration maps over each planner's units (pipeline/migration.py), adds each unit's seasons and draw hunts (pipeline/regs.py), then writes
 data/states.json for the home page and one small page per state and species
 (site/<state name>/<species>/index.html).
 """
@@ -27,6 +27,8 @@ if __name__ == "__main__":
         migration.build(codes)
     except Exception as e:  # ScienceBase down: keep the migration files from the last build
         print("  WARNING: migration maps not rebuilt, keeping the existing files:", e)
+    import regs
+    regs.build(codes)   # keeps the last files for a state whose agency can't be reached
     import pages
     import summary
     summary.build()
