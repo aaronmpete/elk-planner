@@ -35,6 +35,12 @@ Downloads are cached in `pipeline/.cache/`. Delete that folder to force fresh da
 Workers & Pages → Create → Pages → Connect to Git → pick this repo. Framework preset: **None**,
 build command: **(empty)**, build output directory: **`site`**. Every push to `main` redeploys.
 
+## Caching
+
+The pages load `planner.css` and `planner.js` with a `?v=` tag. Bump it in `site/index.html` and
+`site/<state>/index.html` when you change either file, so browsers fetch the new copy.
+`site/_headers` sets Cloudflare's cache rules.
+
 ## Data format
 
 Each `site/data/<state>.json` has:
