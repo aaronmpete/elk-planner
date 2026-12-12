@@ -52,7 +52,7 @@ def build():
         with open(uout, "w") as f:
             f.write(PAGE.format(title=C["title"], state=C["name"], plural=sp.get("plural", "elk"),
                                 males=sp.get("males", "bulls"), draw=", draw odds" if C["tagMode"] == "draw" else "",
-                                v=v, code=code).replace('data-src=', 'data-view="unit" data-src=').replace("<h1>" + C["title"] + "</h1>", "<h1>" + C["unitWord"] + " details</h1>"))
+                                v=v, code=code).replace('data-src=', 'data-view="unit" data-src=').replace('<link rel="stylesheet" href="/planner.css', '<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">\n<link rel="stylesheet" href="/planner.css').replace('<script src="/planner.js', '<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>\n<script src="/planner.js').replace("<h1>" + C["title"] + "</h1>", "<h1>" + C["unitWord"] + " details</h1>"))
     with open(os.path.join(SITE, "_redirects"), "w") as f:
         for old, new in OLD.items():
             f.write(f"/{old} {new} 301\n/{old}/ {new} 301\n/{old}/* {new} 301\n")

@@ -780,7 +780,7 @@ function start(S) {
         ctl('Weapon', seg('method', C.weapons.map((w) => [w.key, w.label]), EP.method, 'Weapon')),
         ctl('Averaging window', seg('win', [['1', LAST + ' only'], ['5', '5 years'], ['10', '10 years'], ['20', '20 years']], EP.win, 'Averaging window'))),
       U_.kpis = el('div', { class: 'ep-kpis' }),
-      el('section', { class: 'ep-card' }, U_.mapTitle = el('h2'), el('p', { class: 'ep-cap', text: 'The ' + lu + ' is outlined in orange. Neighboring ' + Us + ' are shaded by success for the same weapon and window, darker green being better. Tap a neighbor to open its page.' }), U_.map = el('div', { class: 'ep-map ep-umap' })),
+      el('section', { class: 'ep-card' }, U_.mapTitle = el('h2'), el('p', { class: 'ep-cap', text: window.L ? 'The ' + lu + ' is outlined in orange; neighboring ' + Us + ' in white. Drag to pan, pinch or use + and − to zoom, and click a neighbor to open its page. Use the layer button at the top right to switch to topo or turn on public land by agency (BLM data; state and private land show uncolored). Satellite photos are USGS aerial imagery. ' + cap(U) + ' lines are simplified, so check exact boundaries in the regulations.' : 'The ' + lu + ' is outlined in orange. Neighboring ' + Us + ' are shaded by success for the same weapon and window, darker green being better. Tap a neighbor to open its page.' }), U_.map = el('div', { class: 'ep-map ep-umap' })),
       el('section', { class: 'ep-card' }, el('h2', { text: 'Every weapon' }), U_.wcap = el('p', { class: 'ep-cap' }), el('div', { class: 'ep-tablewrap' }, U_.wtable = el('table', { 'aria-label': 'This ' + lu + ' by weapon' }))),
       el('section', { class: 'ep-card' }, trendTitle, el('p', { class: 'ep-cap', text: 'Single seasons for one ' + lu + ' are built from a handful of hunters and animals, so they jump around. The bold line pools three seasons; the faint dots are single seasons. Point anywhere on the chart for that year\'s counts.' }), trendBox),
       U_.rules = el('section', { class: 'ep-card' }),
@@ -857,7 +857,61 @@ function start(S) {
         : el('p', { class: 'ep-cap', text: 'Check the ' + C.name + ' regulations for this ' + lu + '\'s seasons and legal ' + SP.plural + '.' }),
       el('p', { class: 'ep-cap', text: C.foot }));
   }
+  // Interactive satellite map of the unit (Leaflet). Falls back to the drawn map if Leaflet didn't load.
+  let LM = null;
   function drawUnitMap() {
+    const LF = window.L;
+    if (!LF || !LF.map) return drawUnitMapSvg();
+    const box = U_.map;
+    const feat = S.geo.features.find((f) => f.properties.unit === EP.sel);
+    U_.mapTitle.textContent = uname(EP.sel) + ' on the map';
+    if (!feat) { box.textContent = 'No map outline for this ' + lu + '.'; LM = null; return; }
+    const rows = new Map(unitStats.filter((r) => r.method === EP.method && r.win === EP.win).map((r) => [r.unit, r]));
+    if (!LM) {
+      box.replaceChildren();
+      const mapEl = el('div', { class: 'ep-leaflet' });
+      const big = el('button', { type: 'button', class: 'ep-colbtn ep-bigbtn', text: 'Larger map' });
+      big.addEventListener('click', () => { const on = box.classList.toggle('big'); big.textContent = on ? 'Smaller map' : 'Larger map'; setTimeout(() => { LM.map.invalidateSize(); LM.map.fitBounds(LM.unitLayer.getBounds(), { padding: [30, 30] }); }, 60); });
+      box.append(mapEl, big);
+      const usgs = (svc) => 'https://basemap.nationalmap.gov/arcgis/rest/services/' + svc + '/MapServer/tile/{z}/{y}/{x}';
+      const attr = 'Imagery: USGS The National Map (USDA NAIP)';
+      const base = {
+        'Satellite': LF.tileLayer(usgs('USGSImageryOnly'), { maxNativeZoom: 16, maxZoom: 18, attribution: attr }),
+        'Satellite with roads and names': LF.tileLayer(usgs('USGSImageryTopo'), { maxNativeZoom: 16, maxZoom: 18, attribution: attr }),
+        'Topo map': LF.tileLayer(usgs('USGSTopo'), { maxNativeZoom: 16, maxZoom: 18, attribution: 'USGS The National Map' })
+      };
+      const land = LF.tileLayer('https://gis.blm.gov/arcgis/rest/services/lands/BLM_Natl_SMA_Cached_without_PriUnk/MapServer/tile/{z}/{y}/{x}',
+        { maxNativeZoom: 14, maxZoom: 18, opacity: 0.45, attribution: 'Land: BLM Surface Management Agency' });
+      const map = LF.map(mapEl, { scrollWheelZoom: false, zoomSnap: 0.5, layers: [base['Satellite']] });
+      map.on('click focus', () => map.scrollWheelZoom.enable());
+      map.on('mouseout', () => map.scrollWheelZoom.disable());
+      LF.control.layers(base, { 'Public land by agency (BLM)': land }, { collapsed: window.innerWidth < 700 }).addTo(map);
+      LF.control.scale({ imperial: true, metric: false }).addTo(map);
+      LM = { map, layer: null, unitLayer: null, unit: null };
+    }
+    const map = LM.map;
+    if (LM.layer) map.removeLayer(LM.layer);
+    if (LM.unitLayer) map.removeLayer(LM.unitLayer);
+    const tipFor = (u) => { const r = rows.get(u); return '<b>' + uname(u).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]) + '</b><br>' + (r ? 'Success ' + pct(r.success, '.1%') + ' · ' + comma(r.hunters) + ' hunters/yr' : 'No ' + MNAME[EP.method] + ' data') + (u === EP.sel ? '' : '<br><i>Click to open its page</i>'); };
+    LM.layer = LF.geoJSON(S.geo, {
+      filter: (f) => f.properties.unit !== EP.sel,
+      style: () => ({ color: '#ffffff', weight: 1.5, opacity: 0.85, fillColor: '#000', fillOpacity: 0.04 }),
+      onEachFeature: (f, layer) => {
+        layer.bindTooltip(tipFor(f.properties.unit), { sticky: true });
+        layer.on('click', () => { select(f.properties.unit); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+        layer.on('mouseover', () => layer.setStyle({ weight: 3 })).on('mouseout', () => layer.setStyle({ weight: 1.5 }));
+      }
+    }).addTo(map);
+    LM.unitLayer = LF.geoJSON(feat, { style: () => ({ color: '#E8590C', weight: 4, opacity: 1, fill: false }), interactive: false }).addTo(map);
+    // unit numbers on neighbors
+    if (LM.labels) map.removeLayer(LM.labels);
+    LM.labels = LF.layerGroup(S.geo.features.map((f) => {
+      const ll = LF.geoJSON(f).getBounds().getCenter();
+      return LF.marker(ll, { interactive: false, icon: LF.divIcon({ className: 'ep-ulabel' + (f.properties.unit === EP.sel ? ' sel' : ''), html: f.properties.unit.replace(/[&<>]/g, ''), iconSize: null }) });
+    })).addTo(map);
+    if (LM.unit !== EP.sel) { map.fitBounds(LM.unitLayer.getBounds(), { padding: [30, 30] }); LM.unit = EP.sel; }
+  }
+  function drawUnitMapSvg() {
     const box = U_.map;
     const feat = S.geo.features.find((f) => f.properties.unit === EP.sel);
     const k = 'success';
