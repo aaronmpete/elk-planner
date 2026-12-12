@@ -109,6 +109,14 @@ def wa_area_gmus(unit_ids, gmu_geo):
     return out
 
 
+def points(x):
+    """Bucks taken by point class, as in WDFW's deer harvest reports: classes 1, 2, 3, 4 and 5+ points.
+    4+ is the 4 and 5+ classes together."""
+    b = x.get("HarvestAntlered") or 0
+    p4, p5 = (x.get("HarvestPoint4") or 0) + (x.get("HarvestPoint5") or 0), x.get("HarvestPoint5") or 0
+    return {"bucks": b, "p4n": p4, "p5n": p5, "p4": round(p4 / b, 4) if b else None, "p5": round(p5 / b, 4) if b else None}
+
+
 def wa_build(path, d):
     C = d["config"]
     sp = C["species"]["key"]
@@ -172,7 +180,8 @@ def wa_build(path, d):
                         "year": WA_YEAR - 1, "apps": prev.get("Applications"), "permits": prev.get("PermitsIssued"),
                         "hunters": prev.get("Hunters"), "harvest": prev.get("HarvestTotal"),
                         "success": None if prev.get("SuccessRate") is None else prev["SuccessRate"] / 100,
-                        "odds": round(prev["PermitsIssued"] / prev["Applications"], 4) if prev.get("Applications") and prev.get("PermitsIssued") is not None else None}}
+                        "odds": round(prev["PermitsIssued"] / prev["Applications"], 4) if prev.get("Applications") and prev.get("PermitsIssued") is not None else None,
+                        **(points(prev) if sp == "deer" else {})}}
             dr = [wa_day(x["StartDate"]), wa_day(x["EndDate"])]
             if dr not in h["dates"]:
                 h["dates"].append(dr)
