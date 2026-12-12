@@ -74,6 +74,8 @@ function start(S) {
     if (!MNAME[EP.method]) EP.method = C.weapons[0].key;
     if (!W_YEARS[EP.win]) EP.win = '5';
     if (EP.zone && !zoneInfo.has(EP.zone)) EP.zone = '';
+    if (EP.sort === 'six' || (!DRAW && EP.sort === 'publicShare')) EP.sort = DRAW ? 'combo' : 'success';
+    if (EP.zsort === 'six') EP.zsort = 'success';
   } catch (e) { /* ignore a bad hash */ }
   const saveHash = () => {
     try {
@@ -218,8 +220,8 @@ function start(S) {
   const pubVal = el('b');
   const pubSel = el('input', { type: 'range', class: 'ep-range', min: 0, max: 100, step: 5, value: EP.pub, 'aria-label': 'Flag ' + Us + ' with less public land than this percent' });
   pubSel.addEventListener('input', () => { EP.pub = +pubSel.value; redraw(); });
-  const sortOpts = DRAW ? ['combo', 'sixSucc', 'success', 'six', 'draw', 'hunters'] : ['success', 'bullSucc', 'sixSucc', 'six', 'publicShare', 'hunters'];
-  const sortSel = el('select', { class: 'dash-select', 'aria-label': 'Sort ' + Us + ' by' }, ...sortOpts.map((k) => el('option', { value: k, text: k === 'six' ? '% bulls 6+ points' : label(k) })));
+  const sortOpts = DRAW ? ['combo', 'sixSucc', 'success', 'draw', 'hunters'] : ['success', 'bullSucc', 'sixSucc', 'hunters'];
+  const sortSel = el('select', { class: 'dash-select', 'aria-label': 'Sort ' + Us + ' by' }, ...sortOpts.map((k) => el('option', { value: k, text: label(k) })));
   sortSel.value = sortOpts.includes(EP.sort) ? EP.sort : sortOpts[0];
   sortSel.addEventListener('change', () => { EP.sort = sortSel.value; EP.dir = 'desc'; redraw(); });
   const tagOpts = DRAW ? C.tagOptions.map((t) => [t, t + ' tag']) : [['', 'Both'], ...C.tagOptions.map((t) => [t, t])];
@@ -244,9 +246,9 @@ function start(S) {
   const mapTitle = el('h2'), mapBox = el('div', { class: 'ep-map' });
   root.append(card(mapTitle, 'Each ' + lu + ' is shaded by the score you\'re sorting by: darker green is better. Gray ' + Us + ' are filtered out or have no data for this weapon. The color scale is set by ' + Us + ' with 25+ hunters a year, so tiny ' + Us + ' with a lucky year don\'t wash out the rest. Orange outlines mark the top 5 (among ' + Us + ' with 25+ hunters a year). Red stripes mark ' + Us + ' under your public-land flag.' + (S.split ? ' The thin dark line marks the ' + C.tagOptions.join(' / ') + ' tag split.' : '') + ' Point at a ' + lu + ' for its numbers; tap one to chart it.', mapBox));
   const scatBox = el('div', { class: 'ep-chart' });
-  root.append(card(el('h2', { text: DRAW ? 'Success vs. draw odds' : 'Success vs. trophy share' }),
+  root.append(card(el('h2', { text: DRAW ? 'Success vs. draw odds' : 'Success vs. hunting pressure' }),
     DRAW ? 'Each dot is a ' + lu + '. Higher means more elk taken per hunter with this weapon; further right means an easier nonresident tag to draw (' + C.drawYear + ' draw, ' + Z + '-wide). Bigger dots have more hunters. ' + cap(Zs) + ' with no tag of the kind picked are left off. Tap a dot to see its trend.'
-      : 'Each dot is a ' + lu + '. Higher means more elk taken per hunter with this weapon; further right means a bigger share of the bulls taken had 6 or more points. Bigger dots have more hunters. ' + cap(Us) + ' with too few bulls to count are left off. Tap a dot to see its trend.', scatBox));
+      : 'Each dot is a ' + lu + '. Higher means more elk taken per hunter with this weapon; further right means more hunters a year, so more company in the woods. Bigger dots took more elk. The scale is logarithmic so small and crowded ' + Us + ' both fit. Tap a dot to see its trend.', scatBox));
   const trendTitle = el('h2'), trendBox = el('div', { class: 'ep-trend' });
   root.append(card(trendTitle, 'Single-season figures for one ' + lu + ' are built from a handful of hunters and animals, so they jump around. The bold line pools three seasons; the faint dots are single seasons. The 6+ point share is only shown for seasons with at least 10 bulls (hollow marks along the bottom are seasons with fewer). Point anywhere on the chart for that year\'s counts.', trendBox));
 
@@ -280,7 +282,6 @@ function start(S) {
     { f: 'cowShare', t: 'Cows in harvest', flag: 'cow' },
     { f: 'publicShare', t: 'Public land', flag: 'pub' },
     ...(DRAW ? C.tagOptions.map((t) => ({ f: 'draw_' + t, t: 'Draw odds (' + t + ')', v: (r) => r['draw_' + t] == null ? 'No ' + t + ' tag' : pct(r['draw_' + t]) })) : []),
-    { f: 'six', t: 'Bulls 6+ pts', v: (r) => pct(r.six) },
     { f: 'spike', t: 'Spikes', v: (r) => pct(r.spike) },
     hasDays && { f: 'daysPer', t: 'Days per elk', v: (r) => fmt('daysPer', r.daysPer) },
     { f: 'hunters', t: 'Hunters/yr', v: (r) => comma(r.hunters) },
@@ -294,7 +295,6 @@ function start(S) {
     { f: 'success', t: 'Success', v: (r) => pct(r.success, '.1%') },
     ...(DRAW ? C.tagOptions.map((t) => ({ f: 'draw_' + t, t: 'Draw odds (' + t + ')', v: (r) => r['draw_' + t] == null ? 'No ' + t + ' tag' : pct(r['draw_' + t]) })) : []),
     !DRAW && { f: 'bullSucc', t: 'Bulls per hunter', v: (r) => pct(r.bullSucc, '.1%') },
-    { f: 'six', t: 'Bulls 6+ pts', v: (r) => pct(r.six) },
     { f: 'sixSucc', t: '6+ bulls per hunter', v: (r) => pct(r.sixSucc, '.1%') },
     { f: 'cowShare', t: 'Cows in harvest', flag: 'cow' },
     { f: 'publicShare', t: 'Public land', flag: 'pub' },
@@ -379,7 +379,7 @@ function start(S) {
     if (r) {
       kSel.textContent = U + ' ' + r.unit + ' · ' + pct(r.success, '.1%');
       kSelS.textContent = (DRAW ? [r.zone, pct(r['draw_' + EP.tag]) + ' ' + EP.tag + ' draw'] : [r.name, r.legal || 'no ' + C.regYear + ' season'])
-        .concat([pct(r.six) + ' bulls 6+', comma(r.hunters) + ' hunters/yr']).filter(Boolean).join(' · ');
+        .concat([pct(r.sixSucc, '.1%') + ' 6+ bulls per hunter', comma(r.hunters) + ' hunters/yr']).filter(Boolean).join(' · ');
     } else { kSel.textContent = U + ' ' + EP.sel + ': no ' + M + ' data'; kSelS.textContent = '—'; }
 
     const n = shown().length;
@@ -493,26 +493,27 @@ function start(S) {
   }
 
   function drawScatter() {
-    const xk = DRAW ? 'draw_' + EP.tag : 'six';
+    const xk = DRAW ? 'draw_' + EP.tag : 'hunters';
     const pts = shown().filter((r) => r.success != null && r[xk] != null);
     const W = Math.max(280, scatBox.clientWidth), H = 350, m = { t: 26, r: 18, b: 42, l: 48 };
-    const xmax = DRAW ? 1.05 : Math.min(1, Math.max(0.2, d3.max(pts, (d) => d.six) || 0.2) * 1.08);
-    const x = d3.scaleLinear().domain([0, xmax]).nice().range([m.l, W - m.r]);
+    const x = DRAW ? d3.scaleLinear().domain([0, 1.05]).nice().range([m.l, W - m.r])
+      : d3.scaleLog().domain([Math.max(1, d3.min(pts, (d) => d.hunters) || 1), Math.max(10, d3.max(pts, (d) => d.hunters) || 10) * 1.15]).range([m.l, W - m.r]).clamp(true);
     const y = d3.scaleLinear().domain([0, Math.max(0.1, d3.max(pts, (d) => d.success) || 0.1) * 1.08]).nice().range([H - m.b, m.t]);
-    const rs = d3.scaleSqrt().domain([0, d3.max(pts, (d) => d.hunters) || 1]).range([3, 16]);
+    const sizeKey = DRAW ? 'hunters' : 'elk';
+    const rs = d3.scaleSqrt().domain([0, d3.max(pts, (d) => d[sizeKey]) || 1]).range([3, 16]);
     scatBox.replaceChildren();
     const svg = d3.select(scatBox).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H).attr('role', 'img')
-      .attr('aria-label', `Scatter of ${pts.length} ${Us}: ${MNAME[EP.method]} success against ${DRAW ? 'draw odds' : 'share of bulls with 6+ points'}, ${W_SHORT[EP.win]}.`);
-    svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(W < 420 ? 4 : 6).tickFormat(d3.format('.0%')))
+      .attr('aria-label', `Scatter of ${pts.length} ${Us}: ${MNAME[EP.method]} success against ${DRAW ? 'draw odds' : 'hunters per year'}, ${W_SHORT[EP.win]}.`);
+    svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(DRAW ? d3.axisBottom(x).ticks(W < 420 ? 4 : 6).tickFormat(d3.format('.0%')) : d3.axisBottom(x).ticks(W < 420 ? 3 : 5, '~s'))
       .call((g) => g.selectAll('line,path').style('stroke', 'var(--cds-chart-axis)'));
     svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickFormat(d3.format('.0%')).tickSize(-(W - m.l - m.r)))
       .call((g) => g.select('.domain').remove()).call((g) => g.selectAll('line').style('stroke', 'var(--cds-chart-grid)'));
-    svg.append('text').attr('x', W - m.r).attr('y', H - 6).attr('text-anchor', 'end').text(DRAW ? 'Draw odds, nonresident ' + EP.tag + ' tag →' : 'Share of bulls with 6+ points →');
+    svg.append('text').attr('x', W - m.r).attr('y', H - 6).attr('text-anchor', 'end').text(DRAW ? 'Draw odds, nonresident ' + EP.tag + ' tag →' : 'Hunters per year (log scale) →');
     svg.append('text').attr('x', 4).attr('y', 12).text('Success ↑');
     if (!pts.length) { svg.append('text').attr('x', W / 2).attr('y', H / 2).attr('text-anchor', 'middle').text('No ' + Us + ' match these filters.'); return; }
     const tip = d3.select(scatBox).append('div').attr('class', 'ep-tip').style('display', 'none');
     svg.append('g').selectAll('circle').data(pts.slice().sort((a, b) => b.hunters - a.hunters)).join('circle')
-      .attr('cx', (d) => x(d[xk])).attr('cy', (d) => y(d.success)).attr('r', (d) => rs(d.hunters))
+      .attr('cx', (d) => x(d[xk])).attr('cy', (d) => y(d.success)).attr('r', (d) => rs(d[sizeKey]))
       .style('fill', (d) => d.unit === EP.sel ? 'var(--series-2)' : 'var(--series-1)').style('fill-opacity', (d) => d.unit === EP.sel ? 0.95 : 0.55)
       .style('stroke', (d) => d.unit === EP.sel ? 'var(--color-fg)' : 'var(--color-bg)').style('stroke-width', (d) => d.unit === EP.sel ? 2 : 1).style('cursor', 'pointer')
       .on('pointerenter pointermove', (ev, d) => { tip.style('display', null).html(''); rowTip(tip, d); tipAt(tip, ev, scatBox, 60); })
@@ -522,8 +523,8 @@ function start(S) {
     big.slice().sort((a, b) => b.success - a.success).slice(0, 3).forEach((d) => { if (!lab.includes(d.unit)) lab.push(d.unit); });
     if (!lab.includes(EP.sel)) lab.push(EP.sel);
     svg.append('g').selectAll('text').data(pts.filter((d) => lab.includes(d.unit))).join('text')
-      .attr('x', (d) => x(d[xk]) + rs(d.hunters) + 3).attr('y', (d) => y(d.success) + 4)
-      .attr('text-anchor', (d) => x(d[xk]) > W - 60 ? 'end' : 'start').attr('dx', (d) => x(d[xk]) > W - 60 ? -2 * rs(d.hunters) - 6 : 0)
+      .attr('x', (d) => x(d[xk]) + rs(d[sizeKey]) + 3).attr('y', (d) => y(d.success) + 4)
+      .attr('text-anchor', (d) => x(d[xk]) > W - 60 ? 'end' : 'start').attr('dx', (d) => x(d[xk]) > W - 60 ? -2 * rs(d[sizeKey]) - 6 : 0)
       .style('fill', 'var(--color-fg)').style('pointer-events', 'none').text((d) => d.unit);
   }
 
