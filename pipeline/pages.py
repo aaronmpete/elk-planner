@@ -18,7 +18,7 @@ PAGE = """<!DOCTYPE html>
 </head>
 <body>
 <div class="ep-wrap">
-<div class="ep" data-state="{code}" data-src="/data/{code}.json">
+<div class="ep" data-state="{code}" data-src="/data/{code}.json?v={v}">
   <header class="band"><h1>{title}</h1><p class="ep-loading">Loading harvest data…</p></header>
 </div>
 </div>
@@ -59,6 +59,7 @@ def build():
         s = f.read()
     import re
     s = re.sub(r"planner\.(css|js)\?v=\d+", lambda m: f"planner.{m.group(1)}?v={v}", s)
+    s = re.sub(r"data/(west|states)\.json\?v=\d+", lambda m: f"data/{m.group(1)}.json?v={v}", s)
     with open(idx, "w") as f:
         f.write(s)
     print("  wrote pages:", made)
