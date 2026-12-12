@@ -186,8 +186,10 @@ doesn't report them and those columns show blanks.
   between residents, nonresidents and everyone. FWP gives hunter numbers only in some years (alternating by
   species); years with harvest but no hunters are left out, so the elk planner currently ends in 2024 and the
   deer planner in 2025. Only today's 139 districts are kept; retired districts' older rows are dropped. Montana
-  state land isn't counted (PAD-US is missing most of it) and Montana has no regulation file yet, so unit
-  pages link to FWP's own hunting guide and district map. Bump `LAST_YEAR` in `mt.py` each season.
+  state land comes from BLM's Surface Management Agency layer (PAD-US is missing most of it). Montana's
+  regs file (`regs.py`, `MT_YEAR`) holds FWP's permit and B-license drawings with odds by bonus points
+  (FWP's detailed bonus-point statistics PDFs); FWP's season dates aren't machine-readable, so unit pages
+  link to its hunting guide for them. Bump `LAST_YEAR` in `mt.py` each season.
 - **New seasons**: the scheduled refresh re-downloads what's there, but each state script names its
   last harvest year and regulation year (`LAST_YEAR`, `REG_YEAR` in `wa.py`). Bump those when an
   agency posts a new season, then run the build.

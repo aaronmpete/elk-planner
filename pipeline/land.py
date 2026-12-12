@@ -30,9 +30,12 @@ PADUS = ("https://services.arcgis.com/v01gqwM5QqNysAAi/arcgis/rest/services/"
 STATE_KINDS = {"SDNR": "trust", "SDOL": "trust", "SLB": "trust", "SFW": "wildlife"}
 ACCESS_YES = ("https://gisportal-idfg.idaho.gov/hosting/rest/services/Hosted/"
               "Access_Yes_2026_public/FeatureServer/0/query")
-# Montana is left out: PAD-US 4.1 holds only about 240,000 acres of Montana trust land (of some 5 million),
-# so its state share would mislead. Add it back with a better source (e.g. BLM Surface Management Agency).
-BBOX = {"wa": (-124.9, 45.5, -116.9, 49.1), "id": (-117.3, 41.9, -111.0, 49.1)}
+BBOX = {"wa": (-124.9, 45.5, -116.9, 49.1), "id": (-117.3, 41.9, -111.0, 49.1), "mt": (-116.1, 44.3, -104.0, 49.1)}
+# PAD-US 4.1 holds only about 240,000 acres of Montana trust land (of some 5 million), so Montana's state land
+# comes from BLM's Surface Management Agency layer ("State": every state agency), with FWP land from PAD-US
+# as the wildlife part and the rest counted as trust land.
+BLM_STATE = "https://gis.blm.gov/arcgis/rest/services/lands/BLM_Natl_SMA_LimitedScale/MapServer/29/query"
+STATE_FROM_BLM = {"mt"}
 FINE_GEO = {"wa": ("wa_gmu_fine", "GMU_Num"), "mt": ("mt_hd_fine", "DISTRICT")}   # finer unit outlines cached by the state script
 
 
@@ -85,6 +88,11 @@ def build_state(st, data):
             kinds[k].append(make_valid(transform(to_m, shape(f["geometry"]))))
     trust = unary_union(kinds["trust"]).buffer(0) if kinds["trust"] else None
     wild = unary_union(kinds["wildlife"]).buffer(0) if kinds["wildlife"] else None
+    if st in STATE_FROM_BLM:
+        blm = cached(f"{st}_blm_state", lambda: arcgis_query(BLM_STATE, where=f"ADMIN_ST='{st.upper()}'", out_fields="ADMIN_ST",
+                                                             f="geojson", outSR=4326, maxAllowableOffset=0.001, geometryPrecision=5))
+        allst = unary_union([make_valid(transform(to_m, shape(f["geometry"]))) for f in blm if f.get("geometry")]).buffer(0)
+        trust = allst.difference(wild).buffer(0) if wild is not None else allst
     state = unary_union([g for g in (trust, wild) if g is not None]).buffer(0)
     every = unary_union([fed_g, state]).buffer(0)
     ay = []
@@ -118,7 +126,8 @@ def build_state(st, data):
             r["ay"] = sorted(props, key=lambda x: -(x["acres"] or 0))
         out[u] = r
     return {"built": datetime.date.today().isoformat(), "accessYes": ay is not None and st == "id",
-            "sources": "USGS PAD-US 4.1 (state trust and state wildlife land not closed to the public); Esri USA Federal Lands"
+            "sources": ("BLM Surface Management Agency (state land) and USGS PAD-US 4.1 (FWP land); Esri USA Federal Lands" if st in STATE_FROM_BLM else
+                        "USGS PAD-US 4.1 (state trust and state wildlife land not closed to the public); Esri USA Federal Lands")
                        + ("; IDFG Access Yes! properties open for big game" if st == "id" and ay is not None else ""),
             "units": out}
 

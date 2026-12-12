@@ -261,3 +261,4 @@ td.nowrap, span.nowrap { white-space: nowrap; }
 .band .ep-flag { background: rgba(255, 196, 120, .16); color: #fff; border-color: rgba(255, 196, 120, .6); }
 .band .ep-flag summary { color: #fff; }
 .band .ep-flag.ep-good { background: rgba(140, 220, 160, .14); border-color: rgba(140, 220, 160, .55); }
+.ep-ptsin { width: 7em; }
