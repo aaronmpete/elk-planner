@@ -1,0 +1,41 @@
+{
+  "updated": "2026-12-12",
+  "note": "Edited by hand. Set confirmed to true once the agency publishes the dates for that year.",
+  "items": [
+    {
+      "state": "id", "species": ["elk", "deer"], "who": "Nonresidents",
+      "what": "Idaho nonresident general deer and elk tag draw, 2027 season (first application period)",
+      "opens": "2026-12-05", "closes": "2026-12-15", "confirmed": true,
+      "after": "Results in early January 2027.",
+      "url": "https://idfg.idaho.gov/tag/quotas-nonresident"
+    },
+    {
+      "state": "id", "species": ["elk", "deer"], "who": "Nonresidents",
+      "what": "Idaho nonresident general deer and elk tag draw, 2027 season (second application period, leftover tags)",
+      "opens": "2027-02-05", "closes": "2027-02-15", "confirmed": false,
+      "after": "Expected from the 2026 dates (February 5–15). Check IDFG.",
+      "url": "https://idfg.idaho.gov/tag/quotas-nonresident"
+    },
+    {
+      "state": "wa", "species": ["elk", "deer"], "who": "Everyone",
+      "what": "Washington multiple-season deer and elk tag drawing",
+      "opens": null, "closes": "2027-03-31", "confirmed": false,
+      "after": "Expected deadline March 31, as in recent years. Check WDFW.",
+      "url": "https://wdfw.wa.gov/hunting/special-hunts"
+    },
+    {
+      "state": "wa", "species": ["elk", "deer"], "who": "Everyone",
+      "what": "Washington special hunt permit applications (deer, elk and other big game)",
+      "opens": "2027-04-27", "closes": "2027-05-20", "confirmed": false,
+      "after": "Expected: the deadline has fallen between May 19 and May 28 (May 20 in 2026), and draw results come out at the end of June. WDFW sets the dates in the spring pamphlet.",
+      "url": "https://wdfw.wa.gov/hunting/special-hunts"
+    },
+    {
+      "state": "id", "species": ["elk", "deer"], "who": "Everyone",
+      "what": "Idaho controlled hunt applications for deer, elk and pronghorn",
+      "opens": "2027-05-01", "closes": "2027-06-05", "confirmed": false,
+      "after": "Expected from the 2026 period (May 1 – June 5). Draw results come out in early July. Check IDFG.",
+      "url": "https://idfg.idaho.gov/ifwis/huntplanner/"
+    }
+  ]
+}

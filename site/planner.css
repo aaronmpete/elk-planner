@@ -236,3 +236,18 @@ a { color: inherit; }
 .ep-drawmode > .ep-note { margin: 14px 2px; }
 .ep-rules .ep-tablewrap { max-height: none; }
 .ep-controls label.ep-check { flex-direction: row; align-items: flex-start; } .ep-check input { flex: none; margin-top: 3px; }
+
+/* Shortlist, downloads */
+.ep-sllink { margin-left: 14px; color: inherit; font-weight: 600; white-space: nowrap; }
+.ep-star { font: 600 14px/1 var(--font-sans); background: rgba(255,255,255,.1); color: inherit; border: 1.5px solid currentColor; border-radius: 18px; padding: 8px 14px; cursor: pointer; min-height: 36px; }
+.ep-star[aria-pressed="true"] { background: var(--blaze); border-color: var(--blaze); color: #fff; }
+.ep-star.sm { border: 0; background: none; padding: 2px 6px 2px 0; min-height: 0; font-size: 17px; color: var(--color-fg-muted); }
+.ep-star.sm[aria-pressed="true"] { background: none; color: var(--blaze); }
+.ep-starrow { margin: 2px 0 10px; }
+td.nowrap, span.nowrap { white-space: nowrap; }
+.ep-dlrow { margin: 10px 0 0; font-size: 14px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+.ep-deadlines { padding-left: 1.1em; margin: 6px 0 12px; }
+.ep-deadlines li { margin: 8px 0; line-height: 1.45; }
+.ep-open-now { color: var(--blaze); font-weight: 700; }
+#cmp > .ep-card, #cmp > .ep-note { margin-bottom: 16px; }

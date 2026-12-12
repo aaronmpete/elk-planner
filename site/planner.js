@@ -20,6 +20,49 @@ const el = (tag, attrs, ...kids) => {
 const pct = (v, f) => (v == null || isNaN(v)) ? '—' : d3.format(f || '.0%')(v);
 const comma = d3.format(',');
 
+// ---------- shortlist: units and draw hunts starred on this device, compared on /compare/ ----------
+const SL_KEY = 'bgp-shortlist';
+const slGet = () => { try { const a = JSON.parse(localStorage.getItem(SL_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+const slKey = (it) => it.code + '|' + it.k + '|' + it.id;
+const slSet = (a) => { try { localStorage.setItem(SL_KEY, JSON.stringify(a)); } catch (e) { /* storage may be off */ } document.querySelectorAll('.ep-slcount').forEach((x) => { x.textContent = a.length; }); };
+const slHas = (it) => slGet().some((x) => slKey(x) === slKey(it));
+const slToggle = (it) => { const a = slGet(), i = a.findIndex((x) => slKey(x) === slKey(it)); if (i >= 0) a.splice(i, 1); else a.push(it); slSet(a); return i < 0; };
+const starBtn = (it, small) => {
+  const b = el('button', { type: 'button', class: 'ep-star' + (small ? ' sm' : '') });
+  const paint = () => {
+    const on = slHas(it);
+    b.textContent = (on ? '★' : '☆') + (small ? '' : on ? ' On your shortlist' : ' Add to shortlist');
+    b.setAttribute('aria-pressed', String(on));
+    b.title = on ? 'Remove ' + it.label + ' from your shortlist' : 'Add ' + it.label + ' to your shortlist';
+    b.setAttribute('aria-label', b.title);
+  };
+  paint();
+  b.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); slToggle(it); paint(); });
+  return b;
+};
+const slLink = () => el('a', { href: '/compare/', class: 'ep-sllink' }, '★ Shortlist (', el('span', { class: 'ep-slcount', text: String(slGet().length) }), ')');
+window.addEventListener('storage', (e) => { if (e.key === SL_KEY) slSet(slGet()); });
+
+// ---------- downloads ----------
+function saveFile(name, text, type) {
+  const a = el('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name });
+  document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+const xmlEsc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const polysOf = (g) => !g ? [] : g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
+function kmlOf(name, geom) {
+  const ring = (r) => r.map((p) => p[0] + ',' + p[1] + ',0').join(' ');
+  const polys = polysOf(geom).map((p) => '<Polygon><outerBoundaryIs><LinearRing><coordinates>' + ring(p[0]) + '</coordinates></LinearRing></outerBoundaryIs>'
+    + p.slice(1).map((h) => '<innerBoundaryIs><LinearRing><coordinates>' + ring(h) + '</coordinates></LinearRing></innerBoundaryIs>').join('') + '</Polygon>').join('');
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>' + xmlEsc(name) + '</name>'
+    + '<Style id="u"><LineStyle><color>ff0c59e8</color><width>3</width></LineStyle><PolyStyle><fill>0</fill></PolyStyle></Style>'
+    + '<Placemark><name>' + xmlEsc(name) + '</name><styleUrl>#u</styleUrl><MultiGeometry>' + polys + '</MultiGeometry></Placemark></Document></kml>\n';
+}
+function gpxOf(name, geom) {
+  const segs = polysOf(geom).map((p) => '<trkseg>' + p[0].map((q) => '<trkpt lat="' + q[1] + '" lon="' + q[0] + '"/>').join('') + '</trkseg>').join('');
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Big Game Planner" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>' + xmlEsc(name) + '</name>' + segs + '</trk></gpx>\n';
+}
+
 const load = async () => {
   const res = await fetch(dataUrl);
   if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -80,6 +123,9 @@ function start(S) {
   const SP = Object.assign({ key: 'elk', singular: 'elk', plural: 'elk', male: 'bull', males: 'bulls', females: 'cows', trophy: '6+', trophyPts: '6 or more points' }, C.species || {});
   const MALES = cap(SP.males), FEMALES = cap(SP.females), TROPHY_M = SP.trophyM || (SP.trophy + ' ' + SP.males);
   const TROPHY_LC = TROPHY_M[0].toLowerCase() + TROPHY_M.slice(1);
+  const SPNAME = (C.species && C.species.name) || 'Elk';
+  const unitItem = (u) => ({ k: 'u', code, id: u, label: uname(u), state: C.name, species: SPNAME, path: '/' + C.state + '/' + SP.key + '/unit/#u=' + encodeURIComponent(u) });
+  const huntItem = (h) => ({ k: 'h', code, id: String(h.num), label: 'Hunt ' + h.num + ' ' + h.name, state: C.name, species: SPNAME, path: '/' + C.state + '/' + SP.key + '/#h=d' });
   // Migration habitat from the USGS Corridor Mapping Team, when the file is there.
   const MIG = S.mig && S.mig.units && S.mig.herds && S.mig.herds.length ? S.mig : null;
   const migOf = (u) => (MIG && MIG.units[u]) || null;
@@ -162,6 +208,7 @@ function start(S) {
           capped: z && z.capped ? z.capped : '', publicShare: info.publicShare ?? null,
           mig: MIG ? (migOf(unit) ? migOf(unit).wc : 0) : null,
           hunters: Math.round(P.N / ys.length), elk: Math.round(P.H / ys.length * 10) / 10,
+          density: info.areaKm2 ? P.N / ys.length / (info.areaKm2 * 0.386102) : null,
           success: P.success, bullSucc: P.bullSucc, six: P.six, sixSucc: P.sixSucc, spike: P.spike, cowShare: P.cowShare, daysPer: P.daysPer,
           ...Object.fromEntries(EXTRA.map((x) => { const w = ys.filter((r) => r[x.src] != null && r.harvest > 0), h = d3.sum(w, (r) => r.harvest); return [x.f, h >= 10 ? d3.sum(w, (r) => r.harvest * r[x.src]) / h / 100 : null]; })),
           ...drawFields(z)
@@ -235,7 +282,7 @@ function start(S) {
   const take = el('p', { class: 'ep-take', 'aria-live': 'polite' });
   const spTabs = el('nav', { class: 'ep-sptabs', 'aria-label': C.name + ' species' });
   const modeBar = el('div', { class: 'ep-modebar' });
-  root.append(el('header', { class: 'band' }, el('p', { class: 'ep-crumb' }, el('a', { href: '/', text: 'Big Game Planner' }), ' / ' + C.name), el('h1', { text: C.title }), spTabs, modeBar, take));
+  root.append(el('header', { class: 'band' }, el('p', { class: 'ep-crumb' }, el('a', { href: '/', text: 'Big Game Planner' }), ' / ' + C.name, slLink()), el('h1', { text: C.title }), spTabs, modeBar, take));
   take.classList.add('ep-gen');
   fetch('/data/nav.json?v=' + (document.currentScript ? '' : '') + Date.now().toString(36).slice(0, -3)).then((r) => r.json()).then((nav) => {
     const st = nav.find((n) => n.slug === C.state);
@@ -372,6 +419,7 @@ function start(S) {
     hasSpike && { f: 'spike', t: 'Spikes', v: (r) => pct(r.spike) },
     hasDays && { f: 'daysPer', t: 'Days per ' + SP.singular, v: (r) => fmt('daysPer', r.daysPer) },
     { f: 'hunters', t: 'Hunters/yr', v: (r) => comma(r.hunters) },
+    { f: 'density', t: 'Hunters per sq mi', v: (r) => r.density == null ? '—' : d3.format(r.density < 1 ? '.2f' : '.1f')(r.density) },
     { f: 'elk', t: cap(SP.plural) + '/yr', v: (r) => d3.format('.1f')(r.elk) },
     ZONES && { f: 'zone', t: cap(Z), l: L, v: (r) => r.zone },
     hasCapped && { f: 'capped', t: 'Capped', l: L, v: (r) => r.capped }
@@ -391,7 +439,7 @@ function start(S) {
     hasCapped && { f: 'capped', t: 'Capped', l: L, v: (r) => r.capped },
     !DRAW && { f: 'area', t: C.areaColumn || 'Tag', l: L, v: (r) => r.area }
   ].filter(Boolean);
-  const ASC_FIRST = ['unit', 'name', 'area', 'legal', 'zone', 'units', 'capped', 'daysPer'];
+  const ASC_FIRST = ['unit', 'name', 'area', 'legal', 'zone', 'units', 'capped', 'daysPer', 'density'];
   const flagCell = (kind, v) => {
     const on = kind === 'pub' ? pubFlag(v) : cowFlag(v);
     const c = el('td', { text: (on ? '⚑ ' : '') + pct(v) });
@@ -565,7 +613,7 @@ function start(S) {
     uBody.replaceChildren(...shown().map((r) => {
       const tr = el('tr', { class: r.unit === EP.sel ? 'sel' : null });
       uc.forEach((c, i) => {
-        if (i === 0) { const a = el('a', { href: unitHref(r.unit), class: 'ep-unitlink', text: c.v(r), title: 'Open the ' + lu + ' page' }); a.addEventListener('click', (e) => e.stopPropagation()); return tr.append(el('td', { class: 'l' }, a)); }
+        if (i === 0) { const a = el('a', { href: unitHref(r.unit), class: 'ep-unitlink', text: c.v(r), title: 'Open the ' + lu + ' page' }); a.addEventListener('click', (e) => e.stopPropagation()); return tr.append(el('td', { class: 'l nowrap' }, starBtn(unitItem(r.unit), true), a)); }
         tr.append(c.flag ? flagCell(c.flag, r[c.f]) : el('td', { class: c.l ? 'l' : null, text: c.v(r) }));
       });
       tr.addEventListener('click', () => select(r.unit));
@@ -816,12 +864,12 @@ function start(S) {
     U_.tabs = el('nav', { class: 'ep-sptabs', 'aria-label': 'This ' + lu + ' for other species' });
     U_.back = el('a', { href: '../' });
     root.replaceChildren(
-      el('header', { class: 'band' }, el('p', { class: 'ep-crumb' }, el('a', { href: '/', text: 'Big Game Planner' }), ' / ', U_.back), U_.title, U_.tabs, U_.sub),
+      el('header', { class: 'band' }, el('p', { class: 'ep-crumb' }, el('a', { href: '/', text: 'Big Game Planner' }), ' / ', U_.back, slLink()), U_.title, U_.star = el('div', { class: 'ep-starrow' }), U_.tabs, U_.sub),
       el('div', { class: 'ep-controls' },
         ctl('Weapon', seg('method', C.weapons.map((w) => [w.key, w.label]), EP.method, 'Weapon')),
         ctl('Averaging window', seg('win', [['1', LAST + ' only'], ['5', '5 years'], ['10', '10 years'], ['20', '20 years']], EP.win, 'Averaging window'))),
       U_.kpis = el('div', { class: 'ep-kpis' }),
-      el('section', { class: 'ep-card' }, U_.mapTitle = el('h2'), el('p', { class: 'ep-cap', text: window.L ? 'The ' + lu + ' is outlined in orange; neighboring ' + Us + ' in white. Drag to pan, pinch or use + and − to zoom, and click a neighbor to open its page. Use the layer button at the top right to switch to topo or turn on public land by agency (BLM data; state and private land show uncolored). Satellite photos are USGS aerial imagery.' + (MIG ? ' The migration layer (same button) shows USGS-mapped ' + MIG.species + ' winter range, migration corridors and stopovers.' : '') + ' ' + cap(U) + ' lines are simplified, so check exact boundaries in the regulations.' : 'The ' + lu + ' is outlined in orange. Neighboring ' + Us + ' are shaded by success for the same weapon and window, darker green being better. Tap a neighbor to open its page.' }), U_.map = el('div', { class: 'ep-map ep-umap' })),
+      el('section', { class: 'ep-card' }, U_.mapTitle = el('h2'), el('p', { class: 'ep-cap', text: window.L ? 'The ' + lu + ' is outlined in orange; neighboring ' + Us + ' in white. Drag to pan, pinch or use + and − to zoom, and click a neighbor to open its page. Use the layer button at the top right to switch to topo or turn on public land by agency (BLM data; state and private land show uncolored). Satellite photos are USGS aerial imagery.' + (MIG ? ' The migration layer (same button) shows USGS-mapped ' + MIG.species + ' winter range, migration corridors and stopovers.' : '') + ' ' + cap(U) + ' lines are simplified, so check exact boundaries in the regulations.' : 'The ' + lu + ' is outlined in orange. Neighboring ' + Us + ' are shaded by success for the same weapon and window, darker green being better. Tap a neighbor to open its page.' }), U_.map = el('div', { class: 'ep-map ep-umap' }), U_.dl = el('p', { class: 'ep-dlrow' })),
       MIG ? (U_.mig = el('section', { class: 'ep-card ep-migcard' })) : null,
       el('section', { class: 'ep-card' }, el('h2', { text: 'Every weapon' }), U_.wcap = el('p', { class: 'ep-cap' }), el('div', { class: 'ep-tablewrap' }, U_.wtable = el('table', { 'aria-label': 'This ' + lu + ' by weapon' }))),
       el('section', { class: 'ep-card' }, trendTitle, el('p', { class: 'ep-cap', text: 'Single seasons for one ' + lu + ' are built from a handful of hunters and animals, so they jump around. The bold line pools three seasons; the faint dots are single seasons. Point anywhere on the chart for that year\'s counts.' }), trendBox),
@@ -852,6 +900,14 @@ function start(S) {
       info.publicShare != null ? pct(info.publicShare) + ' federal public land' : '',
       info.areaKm2 ? comma(Math.round(info.areaKm2 * 0.386102)) + ' sq mi' : ''].filter(Boolean);
     U_.sub.textContent = facts.join(' · ') + '.';
+    U_.star.replaceChildren(starBtn(unitItem(EP.sel)));
+    const feat0 = S.geo.features.find((f) => f.properties.unit === EP.sel);
+    const fname = (C.name + ' ' + U + ' ' + EP.sel).replace(/[^A-Za-z0-9 ._-]/g, '').replace(/\s+/g, ' ');
+    const dlBtn = (t, fn) => { const b = el('button', { type: 'button', class: 'ep-colbtn', text: t }); b.addEventListener('click', fn); return b; };
+    U_.dl.replaceChildren(...(feat0 ? ['Download this ' + lu + '\'s outline: ',
+      dlBtn('KML (onX, Google Earth)', () => saveFile(fname + '.kml', kmlOf(uname(EP.sel), feat0.geometry), 'application/vnd.google-earth.kml+xml')), ' ',
+      dlBtn('GPX (GPS units)', () => saveFile(fname + '.gpx', gpxOf(uname(EP.sel), feat0.geometry), 'application/gpx+xml')),
+      el('span', { class: 'ep-sub', text: ' Simplified outline: check the agency map for exact boundaries.' })] : []));
     if (U_.tabs.querySelector('a')) U_.tabs.querySelectorAll('a').forEach((a) => { a.href = a.href.split('#')[0] + '#u=' + encodeURIComponent(EP.sel); });
 
     // KPI cards
@@ -860,7 +916,7 @@ function start(S) {
     U_.kpis.replaceChildren(
       card('Success, ' + M + ', ' + W_SHORT[EP.win], r ? pct(r.success, '.1%') : '—', r ? rankText(rankOf(r, 'success')) + (st != null ? '. Statewide ' + pct(st, '.1%') + '.' : '') : 'No ' + M + ' reports in this window.'),
       card(TROPHY_M + ' per hunter', r ? pct(r.sixSucc, '.1%') : '—', r ? rankText(rankOf(r, 'sixSucc')) : '—'),
-      card('Hunters per year', r ? comma(r.hunters) : '—', r ? (r.elk >= 100 ? comma(Math.round(r.elk)) : fmt('elk', r.elk)) + ' ' + SP.plural + ' taken a year' + (r.daysPer != null ? ', ' + fmt('daysPer', r.daysPer) + ' days per ' + SP.singular : '') : '—'),
+      card('Hunters per year', r ? comma(r.hunters) : '—', r ? (r.density != null ? d3.format(r.density < 1 ? '.2f' : '.1f')(r.density) + ' per sq mi' + (info.publicShare ? ' (' + d3.format(r.density / info.publicShare < 1 ? '.2f' : '.1f')(r.density / info.publicShare) + ' per sq mi of federal land)' : '') + '. ' : '') + (r.elk >= 100 ? comma(Math.round(r.elk)) : fmt('elk', r.elk)) + ' ' + SP.plural + ' taken a year' + (r.daysPer != null ? ', ' + fmt('daysPer', r.daysPer) + ' days per ' + SP.singular : '') : '—'),
       card('Public land', pct(info.publicShare), pubFlag(info.publicShare) ? 'Under your ' + EP.pub + '% flag' : 'Federal land open to hunting'));
 
     // zoomed map with neighbors
@@ -970,7 +1026,7 @@ function start(S) {
           const odds = d ? oneIn(d.odds) : l && l.odds != null ? oneIn(l.odds) : '—';
           const oddsSub = d ? comma(d.apps) + ' applied, ' + comma(d.drew) + ' drew' + (d.nrApps ? ' · NR ' + oneIn(d.nrDrew / d.nrApps) : '') : l && l.apps ? comma(l.apps) + ' applied for ' + comma(l.permits) + ' (' + l.year + ')' : '';
           const tr = el('tr', {},
-            el('td', { class: 'l' }, h.url ? el('a', { href: h.url, target: '_blank', rel: 'noopener', text: h.num }) : h.num),
+            el('td', { class: 'l nowrap' }, starBtn(huntItem(h), true), h.url ? el('a', { href: h.url, target: '_blank', rel: 'noopener', text: h.num }) : h.num),
             el('td', { class: 'l' }, el('b', { text: h.name }), h.category ? el('div', { class: 'ep-sub', text: h.category }) : null),
             el('td', { class: 'l nowrap', text: ranges(h.dates) }),
             el('td', { class: 'l', text: (h.legal || '—') + (h.who && !/open to all/i.test(h.who) ? ' · ' + h.who : '') }),
@@ -1224,7 +1280,7 @@ function start(S) {
     const mapBox2 = el('div', { class: 'ep-map' });
     const tableBody = el('tbody');
     const cols = [
-      { f: 'num', t: 'Hunt', l: 1, v: (r) => r.h.url ? el('a', { href: r.h.url, target: '_blank', rel: 'noopener', text: r.num }) : r.num },
+      { f: 'num', t: 'Hunt', l: 1, v: (r) => el('span', { class: 'nowrap' }, starBtn(huntItem(r.h), true), r.h.url ? el('a', { href: r.h.url, target: '_blank', rel: 'noopener', text: r.num }) : r.num) },
       { f: 'name', t: 'Name', l: 1, v: (r) => el('span', {}, el('b', { text: r.name }), r.h.category ? el('div', { class: 'ep-sub', text: r.h.category }) : null) },
       { f: 'units', t: cap(Us), l: 1, v: (r) => r.h.units.length > 6 ? r.h.units.slice(0, 6).join(', ') + ' +' + (r.h.units.length - 6) : r.units },
       { f: 'w', t: 'Weapon', l: 1, v: (r) => WLABEL[r.w] || r.h.method || '' },
