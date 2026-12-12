@@ -116,6 +116,9 @@ def d3_geometry(geom, nd=3):
     clockwise (d3 reads counterclockwise rings as 'the whole globe minus this')."""
     g = make_valid(shape(geom))
     polys = [g] if g.geom_type == "Polygon" else [p for p in getattr(g, "geoms", []) if p.geom_type == "Polygon"]
+    polys = [p for p in polys if not p.is_empty and p.area > 0]
+    if not polys:
+        return None
     mp = MultiPolygon([orient(p, sign=-1.0) for p in polys])
     return {"type": "MultiPolygon", "coordinates": round_coords(json.loads(json.dumps(mapping(mp)["coordinates"])), nd)}
 

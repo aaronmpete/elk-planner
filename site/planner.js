@@ -190,10 +190,10 @@ function start(S) {
   };
 
   // ---------- page skeleton ----------
-  document.title = C.title;
+  document.title = C.title + ' | Big game planner';
   root.replaceChildren();
   const take = el('p', { class: 'ep-take', 'aria-live': 'polite' });
-  root.append(el('header', {}, el('p', { class: 'ep-crumb' }, el('a', { href: '../', text: 'All states' })), el('h1', { text: C.title }), take));
+  root.append(el('header', { class: 'band' }, el('p', { class: 'ep-crumb' }, el('a', { href: '../', text: 'Big game planner' }), ' / ' + C.name), el('h1', { text: C.title }), take));
 
   const seg = (name, opts, cur, aria) => {
     const s = el('span', { class: 'ep-seg', role: 'group', 'aria-label': aria });
@@ -224,10 +224,10 @@ function start(S) {
   sortSel.addEventListener('change', () => { EP.sort = sortSel.value; EP.dir = 'desc'; redraw(); });
   const tagOpts = DRAW ? C.tagOptions.map((t) => [t, t + ' tag']) : [['', 'Both'], ...C.tagOptions.map((t) => [t, t])];
   const ctl = (t, c) => el('label', {}, t, c);
-  const pubLbl = el('label', {}, 'Flag ' + Us + ' under ', pubVal, ' public land', pubSel);
+  const pubLbl = el('label', {}, el('span', {}, 'Flag ' + Us + ' under ', pubVal, ' public land'), pubSel);
   root.append(el('div', { class: 'ep-controls' },
     ctl('Weapon', seg('method', C.weapons.map((w) => [w.key, w.label]), EP.method, 'Weapon')),
-    ctl('Averaging window', seg('win', [['1', '1 year (' + LAST + ')'], ['5', '5 years'], ['10', '10 years'], ['20', '20 years']], EP.win, 'Averaging window')),
+    ctl('Averaging window', seg('win', [['1', LAST + ' only'], ['5', '5 years'], ['10', '10 years'], ['20', '20 years']], EP.win, 'Averaging window')),
     ctl(C.tagLabel, seg('tag', tagOpts, EP.tag, C.tagLabel)),
     ctl(cap(Z), zoneSel), ctl('Max. hunters per year', maxSel), pubLbl, ctl('Sort ' + Us + ' by', sortSel)));
   root.append(el('p', { class: 'ep-note', text: C.intro }));
@@ -242,7 +242,7 @@ function start(S) {
 
   const card = (title, cap, body) => el('section', { class: 'ep-card' }, title, el('p', { class: 'ep-cap', text: cap }), body);
   const mapTitle = el('h2'), mapBox = el('div', { class: 'ep-map' });
-  root.append(card(mapTitle, 'Each ' + lu + ' is shaded by the score you\'re sorting by: darker red is better. Gray ' + Us + ' are filtered out or have no data for this weapon. The color scale is set by ' + Us + ' with 25+ hunters a year, so tiny ' + Us + ' with a lucky year don\'t wash out the rest. Bold black outlines mark the top 5 (among ' + Us + ' with 25+ hunters a year). Red stripes mark ' + Us + ' under your public-land flag.' + (S.split ? ' The thin dark line marks the ' + C.tagOptions.join(' / ') + ' tag split.' : '') + ' Point at a ' + lu + ' for its numbers; tap one to chart it.', mapBox));
+  root.append(card(mapTitle, 'Each ' + lu + ' is shaded by the score you\'re sorting by: darker green is better. Gray ' + Us + ' are filtered out or have no data for this weapon. The color scale is set by ' + Us + ' with 25+ hunters a year, so tiny ' + Us + ' with a lucky year don\'t wash out the rest. Orange outlines mark the top 5 (among ' + Us + ' with 25+ hunters a year). Red stripes mark ' + Us + ' under your public-land flag.' + (S.split ? ' The thin dark line marks the ' + C.tagOptions.join(' / ') + ' tag split.' : '') + ' Point at a ' + lu + ' for its numbers; tap one to chart it.', mapBox));
   const scatBox = el('div', { class: 'ep-chart' });
   root.append(card(el('h2', { text: DRAW ? 'Success vs. draw odds' : 'Success vs. trophy share' }),
     DRAW ? 'Each dot is a ' + lu + '. Higher means more elk taken per hunter with this weapon; further right means an easier nonresident tag to draw (' + C.drawYear + ' draw, ' + Z + '-wide). Bigger dots have more hunters. ' + cap(Zs) + ' with no tag of the kind picked are left off. Tap a dot to see its trend.'
@@ -354,7 +354,7 @@ function start(S) {
     if (!t) take.replaceChildren(T(lead + ': no ' + lu + (scope.length ? ' ' + scope.join(' and ') : '') + ' has enough data to rank. Loosen a filter to see one.'));
     else {
       const parts = [T(lead + ': ' + (scope.length ? 'of the ' + rows.length + ' ' + (rows.length === 1 ? U : Us) + ' ' + scope.join(' and ') + ', ' : '')),
-        B(uname(t.unit)), T(' (' + (DRAW ? t.zone : t.area + ', ' + t.zone.split(' ')[0]) + ') ' + (asc ? 'has the lowest ' : 'ranks first on ') + label(k).toLowerCase() + ': '), B(fmt(k, t[k])), T('.')];
+        B(uname(t.unit)), T(' (' + (DRAW ? t.zone : t.area + ', ' + t.zone.split(' ')[0]) + ') ' + (asc ? 'has the lowest ' : 'ranks first on ') + label(k).toLowerCase() + ': '), el('b', { class: 'hit', text: fmt(k, t[k]) }), T('.')];
       const facts = [['success', ' success'], DRAW && ['draw_' + EP.tag, ' ' + EP.tag + '-tag draw odds'], ['sixSucc', ' 6+ bulls per hunter'], ['publicShare', ' public land']]
         .filter((f) => f && f[0] !== k && t[f[0]] != null);
       if (facts.length) {
@@ -425,7 +425,11 @@ function start(S) {
     const all = new Map(unitStats.filter((r) => r.win === EP.win && r.method === EP.method).map((r) => [r.unit, r]));
     const vals = rows.filter((r) => r.hunters >= 25).map((r) => r[k]).filter((v) => v != null);
     const max = d3.max(vals) || d3.max(rows, (r) => r[k]) || 1;
-    const color = d3.scaleSequential(d3.interpolateYlOrRd).domain([0, max]).clamp(true);
+    const css = getComputedStyle(document.documentElement);
+    const stops = [1, 2, 3, 4, 5].map((i, n) => css.getPropertyValue('--map-' + i).trim() || ['#EEF3E0', '#BCD8A4', '#6FA77E', '#2C6B52', '#0F3A2C'][n]);
+    const ramp = d3.interpolateRgbBasis(stops);
+    const color = d3.scaleSequential(ramp).domain([0, max]).clamp(true);
+    const darkFill = (v) => v != null && d3.lab(color(v)).l < 55;
     const top = rows.filter((r) => r[k] != null && r.hunters >= 25).sort((a, b) => b[k] - a[k]).slice(0, 5).map((r) => r.unit);
     const W = Math.max(280, mapBox.clientWidth);
     const [[x0, y0], [x1, y1]] = d3.geoBounds(S.geo);
@@ -441,7 +445,7 @@ function start(S) {
     const tip = d3.select(mapBox).append('div').attr('class', 'ep-tip').style('display', 'none');
     const feats = S.geo.features;
     svg.append('g').selectAll('path').data(feats).join('path').attr('d', path)
-      .style('fill', (f) => { const r = by.get(f.properties.unit); return r && r[k] != null ? color(r[k]) : 'var(--color-border-line)'; })
+      .style('fill', (f) => { const r = by.get(f.properties.unit); return r && r[k] != null ? color(r[k]) : 'var(--map-empty)'; })
       .style('stroke', 'var(--color-panel)').style('stroke-width', 0.8).style('cursor', (f) => all.has(f.properties.unit) ? 'pointer' : 'default')
       .on('pointerenter pointermove', (ev, f) => {
         const u = f.properties.unit, r = by.get(u) || all.get(u);
@@ -459,27 +463,30 @@ function start(S) {
       .on('click', (ev, f) => { if (all.has(f.properties.unit)) select(f.properties.unit); });
     const hid = 'ep-hatch-' + code;
     const hp = svg.append('defs').append('pattern').attr('id', hid).attr('patternUnits', 'userSpaceOnUse').attr('width', 7).attr('height', 7).attr('patternTransform', 'rotate(45)');
-    hp.append('line').attr('x1', 0).attr('y1', 0).attr('x2', 0).attr('y2', 7).style('stroke', 'var(--color-bad)').style('stroke-width', 2.2);
+    hp.append('line').attr('x1', 0).attr('y1', 0).attr('x2', 0).attr('y2', 7).style('stroke', 'var(--color-bad)').style('stroke-width', 1.6);
     svg.append('g').selectAll('path').data(feats.filter((f) => pubFlag((unitInfo.get(f.properties.unit) || {}).publicShare) && all.has(f.properties.unit))).join('path')
-      .attr('d', path).style('fill', `url(#${hid})`).style('opacity', 0.55).style('pointer-events', 'none');
+      .attr('d', path).style('fill', `url(#${hid})`).style('opacity', 0.4).style('pointer-events', 'none');
     if (S.split) svg.append('path').datum(S.split).attr('d', path).style('fill', 'none').style('stroke', 'var(--color-fg)').style('stroke-width', 1.4).style('stroke-opacity', 0.55).style('pointer-events', 'none');
     svg.append('g').selectAll('path').data(feats.filter((f) => top.includes(f.properties.unit))).join('path')
-      .attr('d', path).style('fill', 'none').style('stroke', 'var(--color-fg)').style('stroke-width', 2.5).style('pointer-events', 'none');
+      .attr('d', path).style('fill', 'none').style('stroke', 'var(--blaze)').style('stroke-width', 3).style('stroke-linejoin', 'round').style('pointer-events', 'none');
     svg.append('g').selectAll('path').data(feats.filter((f) => f.properties.unit === EP.sel)).join('path')
-      .attr('d', path).style('fill', 'none').style('stroke', 'var(--series-1)').style('stroke-width', 3).style('stroke-dasharray', '5 3').style('pointer-events', 'none');
+      .attr('d', path).style('fill', 'none').style('stroke', 'var(--color-fg)').style('stroke-width', 2.5).style('stroke-dasharray', '5 3').style('pointer-events', 'none');
     if (W >= 420) {
       svg.append('g').selectAll('text').data(feats.filter((f) => path.area(f) > (W >= 700 ? 120 : 220))).join('text')
         .attr('transform', (f) => { const c = path.centroid(f); return isNaN(c[0]) ? 'translate(-99,-99)' : `translate(${c[0]},${c[1]})`; })
         .attr('text-anchor', 'middle').attr('dy', '0.35em')
-        .style('font-size', W >= 700 ? '9px' : '7px').style('fill', 'var(--color-fg)').style('font-weight', (f) => top.includes(f.properties.unit) ? 700 : 400)
-        .style('paint-order', 'stroke').style('stroke', 'var(--color-panel)').style('stroke-width', 2.5).style('pointer-events', 'none')
+        .style('font-size', W >= 700 ? '10px' : '8px').style('font-weight', (f) => top.includes(f.properties.unit) ? 700 : 500)
+        .style('fill', (f) => { const r = by.get(f.properties.unit); return r && darkFill(r[k]) ? '#fff' : 'var(--color-fg)'; })
+        .style('pointer-events', 'none')
         .text((f) => f.properties.unit);
     }
-    const lw = Math.min(260, W - 40), lx = 10, ly = H - 30;
+    const lw = Math.min(260, W - 110), lx = 10, ly = H - 30;
     const gid = 'ep-grad-' + code;
     const grad = svg.append('defs').append('linearGradient').attr('id', gid);
     d3.range(0, 1.01, 0.1).forEach((t) => grad.append('stop').attr('offset', t * 100 + '%').attr('stop-color', color(t * max)));
     svg.append('rect').attr('x', lx).attr('y', ly).attr('width', lw).attr('height', 10).attr('rx', 2).style('fill', `url(#${gid})`);
+    svg.append('rect').attr('x', lx + lw + 14).attr('y', ly - 1).attr('width', 18).attr('height', 12).attr('rx', 2).style('fill', 'none').style('stroke', 'var(--blaze)').style('stroke-width', 3);
+    svg.append('text').attr('x', lx + lw + 38).attr('y', ly + 9).text('Top 5');
     svg.append('text').attr('x', lx).attr('y', ly + 24).text(fmt(k, 0));
     svg.append('text').attr('x', lx + lw).attr('y', ly + 24).attr('text-anchor', 'end').text(fmt(k, max));
     svg.append('text').attr('x', lx + lw / 2).attr('y', ly + 24).attr('text-anchor', 'middle').text(label(k));

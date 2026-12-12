@@ -36,7 +36,10 @@ def build(codes):
         out.append({"code": code, "name": C["name"], "title": C["title"], "tagMode": C["tagMode"],
                     "units": len(d["units"]), "unitsWord": C["unitsWord"], "firstYear": C["firstYear"],
                     "lastYear": last, "built": d["built"], "success5": succ,
-                    "outline": d3_geometry(mapping(shape_), nd=2)})
+                    "outline": d3_geometry(mapping(shape_), nd=2),
+                    "mesh": [d3_geometry(mapping(make_valid(shape(f["geometry"])).simplify(0.012)), nd=2)
+                             for f in d["geo"]["features"]]})
+        out[-1]["mesh"] = [g for g in out[-1]["mesh"] if g]
     with open(os.path.join(SITE_DATA, "states.json"), "w") as f:
         json.dump(out, f, separators=(",", ":"))
     print(f"  wrote site/data/states.json: {[s['code'] for s in out]}")
