@@ -914,7 +914,7 @@ function start(S) {
   const WLABEL = Object.assign({ archery: 'Archery', muzzleloader: 'Muzzleloader', modern: 'Modern firearm', rifle: 'Any weapon', '': 'Other weapons' },
     Object.fromEntries(C.weapons.map((w) => [w.key, w.label])));
   const whoText = (w) => !w || /open to all/i.test(w) ? 'All hunters' : w;
-  const oneIn = (p) => p == null ? '—' : p >= 0.995 ? 'Everyone drew' : p >= 0.1 ? pct(p) : '1 in ' + comma(Math.round(1 / p));
+  const oneIn = (p) => p == null ? '—' : p <= 0 ? 'None drawn' : p >= 0.995 ? 'Everyone drew' : p >= 0.1 ? pct(p) : '1 in ' + comma(Math.round(1 / p));
   const loadRegs = () => regsP || (regsP = fetch(regsUrl).then((x) => x.ok ? x.json() : null).catch(() => null).then((d) => { REGS = d; return d; }));
   function weaponGroups(list, wOf) {
     const order = [EP.method, ...C.weapons.map((w) => w.key), 'archery', 'muzzleloader', 'modern', 'rifle', ''];
