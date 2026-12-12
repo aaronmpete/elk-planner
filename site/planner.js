@@ -77,10 +77,13 @@ function start(S) {
   const SP = Object.assign({ key: 'elk', singular: 'elk', plural: 'elk', male: 'bull', males: 'bulls', females: 'cows', trophy: '6+', trophyPts: '6 or more points' }, C.species || {});
   const MALES = cap(SP.males), FEMALES = cap(SP.females), TROPHY_M = SP.trophyM || (SP.trophy + ' ' + SP.males);
   const TROPHY_LC = TROPHY_M[0].toLowerCase() + TROPHY_M.slice(1);
+  // Migration corridors (e.g. mule deer), when the file carries them
+  const MIG = !!(S.migration && S.migration.geo && S.migration.geo.features.length);
+  const MIG_NAME = MIG ? cap(S.migration.species || SP.plural) + ' migration' : '';
 
   // ---------- state, kept in the URL hash so a view can be shared ----------
-  const EP = { method: C.weapons[0].key, win: '5', tag: DRAW ? C.tagOptions[0] : '', zone: '', max: 0, pub: C.pubDefault, sort: DRAW ? 'combo' : 'success', dir: 'desc', zsort: 'success', zdir: 'desc', sel: C.defaultSel, res: 'nr' };
-  const HK = { method: 'w', win: 'y', tag: 't', zone: 'z', max: 'm', pub: 'p', sort: 's', dir: 'd', sel: 'u', res: 'r' };
+  const EP = { method: C.weapons[0].key, win: '5', tag: DRAW ? C.tagOptions[0] : '', zone: '', max: 0, pub: C.pubDefault, sort: DRAW ? 'combo' : 'success', dir: 'desc', zsort: 'success', zdir: 'desc', sel: C.defaultSel, res: 'nr', mig: '1' };
+  const HK = { method: 'w', win: 'y', tag: 't', zone: 'z', max: 'm', pub: 'p', sort: 's', dir: 'd', sel: 'u', res: 'r', mig: 'g' };
   try {
     const h = new URLSearchParams(location.hash.slice(1));
     for (const [k, s] of Object.entries(HK)) if (h.has(s)) EP[k] = (k === 'max' || k === 'pub') ? +h.get(s) : h.get(s);
@@ -88,6 +91,8 @@ function start(S) {
     if (!W_YEARS[EP.win]) EP.win = '5';
     if (EP.zone && !zoneInfo.has(EP.zone)) EP.zone = '';
     if (!C.residency || EP.res !== 'r') EP.res = 'nr';
+    if (EP.mig !== '0') EP.mig = '1';
+    if (!MIG && EP.sort === 'migration') EP.sort = DRAW ? 'combo' : 'success';
     if (EP.res === 'r' && (EP.sort === 'combo' || EP.sort === 'draw')) EP.sort = 'success';
     if (EP.sort === 'six' || (!DRAW && EP.sort === 'publicShare')) EP.sort = DRAW ? 'combo' : 'success';
     if (EP.zsort === 'six') EP.zsort = 'success';
@@ -139,6 +144,7 @@ function start(S) {
         const r = {
           unit, method, win, zone, name: info.name || '', area: info.area || '', legal: info.legal ? (info.legal[method] || '') : '',
           capped: z && z.capped ? z.capped : '', publicShare: info.publicShare ?? null,
+          migration: MIG ? (info.migration ?? null) : null, migrationStop: info.migrationStop ?? null, herds: info.herds || [],
           hunters: Math.round(P.N / ys.length), elk: Math.round(P.H / ys.length * 10) / 10,
           success: P.success, bullSucc: P.bullSucc, six: P.six, sixSucc: P.sixSucc, spike: P.spike, cowShare: P.cowShare, daysPer: P.daysPer,
           ...Object.fromEntries(EXTRA.map((x) => { const w = ys.filter((r) => r[x.src] != null && r.harvest > 0), h = d3.sum(w, (r) => r.harvest); return [x.f, h >= 10 ? d3.sum(w, (r) => r.harvest * r[x.src]) / h / 100 : null]; })),
@@ -184,7 +190,7 @@ function start(S) {
 
   // ---------- labels and formats ----------
   const key = (k) => (k === 'draw' || k === 'combo') ? k + '_' + EP.tag : k;
-  const MLABEL = { combo: 'Draw odds × success', draw: 'Draw odds', success: 'Success', bullSucc: MALES + ' per hunter', sixSucc: TROPHY_M + ' per hunter', six: '% ' + SP.males + ' ' + SP.trophy + ' points', spike: 'Spikes', cowShare: FEMALES + ' in harvest', publicShare: 'Public land', hunters: 'Hunters per year', elk: cap(SP.plural) + ' per year' };
+  const MLABEL = { combo: 'Draw odds × success', draw: 'Draw odds', success: 'Success', bullSucc: MALES + ' per hunter', sixSucc: TROPHY_M + ' per hunter', six: '% ' + SP.males + ' ' + SP.trophy + ' points', spike: 'Spikes', cowShare: FEMALES + ' in harvest', publicShare: 'Public land', migration: MIG_NAME || 'Migration', hunters: 'Hunters per year', elk: cap(SP.plural) + ' per year' };
   const label = (k) => MLABEL[k] || MLABEL[k.replace(/_.*/, '')] || k;
   const mapKey = () => MLABEL[EP.sort] ? key(EP.sort) : (ODDS() ? key('combo') : 'success');
   const fmt = (k, v) => v == null || isNaN(v) ? '—' : k === 'hunters' ? comma(Math.round(v)) : (k === 'elk' || k === 'daysPer') ? d3.format('.1f')(v)
@@ -248,6 +254,7 @@ function start(S) {
   const sortSel = el('select', { class: 'dash-select', 'aria-label': 'Sort ' + Us + ' by' });
   const fillSort = () => {
     sortOpts = ODDS() ? ['combo', 'sixSucc', 'success', 'draw', 'hunters'] : DRAW ? ['success', 'sixSucc', 'hunters'] : ['success', 'bullSucc', 'sixSucc', 'hunters'];
+    if (MIG) sortOpts.push('migration');
     sortSel.replaceChildren(...sortOpts.map((k) => el('option', { value: k, text: label(k) })));
     sortSel.value = sortOpts.includes(EP.sort) ? EP.sort : '';
     if (!sortSel.value) sortSel.selectedIndex = -1;
@@ -270,6 +277,9 @@ function start(S) {
     });
     return b;
   }
+  const migChk = el('input', { type: 'checkbox', checked: EP.mig === '1' });
+  migChk.addEventListener('change', () => { EP.mig = migChk.checked ? '1' : '0'; saveHash(); safe(drawMap); });
+  const migLbl = el('label', { class: 'ep-check' }, migChk, ' Show ' + (MIG ? S.migration.species : '') + ' migration corridors');
   const pubLbl = el('label', {}, el('span', {}, 'Flag ' + Us + ' under ', pubVal, ' public land'), pubSel);
   root.append(el('div', { class: 'ep-controls' },
     ctl('Weapon', seg('method', C.weapons.map((w) => [w.key, w.label]), EP.method, 'Weapon')),
@@ -289,7 +299,7 @@ function start(S) {
 
   const card = (title, cap, body) => el('section', { class: 'ep-card' }, title, el('p', { class: 'ep-cap', text: cap }), body);
   const mapTitle = el('h2'), mapBox = el('div', { class: 'ep-map' });
-  root.append(card(mapTitle, 'Each ' + lu + ' is shaded by the score you\'re sorting by: darker green is better. Gray ' + Us + ' are filtered out or have no data for this weapon. The color scale is set by ' + Us + ' with 25+ hunters a year, so tiny ' + Us + ' with a lucky year don\'t wash out the rest. Orange outlines mark the top 5 (among ' + Us + ' with 25+ hunters a year). Red stripes mark ' + Us + ' under your public-land flag.' + (S.split ? ' The thin dark line marks the ' + C.tagOptions.join(' / ') + (C.areaColumn ? ' split.' : ' tag split.') : '') + ' Point at a ' + lu + ' for its numbers; tap one to chart it.', mapBox));
+  root.append(card(mapTitle, 'Each ' + lu + ' is shaded by the score you\'re sorting by: darker green is better. Gray ' + Us + ' are filtered out or have no data for this weapon. The color scale is set by ' + Us + ' with 25+ hunters a year, so tiny ' + Us + ' with a lucky year don\'t wash out the rest. Orange outlines mark the top 5 (among ' + Us + ' with 25+ hunters a year). Red stripes mark ' + Us + ' under your public-land flag.' + (S.split ? ' The thin dark line marks the ' + C.tagOptions.join(' / ') + (C.areaColumn ? ' split.' : ' tag split.') : '') + '' + (MIG ? ' Blue shows ' + S.migration.species + ' migration corridors, darker where more collared ' + S.migration.species + ' traveled; dotted outlines are stopovers.' : '') + ' Point at a ' + lu + ' for its numbers; tap one to chart it.', el('div', {}, MIG ? migLbl : null, mapBox)));
   const scatBox = el('div', { class: 'ep-chart' });
   const scatTitle = el('h2');
   const scatCap = el('p', { class: 'ep-cap' });
@@ -334,6 +344,7 @@ function start(S) {
     { f: 'sixSucc', t: TROPHY_M + ' per hunter', v: (r) => pct(r.sixSucc, '.1%') },
     { f: 'cowShare', t: FEMALES + ' in harvest', flag: 'cow' },
     { f: 'publicShare', t: 'Public land', flag: 'pub' },
+    MIG && { f: 'migration', t: MIG_NAME, v: (r) => pct(r.migration) },
     ...(DRAW ? C.tagOptions.map((t) => ODDS() ? ({ f: 'draw_' + t, t: 'Draw odds (' + t + ')', v: (r) => r['draw_' + t] == null ? 'No ' + t + ' tag' : pct(r['draw_' + t]) }) : ({ f: 'draw_' + t, t: t + ' tag (resident)', l: L, v: (r) => resTag(r, t) })) : []),
     ...EXTRA.map((x) => ({ f: x.f, t: x.t, v: (r) => pct(r[x.f]) })),
     hasSpike && { f: 'spike', t: 'Spikes', v: (r) => pct(r.spike) },
@@ -597,6 +608,7 @@ function start(S) {
           if (!by.has(u)) tip.append('div').text('Filtered out by your current filters');
           if (cowFlag(r.cowShare)) tip.append('div').attr('class', 'ep-cow').text('⚑ ' + FEMALES + ' were ' + pct(r.cowShare) + ' of ' + SP.plural + ' taken');
           tip.append('div').attr('class', pubFlag(r.publicShare) ? 'ep-pub' : null).text((pubFlag(r.publicShare) ? '⚑ ' : '') + 'Public land ' + pct(r.publicShare));
+          if (MIG && r.migration > 0) tip.append('div').attr('class', 'ep-mig').text(MIG_NAME + ' ' + pct(r.migration) + ' of ' + lu + (r.herds.length ? ' · ' + r.herds.join(', ') : ''));
           tip.append('div').attr('class', 'ep-tiphint').text('Click for the ' + lu + ' page');
         }
         tipAt(tip, ev, mapBox, 90);
@@ -608,6 +620,14 @@ function start(S) {
     hp.append('line').attr('x1', 0).attr('y1', 0).attr('x2', 0).attr('y2', 7).style('stroke', 'var(--color-bad)').style('stroke-width', 1.6);
     svg.append('g').selectAll('path').data(feats.filter((f) => pubFlag((unitInfo.get(f.properties.unit) || {}).publicShare) && all.has(f.properties.unit))).join('path')
       .attr('d', path).style('fill', `url(#${hid})`).style('opacity', 0.4).style('pointer-events', 'none');
+    if (MIG && EP.mig === '1') {
+      const mg = svg.append('g').style('pointer-events', 'none'), OP = { 1: 0.14, 2: 0.26, 3: 0.42, 4: 0.62 };
+      const mf = S.migration.geo.features;
+      mg.selectAll('path.c').data(mf.filter((f) => f.properties.level < 9).sort((a, b) => a.properties.level - b.properties.level)).join('path')
+        .attr('d', path).style('fill', 'var(--migr)').style('fill-opacity', (f) => OP[f.properties.level] || 0.2);
+      mg.selectAll('path.s').data(mf.filter((f) => f.properties.level === 9)).join('path')
+        .attr('d', path).style('fill', 'var(--migr)').style('fill-opacity', 0.12).style('stroke', 'var(--migr)').style('stroke-width', 1).style('stroke-dasharray', '2 2');
+    }
     if (S.split) svg.append('path').datum(S.split).attr('d', path).style('fill', 'none').style('stroke', 'var(--color-fg)').style('stroke-width', 1.4).style('stroke-opacity', 0.55).style('pointer-events', 'none');
     svg.append('g').selectAll('path').data(feats.filter((f) => top.includes(f.properties.unit))).join('path')
       .attr('d', path).style('fill', 'none').style('stroke', 'var(--blaze)').style('stroke-width', 3).style('stroke-linejoin', 'round').style('pointer-events', 'none');
@@ -629,6 +649,10 @@ function start(S) {
     svg.append('rect').attr('x', lx).attr('y', ly).attr('width', lw).attr('height', 10).attr('rx', 2).style('fill', `url(#${gid})`);
     svg.append('rect').attr('x', lx + lw + 14).attr('y', ly - 1).attr('width', 18).attr('height', 12).attr('rx', 2).style('fill', 'none').style('stroke', 'var(--blaze)').style('stroke-width', 3);
     svg.append('text').attr('x', lx + lw + 38).attr('y', ly + 9).text('Top 5');
+    if (MIG && EP.mig === '1' && W >= 420) {
+      svg.append('rect').attr('x', lx + lw + 86).attr('y', ly - 1).attr('width', 18).attr('height', 12).attr('rx', 2).style('fill', 'var(--migr)').style('fill-opacity', 0.5);
+      svg.append('text').attr('x', lx + lw + 110).attr('y', ly + 9).text('Migration');
+    }
     svg.append('text').attr('x', lx).attr('y', ly + 24).text(fmt(k, 0));
     svg.append('text').attr('x', lx + lw).attr('y', ly + 24).attr('text-anchor', 'end').text(fmt(k, max));
     svg.append('text').attr('x', lx + lw / 2).attr('y', ly + 24).attr('text-anchor', 'middle').text(label(k));
@@ -808,6 +832,7 @@ function start(S) {
       info.zone ? (DRAW ? info.zone + ' ' + Z : info.zone) : '',
       info.area ? info.area : '',
       info.publicShare != null ? pct(info.publicShare) + ' federal public land' : '',
+      MIG && info.migration > 0 ? pct(info.migration) + ' ' + S.migration.species + ' migration corridor' + (info.herds && info.herds.length ? ' (' + info.herds.join(', ') + ')' : '') : '',
       info.areaKm2 ? comma(Math.round(info.areaKm2 * 0.386102)) + ' sq mi' : ''].filter(Boolean);
     U_.sub.textContent = facts.join(' · ') + '.';
     if (U_.tabs.querySelector('a')) U_.tabs.querySelectorAll('a').forEach((a) => { a.href = a.href.split('#')[0] + '#u=' + encodeURIComponent(EP.sel); });
@@ -885,7 +910,16 @@ function start(S) {
       const map = LF.map(mapEl, { scrollWheelZoom: false, zoomSnap: 0.5, layers: [base['Satellite']] });
       map.on('click focus', () => map.scrollWheelZoom.enable());
       map.on('mouseout', () => map.scrollWheelZoom.disable());
-      LF.control.layers(base, { 'Public land by agency (BLM)': land }, { collapsed: window.innerWidth < 700 }).addTo(map);
+      const over = { 'Public land by agency (BLM)': land };
+      if (MIG) {
+        const OP = { 1: 0.15, 2: 0.28, 3: 0.45, 4: 0.65 };
+        const mig = LF.geoJSON(S.migration.geo, { interactive: false, style: (f) => f.properties.level === 9
+          ? { color: '#4C8DFF', weight: 1.5, dashArray: '3 3', fillColor: '#4C8DFF', fillOpacity: 0.15 }
+          : { stroke: false, fillColor: '#4C8DFF', fillOpacity: OP[f.properties.level] || 0.2 } });
+        over[MIG_NAME + ' corridors'] = mig;
+        if (EP.mig === '1') mig.addTo(map);
+      }
+      LF.control.layers(base, over, { collapsed: window.innerWidth < 700 }).addTo(map);
       LF.control.scale({ imperial: true, metric: false }).addTo(map);
       LM = { map, layer: null, unitLayer: null, unit: null };
     }

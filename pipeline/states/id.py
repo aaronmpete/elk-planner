@@ -12,6 +12,7 @@ import os
 import copy
 
 from common import ROOT, cached, d3_geometry, get_text, harvest_row, html_table, write_state
+import migration
 
 SEED = os.path.join(ROOT, "pipeline", "seed", "idaho_seed.json")
 METHODS = {"archery": "archery", "muzzleloader": "muzzleloader", "any weapon": "rifle"}
@@ -94,9 +95,10 @@ DEER_CONFIG = {
         ["Bucks per hunter", "is antlered deer taken ÷ hunters. Trophy bucks per hunter counts only trophy bucks."],
         ["Public land", "is the share of each unit that is Forest Service, BLM, Bureau of Reclamation or Fish and Wildlife Service land, from Esri's USA Federal Lands layer. State endowment land counts as non-public here."],
         ["Does in harvest", "is the share of all deer taken that were antlerless, flagged at 10% or more."],
+        ["Mule deer migration", "is the share of each unit covered by mule deer migration corridors that IDFG mapped from GPS-collared deer with the USGS Corridor Mapping Team. Corridors are graded by how many of a herd's collared deer used them, from a single deer to more than 20% of the herd; the map shades them blue, darker where more deer travel, with stopovers outlined in dots. Herds were collared mostly in southern and eastern Idaho, so 0% in the north means not mapped, not no migration. These are mule deer only; whitetails weren't mapped."],
         ["Year-to-year swings are noise, not bad data.", "Unit figures come from hunter reports. Lean on the 5- and 10-year windows."],
     ],
-    "sources": "IDFG Hunt Planner general-season deer harvest statistics, 2006–2025; IDFG game management units; Esri USA Federal Lands.",
+    "sources": "IDFG Hunt Planner general-season deer harvest statistics, 2006–2025; IDFG game management units; Esri USA Federal Lands; IDFG mule deer migration corridors (USGS Corridor Mapping Team, Ungulate Migrations of the Western United States).",
     "foot": "Check current IDFG regulations before you apply or hunt.",
 }
 DEER_METHODS = {"Archery": "archery", "Muzzleloader": "muzzleloader", "Any Weapon": "rifle"}
@@ -141,7 +143,14 @@ def build_deer(seed):
             rows.append(row)
     rows.sort(key=lambda r: (r[2], r[0], r[1]))
     units = [{k: v for k, v in u.items() if k != "zone"} | {"zone": ""} for u in seed["units"]]
-    return write_state("id-deer", DEER_CONFIG, rows, units, [], seed["geo"], extra_cols=["whitetailPct"])
+    mig_units, mig = migration.layer(
+        migration.idaho_mule_deer(), seed["geo"]["features"], "mule deer",
+        "Idaho Department of Fish and Game mule deer migration corridors (mapped with the USGS Corridor Mapping Team)",
+        "Corridors were mapped from GPS-collared mule deer in about two dozen herds, mostly in southern and eastern Idaho. "
+        "Units with no collaring study show 0%, which means not mapped, not that deer don't migrate there.")
+    for u in units:
+        u.update(mig_units.get(u["unit"], {}))
+    return write_state("id-deer", DEER_CONFIG, rows, units, [], seed["geo"], extra_cols=["whitetailPct"], migration=mig)
 
 
 def build():

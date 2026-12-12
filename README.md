@@ -19,6 +19,7 @@ pipeline/              Python scripts that build site/data/
   states/wa.py         Washington elk and deer: WDFW Hunt Planner GIS service
   pages.py             writes the per-planner pages and _redirects
   states/id.py         Idaho: builds from pipeline/seed/idaho_seed.json (see below)
+  migration.py         mule deer migration corridors per unit (IDFG / USGS Corridor Mapping Team)
   summary.py           writes data/states.json for the home page
 .github/workflows/     refresh-data.yml rebuilds the data on a schedule and commits it
 ```
@@ -57,6 +58,7 @@ Each `site/data/<state>.json` has:
 | `statewide` | the agency's statewide totals by weapon and year, if it publishes them (each hunter counted once) |
 | `geo` | unit boundaries as GeoJSON (`properties.unit`), rings wound for d3 |
 | `split` | optional outline drawn over the map, such as Washington's Eastside/Westside line |
+| `migration` | optional migration corridors: `species`, `source`, `note` and `geo` (GeoJSON, `properties.herd` and `level`: 1 one animal, 2 up to 10%, 3 10–20%, 4 over 20% of collared animals, 9 stopover). Units then carry `migration`, `migrationBusy`, `migrationStop` (shares of the unit) and `herds` |
 
 The planner turns on features from what the file holds: draw odds and "draw × success" when
 `tagMode` is `"draw"`, a tag-area filter when it's `"area"`, a legal-elk column when units carry
@@ -93,5 +95,9 @@ doesn't report them and those columns show blanks.
   agency posts a new season, then run the build.
 - **Public land** is the share of each unit that is Forest Service, BLM, Bureau of Reclamation or
   Fish and Wildlife Service land (Esri USA Federal Lands). State land counts as non-public.
+- **Mule deer migration** (Idaho deer): IDFG's `Mule_Deer` ArcGIS service, the corridors IDFG mapped from
+  GPS-collared deer with the USGS Corridor Mapping Team. USGS's own ScienceBase downloads leave out Idaho's herds.
+  26 herds, mostly southern and eastern Idaho; units with no collaring study show 0%. The planner shows a
+  map layer (with a toggle), a column and a sort when the data file has a `migration` key.
 - Unit figures are estimates from hunter reports. Single seasons in small units swing a lot;
   the 5- and 10-year windows are the ones to rank on.

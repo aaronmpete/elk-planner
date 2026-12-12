@@ -139,7 +139,7 @@ def harvest_row(method, unit, year, harvest, hunters, antlered=None, spike_pct=N
 HARVEST_COLS = ["method", "unit", "year", "harvest", "hunters", "antlered", "spikePct", "sixPct", "days"]
 
 
-def write_state(code, config, harvest_rows, units, zones, geo, statewide=None, split=None, extra_cols=None):
+def write_state(code, config, harvest_rows, units, zones, geo, statewide=None, split=None, extra_cols=None, migration=None):
     """Check and write site/data/<code>.json."""
     unit_ids = {u["unit"] for u in units}
     missing = sorted({r[1] for r in harvest_rows} - unit_ids, key=lambda s: (len(s), s))
@@ -159,6 +159,8 @@ def write_state(code, config, harvest_rows, units, zones, geo, statewide=None, s
         "geo": geo,
         "split": split,
     }
+    if migration:
+        data["migration"] = migration
     os.makedirs(SITE_DATA, exist_ok=True)
     path = os.path.join(SITE_DATA, code + ".json")
     with open(path, "w") as f:
