@@ -98,8 +98,8 @@ function start(S) {
   };
 
   // ---------- state, kept in the URL hash so a view can be shared ----------
-  const EP = { method: C.weapons[0].key, win: '5', tag: DRAW ? C.tagOptions[0] : '', zone: '', max: 0, pub: C.pubDefault, sort: DRAW ? 'combo' : 'success', dir: 'desc', zsort: 'success', zdir: 'desc', sel: C.defaultSel, res: 'nr', mig: '' };
-  const HK = { method: 'w', win: 'y', tag: 't', zone: 'z', max: 'm', pub: 'p', sort: 's', dir: 'd', sel: 'u', res: 'r', mig: 'g' };
+  const EP = { method: C.weapons[0].key, win: '5', tag: DRAW ? C.tagOptions[0] : '', zone: '', max: 0, pub: C.pubDefault, sort: DRAW ? 'combo' : 'success', dir: 'desc', zsort: 'success', zdir: 'desc', sel: C.defaultSel, res: 'nr', mig: '', mode: 'g' };
+  const HK = { method: 'w', win: 'y', tag: 't', zone: 'z', max: 'm', pub: 'p', sort: 's', dir: 'd', sel: 'u', res: 'r', mig: 'g', mode: 'h' };
   try {
     const h = new URLSearchParams(location.hash.slice(1));
     for (const [k, s] of Object.entries(HK)) if (h.has(s)) EP[k] = (k === 'max' || k === 'pub') ? +h.get(s) : h.get(s);
@@ -111,6 +111,7 @@ function start(S) {
     if (EP.sort === 'six' || (!DRAW && EP.sort === 'publicShare')) EP.sort = DRAW ? 'combo' : 'success';
     if (EP.zsort === 'six') EP.zsort = 'success';
     if (!MIG || !['any', 'winter', 'corridor'].includes(EP.mig)) EP.mig = '';
+    if (EP.mode !== 'd') EP.mode = 'g';
   } catch (e) { /* ignore a bad hash */ }
   const saveHash = () => {
     try {
@@ -233,7 +234,9 @@ function start(S) {
   root.replaceChildren();
   const take = el('p', { class: 'ep-take', 'aria-live': 'polite' });
   const spTabs = el('nav', { class: 'ep-sptabs', 'aria-label': C.name + ' species' });
-  root.append(el('header', { class: 'band' }, el('p', { class: 'ep-crumb' }, el('a', { href: '/', text: 'Big Game Planner' }), ' / ' + C.name), el('h1', { text: C.title }), spTabs, take));
+  const modeBar = el('div', { class: 'ep-modebar' });
+  root.append(el('header', { class: 'band' }, el('p', { class: 'ep-crumb' }, el('a', { href: '/', text: 'Big Game Planner' }), ' / ' + C.name), el('h1', { text: C.title }), spTabs, modeBar, take));
+  take.classList.add('ep-gen');
   fetch('/data/nav.json?v=' + (document.currentScript ? '' : '') + Date.now().toString(36).slice(0, -3)).then((r) => r.json()).then((nav) => {
     const st = nav.find((n) => n.slug === C.state);
     if (!st || st.species.length < 2) return;
@@ -340,6 +343,10 @@ function start(S) {
     zPanel,
     el('div', { class: 'ep-tablewrap' }, el('table', { 'aria-label': cap(Zs) }, el('thead', {}, zHead), zBody))));
 
+  // Sections above belong to the general-season view; the draw-hunt view sits beside them.
+  [...root.children].forEach((c) => { if (c.tagName !== 'HEADER') c.classList.add('ep-gen'); });
+  const permBox = el('div', { class: 'ep-drawmode' });
+  root.append(permBox);
   const notes = el('ul');
   C.notes.forEach(([b, t]) => notes.append(el('li', {}, el('b', { text: b }), ' ' + t)));
   notes.append(el('li', {}, el('b', { text: 'Sources:' }), ' ' + C.sources));
@@ -793,7 +800,7 @@ function start(S) {
 
   // ---------- unit page: one unit in depth (site/<state>/<species>/unit/#u=...) ----------
   const VIEW = root.getAttribute('data-view') || 'planner';
-  const hashFor = (u) => { const h = new URLSearchParams(); h.set('u', u); h.set('w', EP.method); h.set('y', EP.win); if (DRAW) { h.set('t', EP.tag); h.set('r', EP.res); } return h.toString(); };
+  const hashFor = (u) => { const h = new URLSearchParams(); h.set('u', u); h.set('w', EP.method); h.set('y', EP.win); if (DRAW) { h.set('t', EP.tag); h.set('r', EP.res); } if (EP.mode === 'd') h.set('h', 'd'); return h.toString(); };
   const unitHref = (u) => (VIEW === 'unit' ? '' : 'unit/') + '#' + hashFor(u);
   const openUnit = (u) => { location.href = unitHref(u); };
   const U_ = {};
@@ -888,10 +895,97 @@ function start(S) {
       if (z.units) items.push([cap(Z) + ' ' + Us, z.units.join(', ')]);
     }
     EXTRA.forEach((x) => { if (r && r[x.f] != null) items.push([x.t, pct(r[x.f]) + ' of ' + SP.plural + ' taken, ' + W_SHORT[EP.win]]); });
-    U_.rules.replaceChildren(el('h2', { text: 'Tags and rules' }),
-      items.length ? el('dl', { class: 'ep-dl' }, ...items.flatMap(([a, b]) => [el('dt', { text: a }), el('dd', { text: b })]))
-        : el('p', { class: 'ep-cap', text: 'Check the ' + C.name + ' regulations for this ' + lu + '\'s seasons and legal ' + SP.plural + '.' }),
-      el('p', { class: 'ep-cap', text: C.foot }));
+    U_.items = items;
+    drawRules();
+  }
+
+  // ---------- seasons and rules (pipeline/regs.py): general seasons, draw hunts, agency links ----------
+  const regsUrl = dataUrl.replace('.json', '-regs.json');
+  let REGS = null, regsP = null, ruleTab = EP.mode === 'd' ? 'd' : 'g';
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const day = (iso) => { const [y, m, d] = iso.split('-').map(Number); return { y, m, d, t: MON[m - 1] + ' ' + d }; };
+  const range = (a, b) => {
+    if (!a) return '—';
+    const x = day(a), y = b ? day(b) : null;
+    if (!y || a === b) return x.t;
+    return (x.m === y.m && x.y === y.y ? x.t + '–' + y.d : x.t + ' – ' + y.t) + (y.y !== x.y ? ', ' + y.y : '');
+  };
+  const ranges = (ds) => ds.map((d) => range(d[0], d[1])).join('; ');
+  const WLABEL = Object.assign({ archery: 'Archery', muzzleloader: 'Muzzleloader', modern: 'Modern firearm', rifle: 'Any weapon', '': 'Other weapons' },
+    Object.fromEntries(C.weapons.map((w) => [w.key, w.label])));
+  const whoText = (w) => !w || /open to all/i.test(w) ? 'All hunters' : w;
+  const oneIn = (p) => p == null ? '—' : p >= 0.995 ? 'Everyone drew' : p >= 0.1 ? pct(p) : '1 in ' + comma(Math.round(1 / p));
+  const loadRegs = () => regsP || (regsP = fetch(regsUrl).then((x) => x.ok ? x.json() : null).catch(() => null).then((d) => { REGS = d; return d; }));
+  function weaponGroups(list, wOf) {
+    const order = [EP.method, ...C.weapons.map((w) => w.key), 'archery', 'muzzleloader', 'modern', 'rifle', ''];
+    const g = d3.group(list, wOf);
+    return [...g.keys()].sort((a, b) => order.indexOf(a) - order.indexOf(b)).map((k) => [k, g.get(k)]);
+  }
+  function drawRules() {
+    if (!U_.rules) return;
+    const box = U_.rules;
+    if (!REGS) {
+      box.replaceChildren(el('h2', { text: 'Seasons and rules' }), el('p', { class: 'ep-cap', text: 'Loading seasons…' }));
+      loadRegs().then((d) => { if (d) drawRules(); else box.replaceChildren(el('h2', { text: 'Tags and rules' }), U_.items && U_.items.length ? el('dl', { class: 'ep-dl' }, ...U_.items.flatMap(([a, b]) => [el('dt', { text: a }), el('dd', { text: b })])) : null, el('p', { class: 'ep-cap', text: C.foot })); });
+      return;
+    }
+    const R = REGS, ru = R.units[EP.sel] || { general: [], hunts: [] };
+    const hunts = ru.hunts.map((k) => R.hunts[k]).filter(Boolean);
+    const drawName = R.drawWord + 's';
+    const tabs = el('span', { class: 'ep-seg', role: 'group', 'aria-label': 'Season type' });
+    [['g', 'General seasons' + (R.agency === 'WDFW' ? ' (over the counter)' : '') + ' · ' + ru.general.length], ['d', drawName + ' (draw) · ' + hunts.length]].forEach(([v, t]) => {
+      const b = el('button', { type: 'button', class: ruleTab === v ? 'on' : null, 'aria-pressed': String(ruleTab === v), text: t });
+      b.addEventListener('click', () => { ruleTab = v; drawRules(); });
+      tabs.append(b);
+    });
+    const body = el('div', { class: 'ep-rules' });
+    const noteList = (arr) => arr && arr.length ? el('ul', { class: 'ep-rnotes' }, ...arr.map((t) => el('li', { text: t }))) : null;
+    if (ruleTab === 'g') {
+      // Idaho zone tag facts stay at the top (draw odds for nonresidents, caps).
+      const keep = (U_.items || []).filter(([a]) => !/legal/i.test(a));
+      if (keep.length) body.append(el('dl', { class: 'ep-dl' }, ...keep.flatMap(([a, b]) => [el('dt', { text: a }), el('dd', { text: b })])));
+      if (!ru.general.length) body.append(el('p', { text: 'No general ' + SP.singular + ' season in this ' + lu + ' in ' + R.year + '. Check the draw hunts.' }));
+      weaponGroups(ru.general, (s) => s.w).forEach(([w, ss]) => {
+        body.append(el('h3', { text: WLABEL[w] || cap(ss[0].method || 'Other') }));
+        const tb = el('tbody', {}, ...ss.map((s) => el('tr', {},
+          el('td', { class: 'l nowrap', text: range(s.open, s.close) }),
+          el('td', { class: 'l', text: s.legal || '—' }),
+          el('td', { class: 'l', text: whoText(s.who) }),
+          el('td', { class: 'l ep-rwhere' }, s.where ? el('b', { text: s.where + '. ' }) : null, s.tag ? s.tag + '. ' : null, noteList(s.notes),
+            s.url ? el('a', { href: s.url, target: '_blank', rel: 'noopener', text: 'IDFG hunt page' }) : null))));
+        body.append(el('div', { class: 'ep-tablewrap' }, el('table', { class: 'ep-rtable' }, el('thead', {}, el('tr', {}, ...['Dates', 'Legal ' + SP.plural, 'Who can hunt', 'Where and notes'].map((t) => el('th', { class: 'l', text: t })))), tb)));
+      });
+    } else {
+      if (!hunts.length) body.append(el('p', { text: 'No ' + drawName.toLowerCase() + ' for ' + SP.plural + ' cover this ' + lu + ' in ' + R.year + '.' }));
+      else body.append(el('p', { class: 'ep-cap', text: R.agency === 'WDFW'
+        ? 'Draw odds are last season\'s permits ÷ applications for the same hunt (' + (R.year - 1) + '). Washington\'s draw is weighted by your points, so your own odds can be well above or below that. Success is the share of permit holders who reported a kill.'
+        : 'Draw odds are first-choice applicants who drew in the ' + R.year + ' draw, overall and for residents and nonresidents. Success is from the ' + (R.year - 1) + ' season.' }));
+      weaponGroups(hunts, (h) => h.w).forEach(([w, hs]) => {
+        body.append(el('h3', { text: WLABEL[w] || cap(hs[0].method || 'Other') }));
+        const tb = el('tbody');
+        hs.forEach((h) => {
+          const d = h.draw, l = h.last;
+          const odds = d ? oneIn(d.odds) : l && l.odds != null ? oneIn(l.odds) : '—';
+          const oddsSub = d ? comma(d.apps) + ' applied, ' + comma(d.drew) + ' drew' + (d.nrApps ? ' · NR ' + oneIn(d.nrDrew / d.nrApps) : '') : l && l.apps ? comma(l.apps) + ' applied for ' + comma(l.permits) + ' (' + l.year + ')' : '';
+          const tr = el('tr', {},
+            el('td', { class: 'l' }, h.url ? el('a', { href: h.url, target: '_blank', rel: 'noopener', text: h.num }) : h.num),
+            el('td', { class: 'l' }, el('b', { text: h.name }), h.category ? el('div', { class: 'ep-sub', text: h.category }) : null),
+            el('td', { class: 'l nowrap', text: ranges(h.dates) }),
+            el('td', { class: 'l', text: (h.legal || '—') + (h.who && !/open to all/i.test(h.who) ? ' · ' + h.who : '') }),
+            el('td', { text: h.permits != null ? comma(h.permits) : '—' }),
+            el('td', {}, el('b', { text: odds }), oddsSub ? el('div', { class: 'ep-sub', text: oddsSub }) : null),
+            el('td', { text: l && l.success != null ? pct(l.success) : '—' }));
+          tb.append(tr);
+          const extra = [h.units && h.units.length > 1 ? cap(Us) + ': ' + h.units.join(', ') : '', h.where || ''].filter(Boolean);
+          if (extra.length || (h.notes && h.notes.length)) tb.append(el('tr', { class: 'ep-rsub' }, el('td', {}), el('td', { class: 'l', colspan: 6 }, extra.length ? el('div', { text: extra.join('. ') }) : null, noteList(h.notes))));
+        });
+        body.append(el('div', { class: 'ep-tablewrap' }, el('table', { class: 'ep-rtable' }, el('thead', {}, el('tr', {}, ...['Hunt', 'Name', 'Dates', 'Legal ' + SP.plural, 'Permits ' + R.year, 'Draw odds', 'Success'].map((t, i) => el('th', { class: i < 4 ? 'l' : null, text: t })))), tb)));
+      });
+    }
+    const links = [ru.url ? { t: R.agency + ' page for ' + U + ' ' + EP.sel, url: ru.url } : null, ...(R.links || [])].filter(Boolean);
+    box.replaceChildren(el('h2', { text: 'Seasons and rules, ' + R.year }), el('div', { class: 'ep-controls ep-rtabs' }, tabs), body,
+      el('p', { class: 'ep-cap' }, 'Official rules: ', ...links.flatMap((x, i) => [i ? ' · ' : null, el('a', { href: x.url, target: '_blank', rel: 'noopener', text: x.t })]).filter(Boolean)),
+      el('p', { class: 'ep-cap', text: 'From ' + R.agency + '\'s own regulation data, built ' + R.built + '. Seasons, closures and permit numbers change; ' + C.foot.charAt(0).toLowerCase() + C.foot.slice(1) }));
   }
   // Interactive satellite map of the unit (Leaflet). Falls back to the drawn map if Leaflet didn't load.
   let LM = null;
@@ -1056,9 +1150,158 @@ function start(S) {
   }
 
   const safe = (fn) => { try { fn(); } catch (e) { console.error(e); } };
-  function redraw() { saveHash(); if (VIEW === 'unit') { [drawUnit, drawTrend].forEach(safe); return; } [drawText, drawTables, drawMap, drawScatter, drawTrend].forEach(safe); }
+  function redraw() {
+    saveHash();
+    if (VIEW === 'unit') { [drawUnit, drawTrend].forEach(safe); return; }
+    root.classList.toggle('ep-mode-d', EP.mode === 'd');
+    if (EP.mode === 'd') { safe(drawPermits); return; }
+    [drawText, drawTables, drawMap, drawScatter, drawTrend].forEach(safe);
+  }
+
+  // ---------- draw-hunt view of the planner: special permits (WA) / controlled hunts (ID) ----------
+  const PF = { w: '', sex: '', open: true, unit: '', sort: 'odds', dir: 'desc', q: '' };
+  const sexOf = (legal) => /antlerless|cow|doe/i.test(legal || '') && !/or antlered|either/i.test(legal || '') ? 'f' : /any elk|any deer|either|or antlered/i.test(legal || '') ? 'a' : 'm';
+  const huntOdds = (h) => h.draw && h.draw.odds != null ? h.draw.odds : h.last && h.last.odds != null ? h.last.odds : null;
+  const huntRows = () => Object.values(REGS.hunts).map((h) => {
+    const odds = huntOdds(h), succ = h.last && h.last.success != null ? h.last.success : null;
+    return { h, num: h.num, name: h.name, units: h.units.join(', '), w: h.w, dates: h.dates, legal: h.legal || '', who: h.who || '',
+      open: !h.who || /open to all/i.test(h.who), sex: sexOf(h.legal), permits: h.permits, odds,
+      nr: h.draw && h.draw.nrApps ? Math.min(1, (h.draw.nrDrew || 0) / h.draw.nrApps) : null,
+      apps: h.draw ? h.draw.apps : h.last ? h.last.apps : null, success: succ, combo: odds != null && succ != null ? odds * succ : null,
+      start: (h.dates[0] || [''])[0] };
+  });
+  function setMode(m) { EP.mode = m; redraw(); if (m === 'g') window.scrollTo({ top: 0 }); }
+  function drawModeBar() {
+    if (!REGS || !Object.keys(REGS.hunts || {}).length) { modeBar.replaceChildren(); return; }
+    const s = el('span', { class: 'ep-seg ep-modeseg', role: 'group', 'aria-label': 'Hunt type' });
+    [['g', 'General seasons' + (REGS.agency === 'WDFW' ? ' (over the counter)' : '')], ['d', REGS.drawWord + 's (draw)']].forEach(([v, t]) => {
+      const b = el('button', { type: 'button', class: EP.mode === v ? 'on' : null, 'aria-pressed': String(EP.mode === v), text: t });
+      b.addEventListener('click', () => { if (EP.mode !== v) setMode(v); });
+      s.append(b);
+    });
+    modeBar.replaceChildren(s);
+  }
+  function drawPermits() {
+    drawModeBar();
+    if (!REGS) { permBox.replaceChildren(el('p', { class: 'ep-loading', text: 'Loading draw hunts…' })); return; }
+    const R = REGS, word = R.drawWord.toLowerCase() + 's';
+    const all = huntRows();
+    const rows = all.filter((r) => (!PF.w || (PF.w === 'x' ? !r.w : r.w === PF.w)) && (!PF.sex || r.sex === PF.sex || (PF.sex !== 'a' && r.sex === 'a')) && (!PF.open || r.open)
+      && (!PF.unit || r.h.units.includes(PF.unit)) && (!PF.q || (r.name + ' ' + r.num + ' ' + r.units).toLowerCase().includes(PF.q.toLowerCase())));
+    sortRows(rows, PF.sort, PF.dir);
+    const wOpts = [['', 'All'], ...['archery', 'muzzleloader', 'modern', 'rifle', ''].filter((w) => w && all.some((r) => r.w === w)).map((w) => [w, WLABEL[w]]), ...(all.some((r) => !r.w) ? [['x', 'Other']] : [])];
+    const seg2 = (opts, cur, set, aria) => {
+      const s = el('span', { class: 'ep-seg', role: 'group', 'aria-label': aria });
+      opts.forEach(([v, t]) => { const b = el('button', { type: 'button', class: v === cur ? 'on' : null, 'aria-pressed': String(v === cur), text: t }); b.addEventListener('click', () => { set(v); drawPermits(); }); s.append(b); });
+      return s;
+    };
+    const unitSel = el('select', { class: 'dash-select', 'aria-label': cap(U) }, el('option', { value: '', text: 'All ' + Us }),
+      ...S.units.filter((u) => all.some((r) => r.h.units.includes(u.unit))).map((u) => el('option', { value: u.unit, text: uname(u.unit) })));
+    unitSel.value = PF.unit;
+    unitSel.addEventListener('change', () => { PF.unit = unitSel.value; drawPermits(); });
+    const q = el('input', { type: 'search', class: 'dash-select', placeholder: 'Hunt name or number', value: PF.q, 'aria-label': 'Search hunts' });
+    q.addEventListener('change', () => { PF.q = q.value.trim(); drawPermits(); });
+    const openCb = el('input', { type: 'checkbox', checked: PF.open });
+    openCb.addEventListener('change', () => { PF.open = openCb.checked; drawPermits(); });
+    const controls = el('div', { class: 'ep-controls' },
+      ctl('Weapon', seg2(wOpts, PF.w, (v) => { PF.w = v; }, 'Weapon')),
+      ctl(cap(SP.male) + ' or ' + SP.females.replace(/s$/, ''), seg2([['', 'Any'], ['m', cap(SP.males)], ['f', cap(SP.females)]], PF.sex, (v) => { PF.sex = v; }, 'Legal animal')),
+      ctl(cap(U), unitSel), ctl('Search', q),
+      el('label', { class: 'ep-check' }, openCb, ' Open to all hunters only (hide master hunter, youth, senior, disabled and other restricted hunts)'));
+    // map: each unit shaded by the best draw odds among the hunts shown
+    const best = new Map();
+    rows.forEach((r) => r.h.units.forEach((u) => { const b = best.get(u); if (!b || (r.odds ?? -1) > (b.odds ?? -1)) best.set(u, { odds: r.odds, r, n: (b ? b.n : 0) + 1, permits: (b ? b.permits : 0) + (r.permits || 0) }); else { b.n += 1; b.permits += r.permits || 0; } }));
+    const mapBox2 = el('div', { class: 'ep-map' });
+    const tableBody = el('tbody');
+    const cols = [
+      { f: 'num', t: 'Hunt', l: 1, v: (r) => r.h.url ? el('a', { href: r.h.url, target: '_blank', rel: 'noopener', text: r.num }) : r.num },
+      { f: 'name', t: 'Name', l: 1, v: (r) => el('span', {}, el('b', { text: r.name }), r.h.category ? el('div', { class: 'ep-sub', text: r.h.category }) : null) },
+      { f: 'units', t: cap(Us), l: 1, v: (r) => r.h.units.length > 6 ? r.h.units.slice(0, 6).join(', ') + ' +' + (r.h.units.length - 6) : r.units },
+      { f: 'w', t: 'Weapon', l: 1, v: (r) => WLABEL[r.w] || r.h.method || '' },
+      { f: 'start', t: 'Dates', l: 1, v: (r) => ranges(r.dates) },
+      { f: 'legal', t: 'Legal ' + SP.plural, l: 1, v: (r) => r.legal + (r.open ? '' : ' · ' + r.who) },
+      { f: 'permits', t: 'Permits ' + R.year, v: (r) => r.permits != null ? comma(r.permits) : '—' },
+      { f: 'apps', t: R.agency === 'WDFW' ? 'Applied ' + (R.year - 1) : 'Applied ' + R.year, v: (r) => r.apps != null ? comma(r.apps) : '—' },
+      { f: 'odds', t: 'Draw odds', v: (r) => el('b', { text: oneIn(r.odds) }) },
+      all.some((r) => r.nr != null) && { f: 'nr', t: 'Nonresident odds', v: (r) => oneIn(r.nr) },
+      { f: 'success', t: 'Success ' + (R.year - 1), v: (r) => r.success != null ? pct(r.success) : '—' },
+      { f: 'combo', t: 'Odds × success', v: (r) => r.combo != null ? (r.combo >= 0.001 ? pct(r.combo, '.1%') : '<0.1%') : '—' }
+    ].filter(Boolean);
+    const headRow = el('tr', {}, ...cols.map((c) => {
+      const on = PF.sort === c.f;
+      const th = el('th', { class: [c.l ? 'l' : '', on ? 'ep-' + PF.dir : ''].join(' ').trim() || null, tabindex: 0, 'aria-sort': on ? (PF.dir === 'asc' ? 'ascending' : 'descending') : 'none', text: c.t });
+      const go = () => { PF.dir = PF.sort === c.f ? (PF.dir === 'asc' ? 'desc' : 'asc') : (c.l ? 'asc' : 'desc'); PF.sort = c.f; drawPermits(); };
+      th.addEventListener('click', go); th.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+      return th;
+    }));
+    rows.slice(0, 400).forEach((r) => {
+      const tr = el('tr', {}, ...cols.map((c) => { const v = c.v(r); return el('td', { class: c.l ? 'l' : null }, typeof v === 'string' ? document.createTextNode(v) : v); }));
+      tableBody.append(tr);
+    });
+    const withOdds = rows.filter((r) => r.odds != null);
+    const top = withOdds.slice().sort((a, b) => (b.combo ?? -1) - (a.combo ?? -1))[0];
+    permBox.replaceChildren(
+      controls,
+      el('p', { class: 'ep-note', text: R.agency === 'WDFW'
+        ? 'Washington\'s special permits are drawn each spring, and you apply by hunt number. Draw odds here are ' + (R.year - 1) + ' permits ÷ applications for the same hunt, so they show how crowded a hunt is, not your own chance: the draw is weighted by your points. Success is the share of ' + (R.year - 1) + ' permit holders who reported a kill. Odds × success is a rough chance of drawing and then filling the tag.'
+        : 'Idaho\'s controlled hunts are drawn each June; you apply by hunt number. Draw odds are the share of first-choice applicants who drew in the ' + R.year + ' draw (nonresidents shown separately). Success is from the ' + (R.year - 1) + ' season. Odds × success is a rough chance of drawing and then filling the tag.' }),
+      el('div', { class: 'ep-kpis' },
+        el('div', { class: 'ep-card' }, el('p', { class: 'ep-kl', text: cap(word) + ' shown' }), el('div', { class: 'ep-big', text: comma(rows.length) }), el('div', { class: 'ep-sub', text: comma(d3.sum(rows, (r) => r.permits || 0)) + ' permits in ' + R.year })),
+        el('div', { class: 'ep-card' }, el('p', { class: 'ep-kl', text: 'Best odds × success' }), el('div', { class: 'ep-big', text: top ? pct(top.combo, '.1%') : '—' }), el('div', { class: 'ep-sub', text: top ? 'Hunt ' + top.num + ' ' + top.name + ': ' + oneIn(top.odds) + ' odds, ' + pct(top.success) + ' success' : 'No draw results for these hunts' })),
+        el('div', { class: 'ep-card' }, el('p', { class: 'ep-kl', text: 'Applications' }), el('div', { class: 'ep-big', text: comma(d3.sum(rows, (r) => r.apps || 0)) }), el('div', { class: 'ep-sub', text: R.agency === 'WDFW' ? 'For these hunts in ' + (R.year - 1) : 'First-choice, ' + R.year + ' draw' }))),
+      el('section', { class: 'ep-card' }, el('h2', { text: 'Map: best draw odds in each ' + lu }), el('p', { class: 'ep-cap', text: 'Each ' + lu + ' is shaded by the best draw odds among the hunts shown that cover it: darker is easier to draw. Gray ' + Us + ' have none of these hunts. Point at a ' + lu + ' for its hunts; tap it to list only those.' }), mapBox2),
+      el('section', { class: 'ep-card' }, el('div', { class: 'ep-tablehead' }, el('h2', { text: cap(word) })),
+        el('p', { class: 'ep-cap', text: comma(rows.length) + ' hunts' + (rows.length > 400 ? ' (first 400 shown; narrow the filters to see the rest)' : '') + '. Tap a heading to sort. Hunt numbers link to the agency\'s page where it has one.' }),
+        el('div', { class: 'ep-tablewrap' }, el('table', { class: 'ep-rtable', 'aria-label': cap(word) }, el('thead', {}, headRow), tableBody))));
+    // draw the map
+    const W = Math.max(280, mapBox2.clientWidth || permBox.clientWidth - 40);
+    const [[x0, y0], [x1, y1]] = d3.geoBounds(S.geo);
+    const proj = d3.geoConicConformal().parallels([y0 + (y1 - y0) / 6, y1 - (y1 - y0) / 6]).rotate([-(x0 + x1) / 2, 0]);
+    proj.fitWidth(W - 12, S.geo);
+    let mh = d3.geoPath(proj).bounds(S.geo)[1][1];
+    if (mh > 820) { proj.fitExtent([[6, 6], [W - 6, 826]], S.geo); mh = 826; }
+    const H = Math.ceil(mh) + 40, path = d3.geoPath(proj);
+    const css = getComputedStyle(document.documentElement);
+    const stops = [1, 2, 3, 4, 5].map((i, n) => css.getPropertyValue('--map-' + i).trim() || ['#EEF3E0', '#BCD8A4', '#6FA77E', '#2C6B52', '#0F3A2C'][n]);
+    const vals = [...best.values()].map((b) => b.odds).filter((v) => v != null);
+    const max = Math.min(1, d3.quantile(vals.sort(d3.ascending), 0.95) || 1) || 1;
+    const color = d3.scaleSequential(d3.interpolateRgbBasis(stops)).domain([0, max]).clamp(true);
+    const svg = d3.select(mapBox2).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H).attr('role', 'img').attr('aria-label', 'Map of ' + Us + ' shaded by best draw odds');
+    const tip = d3.select(mapBox2).append('div').attr('class', 'ep-tip').style('display', 'none');
+    svg.append('g').selectAll('path').data(S.geo.features).join('path').attr('d', path)
+      .style('fill', (f) => { const b = best.get(f.properties.unit); return !b ? 'var(--map-empty)' : b.odds == null ? '#d9d4c7' : color(b.odds); })
+      .style('stroke', (f) => f.properties.unit === PF.unit ? 'var(--color-fg)' : 'var(--color-panel)').style('stroke-width', (f) => f.properties.unit === PF.unit ? 2.5 : 0.8)
+      .style('cursor', (f) => best.has(f.properties.unit) ? 'pointer' : 'default')
+      .on('pointerenter pointermove', (ev, f) => {
+        const u = f.properties.unit, b = best.get(u);
+        tip.style('display', null).html('');
+        tip.append('div').append('b').text(uname(u));
+        if (!b) tip.append('div').text('No ' + word + ' match your filters');
+        else {
+          tip.append('div').text(b.n + ' hunt' + (b.n === 1 ? '' : 's') + ', ' + comma(b.permits) + ' permits');
+          tip.append('div').text('Best odds: ' + oneIn(b.odds) + ' (hunt ' + b.r.num + ' ' + b.r.name + ')');
+          tip.append('div').attr('class', 'ep-tiphint').text('Tap to list only this ' + lu + '\'s hunts');
+        }
+        tipAt(tip, ev, mapBox2, 80);
+      })
+      .on('pointerleave', () => tip.style('display', 'none'))
+      .on('click', (ev, f) => { if (best.has(f.properties.unit)) { PF.unit = PF.unit === f.properties.unit ? '' : f.properties.unit; drawPermits(); } });
+    if (S.split) svg.append('path').datum(S.split).attr('d', path).style('fill', 'none').style('stroke', 'var(--color-fg)').style('stroke-width', 1.4).style('stroke-opacity', 0.55).style('pointer-events', 'none');
+    if (W >= 420) svg.append('g').selectAll('text').data(S.geo.features.filter((f) => path.area(f) > (W >= 700 ? 120 : 220))).join('text')
+      .attr('transform', (f) => { const c = path.centroid(f); return isNaN(c[0]) ? 'translate(-99,-99)' : `translate(${c[0]},${c[1]})`; })
+      .attr('text-anchor', 'middle').attr('dy', '0.35em').style('font-size', W >= 700 ? '10px' : '8px').style('pointer-events', 'none')
+      .style('fill', (f) => { const b = best.get(f.properties.unit); return b && b.odds != null && d3.lab(color(b.odds)).l < 55 ? '#fff' : 'var(--color-fg)'; })
+      .text((f) => f.properties.unit);
+    const lw = Math.min(260, W - 40), ly = H - 26;
+    const gid = 'ep-dgrad-' + code, grad = svg.append('defs').append('linearGradient').attr('id', gid);
+    d3.range(0, 1.01, 0.1).forEach((t) => grad.append('stop').attr('offset', t * 100 + '%').attr('stop-color', color(t * max)));
+    svg.append('rect').attr('x', 10).attr('y', ly).attr('width', lw).attr('height', 10).attr('rx', 2).style('fill', `url(#${gid})`);
+    svg.append('text').attr('x', 10).attr('y', ly + 23).text('Harder to draw');
+    svg.append('text').attr('x', 10 + lw).attr('y', ly + 23).attr('text-anchor', 'end').text(pct(max) + '+ odds');
+  }
   function select(u) { EP.sel = u; redraw(); }
   if (VIEW === 'unit') buildUnitPage();
+  else loadRegs().then((d) => { if (!d || !Object.keys(d.hunts || {}).length) { if (EP.mode === 'd') EP.mode = 'g'; drawModeBar(); return; } drawModeBar(); if (EP.mode === 'd') redraw(); });
   redraw();
   let rt;
   new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => (VIEW === 'unit' ? [drawUnitMap, drawTrend] : [drawMap, drawScatter, drawTrend]).forEach(safe), 150); }).observe(root);

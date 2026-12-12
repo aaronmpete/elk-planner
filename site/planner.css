@@ -208,3 +208,31 @@ a { color: inherit; }
 .ep-miglegend span { display: block; }
 .ep-miglegend i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 6px; vertical-align: -2px; opacity: .85; }
 @media (max-width: 600px) { .ep-miglegend { font-size: 11px; padding: 6px 8px; max-width: 170px; } }
+
+/* Seasons and rules */
+.ep-rtabs { margin: 6px 0 4px; padding: 0; border: 0; background: none; }
+.ep-rules h3 { font-family: var(--font-cond); font-size: 19px; margin: 18px 0 4px; }
+.ep-rtable td { vertical-align: top; }
+.ep-rtable td.nowrap { white-space: nowrap; }
+.ep-rtable .ep-sub { font-size: 12px; color: var(--color-fg-muted); margin-top: 2px; }
+.ep-rwhere, .ep-rsub td { font-size: 13px; color: var(--color-fg-muted); max-width: 46em; }
+.ep-rsub td { border-top: 0 !important; padding-top: 0 !important; }
+.ep-rnotes { margin: 2px 0; padding-left: 1.1em; }
+.ep-rnotes li { margin: 2px 0; }
+.ep-rtable td.ep-rwhere, .ep-rtable .ep-rsub td { white-space: normal; min-width: 16em; }
+
+/* Hunt type switch: general seasons vs draw hunts */
+.ep-modebar { margin: 14px 0 4px; }
+.ep-modeseg button { background: rgba(255,255,255,.08); color: #fff; border-color: rgba(255,255,255,.35); }
+.ep-modeseg button.on { background: var(--blaze); border-color: var(--blaze); color: #fff; }
+.ep.ep-mode-d .ep-gen { display: none !important; }
+.ep:not(.ep-mode-d) .ep-drawmode { display: none; }
+.ep-check { display: flex; gap: 8px; align-items: center; font-size: 14px; max-width: 34em; }
+.ep-drawmode .ep-kpis { margin-top: 12px; }
+.ep .ep-modeseg { background: transparent; border: 1.5px solid rgba(255,255,255,.55); }
+.ep .ep-modeseg button { color: #fff; background: transparent; }
+.ep .ep-modeseg button:hover { background: rgba(255,255,255,.12); }
+.ep .ep-modeseg button.on { background: var(--blaze); color: #fff; }
+.ep-drawmode > .ep-note { margin: 14px 2px; }
+.ep-rules .ep-tablewrap { max-height: none; }
+.ep-controls label.ep-check { flex-direction: row; align-items: flex-start; } .ep-check input { flex: none; margin-top: 3px; }

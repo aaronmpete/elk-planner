@@ -21,6 +21,7 @@ pipeline/              Python scripts that build site/data/
   states/id.py         Idaho: builds from pipeline/seed/idaho_seed.json (see below)
   summary.py           writes data/states.json for the home page
   migration.py         USGS ungulate migration maps laid over each planner's units (see below)
+  regs.py              seasons, rules and draw hunts for each unit (see below)
 .github/workflows/     refresh-data.yml rebuilds the data on a schedule and commits it
 ```
 
@@ -64,6 +65,26 @@ names the Owyhee elk corridor polygons "migration routes", and those count as co
 is mapped in two volumes (Washington's Wenatchee mule deer, volumes 3 and 4), the newer one is used.
 Whitetail herds (Washington's Selkirk) and annual-range files are left out. If ScienceBase can't be
 reached, the build keeps the existing migration files.
+
+## Seasons, rules and draw hunts
+
+`pipeline/regs.py` writes `<st>-<species>-regs.json` for each planner. It holds every unit's general seasons
+(dates, legal animal, who can hunt, notes, the part of the unit when it isn't unit-wide) and the draw hunts
+that cover the unit (Washington special permits, Idaho controlled hunts), with permits, draw results
+and last season's success, plus links to the agency's pages.
+
+- **Washington**: WDFW's Hunt Planner GIS service, the regulation table for `WA_YEAR`. Elk and deer area
+  seasons and permits are placed in the GMUs they overlap. Draw odds are last season's permits ÷
+  applications for a hunt with the same number and name (WDFW's draw is weighted by points).
+- **Idaho**: IDFG Hunt Planner. Its list API gives each unit's hunts, then one page per hunt (about
+  1,000, a few minutes) gives restrictions, the current year's draw (first choice, resident and
+  nonresident) and last season's harvest.
+- Bump `WA_YEAR` and `ID_YEAR` in `regs.py` when the agencies post the next year's seasons.
+
+Unit pages show these under "Seasons and rules", with a switch between general seasons and draw hunts.
+The planner pages have the same switch in the header: the draw view ranks every hunt by draw odds,
+success and odds × success, with a map of the easiest draw in each unit. If an agency can't be reached,
+the build keeps the last files.
 
 ## Caching
 
