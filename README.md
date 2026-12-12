@@ -86,6 +86,17 @@ The planner pages have the same switch in the header: the draw view ranks every 
 success and odds × success, with a map of the easiest draw in each unit. If an agency can't be reached,
 the build keeps the last files.
 
+## Shortlist, compare and deadlines
+
+Stars on the planner tables, draw-hunt tables and unit pages save units and hunts to a shortlist in the
+browser (localStorage `bgp-shortlist`). `/compare/` (`site/compare/`) shows them side by side, makes a
+share link (the list rides in the URL) and lists the application deadlines from `site/data/deadlines.json`,
+with a calendar (.ics) download. **`deadlines.json` is edited by hand**: when an agency posts next
+year's dates, update them and set `confirmed: true`.
+
+Unit pages also have KML and GPX downloads of the unit outline (simplified, for onX, Google Earth or a
+GPS), and the planner tables have hunters per square mile.
+
 ## Caching
 
 The pages load `planner.css` and `planner.js` with a `?v=` tag. Bump it in `site/index.html` and
