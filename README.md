@@ -1,4 +1,6 @@
-# Elk planner
+# Big game planner
+
+Live at https://biggameplanner.com (also https://elk-planner.pages.dev).
 
 A static website that ranks general-season elk hunting units by hunter success, trophy bulls,
 draw odds and public land, using each state's own harvest data. Live states: **Idaho** and **Washington**.
