@@ -1,0 +1,30 @@
+name: Refresh harvest data
+
+# Rebuilds site/data/*.json from the state agencies and commits any changes.
+# Cloudflare Pages redeploys the site on every push, so new data goes live on its own.
+on:
+  workflow_dispatch: {}          # run by hand from the Actions tab
+  schedule:
+    - cron: "17 15 1 5,7,9 *"    # 1 May, 1 Jul and 1 Sep, when agencies post new harvest and season data
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r pipeline/requirements.txt
+      - run: python pipeline/build.py
+      - name: Commit changed data
+        run: |
+          if git diff --quiet -- site/data; then echo "No data changes."; exit 0; fi
+          git config user.name "elk-planner bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add site/data
+          git commit -m "Refresh harvest data $(date -u +%Y-%m-%d)"
+          git push

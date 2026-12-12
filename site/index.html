@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elk planner</title>
+<meta name="description" content="Plan a general-season elk hunt with 20 years of state harvest data: rank units by success, trophy bulls, draw odds and public land in Idaho and Washington.">
+<link rel="stylesheet" href="planner.css">
+<style>
+.home { font-family: var(--font-anthropic-sans); color: var(--color-fg); }
+.home h1 { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: clamp(32px, 6vw, 48px); line-height: 1.05; margin: 8px 0 10px; }
+.home .lede { font-size: 17px; max-width: 38em; margin: 0 0 28px; }
+.states { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; }
+.state { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 16px; align-items: center; text-decoration: none; color: inherit;
+  background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: 18px; min-height: 44px; }
+.state:hover, .state:focus-visible { border-color: var(--color-fg); outline: none; }
+.state svg { width: 120px; height: 120px; display: block; }
+.state h2 { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: 26px; margin: 0 0 4px; }
+.state .meta { font-size: 13px; color: var(--color-fg-muted); margin: 0 0 10px; }
+.bar { display: grid; grid-template-columns: 7.5em minmax(0, 1fr) 3.2em; gap: 8px; align-items: center; font-size: 13px; margin: 4px 0; }
+.bar span:nth-child(2) { background: var(--color-border-line); border-radius: 4px; }
+.bar i { display: block; height: 8px; border-radius: 4px; background: var(--series-1); }
+.bar span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.soon { border-style: dashed; grid-template-columns: 1fr; color: var(--color-fg-muted); font-size: 15px; }
+.home .ep-foot { margin-top: 28px; }
+</style>
+</head>
+<body>
+<div class="ep-wrap home">
+  <h1>Elk planner</h1>
+  <p class="lede">Twenty years of general-season elk harvest data, unit by unit. Rank units by hunter success, trophy bulls, draw odds and public land, then dig into any unit's trend.</p>
+  <div class="states" id="states"><p class="ep-loading">Loading states…</p></div>
+  <p class="ep-foot">Figures come from each state's wildlife agency. They are estimates from hunter reports, and seasons change every year, so check current regulations before you apply or hunt.</p>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script>
+{
+  const box = document.getElementById('states');
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  fetch('data/states.json').then((r) => r.json()).then((states) => {
+    box.replaceChildren();
+    const maxS = d3.max(states.flatMap((s) => Object.values(s.success5).filter((v) => v != null))) || 0.2;
+    for (const s of states) {
+      const a = el('a', 'state'); a.href = s.code + '/';
+      const svg = d3.create('svg').attr('viewBox', '0 0 120 120').attr('aria-hidden', 'true');
+      const proj = d3.geoConicConformal().rotate([-d3.geoCentroid(s.outline)[0], 0]).fitExtent([[6, 6], [114, 114]], s.outline);
+      svg.append('path').attr('d', d3.geoPath(proj)(s.outline)).style('fill', 'var(--series-1)').style('fill-opacity', 0.85);
+      a.append(svg.node());
+      const t = el('div');
+      t.append(el('h2', null, s.name));
+      t.append(el('p', 'meta', s.units + ' ' + s.unitsWord + ' · ' + s.firstYear + '–' + s.lastYear + ' · ' + (s.tagMode === 'draw' ? 'nonresident draw' : 'over-the-counter tags')));
+      t.append(el('p', 'meta', 'Statewide success, ' + (s.lastYear - 4) + '–' + s.lastYear + ':'));
+      for (const [w, v] of Object.entries(s.success5)) {
+        const row = el('div', 'bar'); const i = el('i'); i.style.width = (v == null ? 0 : 100 * v / maxS) + '%';
+        const track = el('span'); track.append(i);
+        row.append(el('span', null, w), track, el('span', null, v == null ? '—' : d3.format('.1%')(v)));
+        t.append(row);
+      }
+      a.append(t);
+      box.append(a);
+    }
+    box.append(el('div', 'state soon', 'More states are on the way.'));
+  }).catch(() => { box.replaceChildren(el('p', 'ep-err', 'Couldn’t load the list of states. Reload the page to try again.')); });
+}
+</script>
+</body>
+</html>
