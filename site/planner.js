@@ -183,10 +183,14 @@ function start(S) {
 
   // ---------- state, kept in the URL hash so a view can be shared ----------
   const EP = { method: C.weapons[0].key, win: '5', tag: DRAW ? C.tagOptions[0] : '', zone: '', max: 0, pub: C.pubDefault, sort: 'fit', dir: 'desc', zsort: 'success', zdir: 'desc', sel: C.defaultSel, res: 'nr', mig: '', mode: 'g', pri: '' };
+  let PICKED = false;
   const HK = { method: 'w', win: 'y', tag: 't', zone: 'z', max: 'm', pub: 'p', sort: 's', dir: 'd', sel: 'u', res: 'r', mig: 'g', mode: 'h', pri: 'k' };
   try {
     const h = new URLSearchParams(location.hash.slice(1));
     for (const [k, s] of Object.entries(HK)) if (h.has(s)) EP[k] = (k === 'max' || k === 'pub') ? +h.get(s) : h.get(s);
+    // On the planner the selected unit follows the #1 ranked unit until someone taps a unit (pk=1 in the link).
+    // Unit pages always take u. Older links carry u without pk: those start on the #1 unit too.
+    PICKED = root.getAttribute('data-view') === 'unit' || (h.get('pk') === '1' && h.has('u'));
     if (!MNAME[EP.method]) EP.method = C.weapons[0].key;
     if (!W_YEARS[EP.win]) EP.win = '5';
     if (EP.zone && !zoneInfo.has(EP.zone)) EP.zone = '';
@@ -201,7 +205,8 @@ function start(S) {
   const saveHash = () => {
     try {
       const h = new URLSearchParams();
-      for (const [k, s] of Object.entries(HK)) if (EP[k] !== '' && EP[k] != null) h.set(s, EP[k]);
+      for (const [k, s] of Object.entries(HK)) if (EP[k] !== '' && EP[k] != null && (k !== 'sel' || PICKED)) h.set(s, EP[k]);
+      if (PICKED && root.getAttribute('data-view') !== 'unit') h.set('pk', '1');
       history.replaceState(null, '', '#' + h.toString());
     } catch (e) { /* sandboxed frames may refuse */ }
   };
@@ -441,11 +446,12 @@ function start(S) {
   const kStateB = el('div', { class: 'ep-kbody' }), kTopB = el('div', { class: 'ep-kbody' });
   const kStateD = el('details', { class: 'ep-kdet' }, el('summary', { text: 'See the numbers behind it' }), kStateB);
   const kTopD = el('details', { class: 'ep-kdet' }, el('summary', { text: 'Show the top 5' }), kTopB);
+  const kSelL = el('p', { class: 'ep-kl' });
   const kSel = el('div', { class: 'ep-big' }), kSelS = el('div', { class: 'ep-sub' }), kSelA = el('a', { class: 'ep-open' });
   root.append(el('div', { class: 'ep-kpis' },
     el('div', { class: 'ep-card' }, kStateL, kState, kStateS, kStateD),
     el('div', { class: 'ep-card' }, kTopL, kTop, kTopS, kTopD),
-    el('div', { class: 'ep-card' }, el('p', { class: 'ep-kl', text: 'Selected ' + U }), kSel, kSelS, kSelA)));
+    el('div', { class: 'ep-card' }, kSelL, kSel, kSelS, kSelA)));
 
   const card = (title, cap, body) => el('section', { class: 'ep-card' }, title, el('p', { class: 'ep-cap', text: cap }), body);
   const mapTitle = el('h2'), mapBox = el('div', { class: 'ep-map' });
@@ -662,6 +668,8 @@ function start(S) {
     }
 
     const k = mapKey(), rows = topRows(), t = rows[0];
+    if (!PICKED && t) EP.sel = t.unit;   // follow the #1 unit until a unit is tapped
+    kSelL.textContent = PICKED ? 'Selected ' + U : 'Selected ' + U + ': the #1 ' + lu + ' (tap any ' + lu + ' to change)';
     const asc = MLABEL[EP.sort] && EP.dir === 'asc';
     const M = MNAME[EP.method];
     const where = DRAW ? ', ' + (RES() ? 'resident ' : 'nonresident ') + EP.tag + ' tag' + (EP.zone ? ' in the ' + EP.zone + ' ' + Z : '')
@@ -1703,7 +1711,7 @@ function start(S) {
     svg.append('text').attr('x', 10).attr('y', ly + 23).text('Harder to draw');
     svg.append('text').attr('x', 10 + lw).attr('y', ly + 23).attr('text-anchor', 'end').text(pct(max) + '+ odds');
   }
-  function select(u) { EP.sel = u; redraw(); }
+  function select(u) { EP.sel = u; PICKED = true; redraw(); }
   if (VIEW === 'unit') buildUnitPage();
   else loadRegs().then((d) => { if (!d || !Object.keys(d.hunts || {}).length) { if (EP.mode === 'd') EP.mode = 'g'; drawModeBar(); return; } drawModeBar(); if (EP.mode === 'd') redraw(); else safe(drawMap); });
   redraw();
