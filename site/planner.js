@@ -195,7 +195,7 @@ function start(S) {
     if (EP.sort === 'six') EP.sort = DRAW ? 'combo' : 'success';
     if (EP.sort === 'hunters' && EP.dir !== 'asc') EP.sort = 'quiet';
     if (EP.zsort === 'six') EP.zsort = 'success';
-    if (!MIG || !['any', 'winter', 'corridor'].includes(EP.mig)) EP.mig = '';
+    EP.mig = '';   // migration is shown on the map, not used as a filter
     if (EP.mode !== 'd') EP.mode = 'g';
   } catch (e) { /* ignore a bad hash */ }
   const saveHash = () => {
@@ -310,7 +310,6 @@ function start(S) {
     { k: 't', t: 'Big ' + SP.males, ok: () => true, v: (r) => r.sixSucc },
     { k: 'q', t: 'Low pressure', ok: () => true, v: (r) => r.pubDensity == null ? null : -r.pubDensity },
     { k: 'p', t: 'Public land', ok: () => true, v: (r) => r.publicShare },
-    { k: 'm', t: 'Migration habitat', ok: () => !!MIG, v: (r) => r.mig },
   ];
   const priDefault = () => ODDS() ? 'dst' : 'stq';
   const priOn = () => { const p = PRI.filter((x) => x.ok() && (EP.pri || priDefault()).includes(x.k)); return p.length ? p : PRI.filter((x) => x.ok() && priDefault().includes(x.k)); };
@@ -421,17 +420,13 @@ function start(S) {
     return b;
   }
   const pubLbl = el('label', {}, el('span', {}, 'Flag ' + Us + ' under ', pubVal, ' public land'), pubSel);
-  const migSel = el('select', { class: 'dash-select', 'aria-label': 'Show only ' + Us + ' with migration habitat' },
-    ...[['', 'All ' + Us], ['any', 'Any migration habitat'], ['winter', 'Winter range'], ['corridor', 'Migration corridor']].map(([v, t]) => el('option', { value: v, text: t })));
-  migSel.value = EP.mig;
-  migSel.addEventListener('change', () => { EP.mig = migSel.value; redraw(); });
-  // Zone, crowding and migration filters sit in a collapsed "More filters" box; it opens on its own when one is in use.
+  // Zone and crowding filters sit in a collapsed "More filters" box; it opens on its own when one is in use.
   const moreSum = el('summary', {});
-  const moreBox = el('details', { class: 'ep-more', open: !!(EP.zone || EP.max || EP.mig) }, moreSum,
-    el('div', { class: 'ep-more-body' }, ZONES ? ctl(cap(Z), zoneSel) : null, ctl('Max. hunters per year', maxSel), MIG ? ctl(cap(MIG.species) + ' migration (USGS)', migSel) : null));
-  const moreCount = () => { const n = [EP.zone, EP.max, EP.mig].filter(Boolean).length; moreSum.textContent = 'More filters' + (n ? ' (' + n + ' on)' : ''); };
+  const moreBox = el('details', { class: 'ep-more', open: !!(EP.zone || EP.max) }, moreSum,
+    el('div', { class: 'ep-more-body' }, ZONES ? ctl(cap(Z), zoneSel) : null, ctl('Max. hunters per year', maxSel)));
+  const moreCount = () => { const n = [EP.zone, EP.max].filter(Boolean).length; moreSum.textContent = 'More filters' + (n ? ' (' + n + ' on)' : ''); };
   moreCount();
-  [zoneSel, maxSel, migSel].forEach((x) => x.addEventListener('change', moreCount));
+  [zoneSel, maxSel].forEach((x) => x.addEventListener('change', moreCount));
   root.append(el('div', { class: 'ep-controls' },
     ctl(C.methodWord || 'Weapon', seg('method', C.weapons.map((w) => [w.key, w.label]), EP.method, C.methodWord || 'Weapon')),
     ctl('Averaging window', seg('win', [['1', LAST + ' only'], ['5', '5 years'], ['10', '10 years'], ['20', '20 years']], EP.win, 'Averaging window')),
@@ -454,7 +449,7 @@ function start(S) {
 
   const card = (title, cap, body) => el('section', { class: 'ep-card' }, title, el('p', { class: 'ep-cap', text: cap }), body);
   const mapTitle = el('h2'), mapBox = el('div', { class: 'ep-map' });
-  root.append(card(mapTitle, 'Each ' + lu + ' is shaded by the score you\'re ranking by: ' + SHADE + ' green is better. ' + (SHADE === 'lighter' ? 'Unshaded' : 'Gray') + ' ' + Us + ' are filtered out or have no data for this weapon. The color scale is set by ' + Us + ' with 25+ hunters a year, so tiny ' + Us + ' with a lucky year don\'t wash out the rest. Orange outlines mark the top 5 (among ' + Us + ' with 25+ hunters a year). Red stripes mark ' + Us + ' under your public-land flag.' + (S.split ? ' The thin dark line marks the ' + C.tagOptions.join(' / ') + (C.areaColumn ? ' split.' : ' tag split.') : '') + ' Point at a ' + lu + ' for its numbers; tap one to chart it.' + (MIG ? ' Blue dots mark ' + Us + ' with USGS-mapped ' + MIG.species + ' winter range or migration corridors; use the migration filter under More filters to show only those.' : ''), mapBox));
+  root.append(card(mapTitle, 'Each ' + lu + ' is shaded by the score you\'re ranking by: ' + SHADE + ' green is better. ' + (SHADE === 'lighter' ? 'Unshaded' : 'Gray') + ' ' + Us + ' are filtered out or have no data for this weapon. The color scale is set by ' + Us + ' with 25+ hunters a year, so tiny ' + Us + ' with a lucky year don\'t wash out the rest. Orange outlines mark the top 5 (among ' + Us + ' with 25+ hunters a year). Red stripes mark ' + Us + ' under your public-land flag.' + (S.split ? ' The thin dark line marks the ' + C.tagOptions.join(' / ') + (C.areaColumn ? ' split.' : ' tag split.') : '') + ' Point at a ' + lu + ' for its numbers; tap one to chart it.' + (MIG ? ' Blue dots mark ' + Us + ' with USGS-mapped ' + MIG.species + ' winter range or migration corridors. Open a ' + lu + ' page to see the herds and the migration layer.' : ''), mapBox));
   const scatBox = el('div', { class: 'ep-chart' });
   const scatTitle = el('h2');
   const scatCap = el('p', { class: 'ep-cap' });
@@ -1073,9 +1068,11 @@ function start(S) {
     U_.kpis.replaceChildren(
       !r && drawOnly(EP.sel) ? (() => { const x = drawOnlyStats(EP.sel, EP.method); const c = card((REGS.drawWord || 'Draw hunt') + 's only' + (x.used ? ', ' + x.year : ''), x.used ? pct(x.success, '.1%') : '—', drawOnlyLine(EP.sel) + ' See the ' + (REGS.drawWord || 'draw hunt').toLowerCase() + 's below.'); c.classList.add('ep-drawonly'); return c; })()
         : card('Success, ' + M + ', ' + W_SHORT[EP.win], r ? pct(r.success, '.1%') : '—', r ? rankText(rankOf(r, 'success')) + (st != null ? '. Statewide ' + pct(st, '.1%') + '.' : '') : 'No ' + M + ' reports in this window.'),
+      oddsCard(info),
       card(TROPHY_M + ' per hunter', r ? pct(r.sixSucc, '.1%') : '—', r ? rankText(rankOf(r, 'sixSucc')) : '—'),
       card('Hunters per year', r ? comma(r.hunters) : '—', r ? (r.density != null ? d3.format(r.density < 1 ? '.2f' : '.1f')(r.density) + ' per sq mi' + (info.publicShare ? ' (' + d3.format(r.density / info.publicShare < 1 ? '.2f' : '.1f')(r.density / info.publicShare) + ' per sq mi of public land)' : '') + '. ' : '') + (r.elk >= 100 ? comma(Math.round(r.elk)) : fmt('elk', r.elk)) + ' ' + SP.plural + ' taken a year' + (r.daysPer != null ? ', ' + fmt('daysPer', r.daysPer) + ' days per ' + SP.singular : '') : '—'),
       card('Public land', pct(info.publicShare), (info.stateShare != null ? pct(info.fedShare) + ' federal, ' + pct(info.stateShare) + ' state (' + pct(info.trustShare) + ' trust land, ' + pct(info.wildShare) + ' ' + AG.fw + ').' : 'Federal land open to hunting.') + (pubFlag(info.publicShare) ? ' Under your ' + EP.pub + '% flag.' : '')));
+    if (!REGS) loadRegs().then((d) => { if (d && VIEW === 'unit') safe(drawUnit); });
     // flags and Access Yes!
     drawFlags();
     drawAccess(info);
@@ -1116,6 +1113,46 @@ function start(S) {
     EXTRA.forEach((x) => { if (r && r[x.f] != null) items.push([x.t, pct(r[x.f]) + ' of ' + SP.plural + ' taken, ' + W_SHORT[EP.win]]); });
     U_.items = items;
     drawRules();
+  }
+
+  // Unit page: a draw-odds card next to success and hunters. General-tag draws (Idaho nonresidents) and the
+  // draw hunts covering the unit for the weapon picked; tap through to the full list below.
+  function oddsCard(info) {
+    const lines = [];
+    let big = null, lbl = 'Draw odds';
+    const z = zoneInfo.get(info.zone || zoneOfUnit.get(EP.sel) || '');
+    if (DRAW && z && z.draw) {
+      const g = C.tagOptions.filter((t) => z.draw[t] != null).map((t) => t + ' tag ' + pct(+z.draw[t]));
+      if (g.length) { lines.push('Nonresident general tag draw (' + C.drawYear + '): ' + g.join(', ') + '. Residents buy OTC.'); big = +z.draw[C.tagOptions.find((t) => z.draw[t] != null)]; lbl = 'Nonresident tag draw, ' + C.drawYear; }
+    }
+    if (info.nrDraw) {
+      const g = [info.nrDraw.regular && 'regular ' + pct(info.nrDraw.regular.odds), info.nrDraw.whitetail && 'whitetail ' + pct(info.nrDraw.whitetail.odds)].filter(Boolean);
+      if (g.length) { lines.push('Nonresident general tag draw (' + C.nrDrawYear + '): ' + g.join(', ') + '. Residents buy OTC.'); if (big == null) { big = (info.nrDraw.regular || info.nrDraw.whitetail).odds; lbl = 'Nonresident tag draw, ' + C.nrDrawYear; } }
+    }
+    let go = null;
+    if (REGS && REGS.units[EP.sel]) {
+      // Washington keeps last year's permits ÷ applications on h.last; the other states keep the draw on h.draw
+      const dr = (h) => h.draw && h.draw.odds != null ? h.draw : h.last && h.last.odds != null ? { odds: h.last.odds, year: h.last.year } : null;
+      const all = REGS.units[EP.sel].hunts.map((k) => REGS.hunts[k]).filter((h) => h && dr(h));
+      const byW = C.weapons.some((w) => all.some((h) => h.w === w.key)) ? all.filter((h) => h.w === EP.method) : all;
+      const nr = EP.method === 'nr';
+      const odds = (h) => { const a = MY.pts != null && h.points ? oddsAt(h, MY.res, MY.pts) : null; return a ? a.odds : nr && dr(h).nrApps ? dr(h).nrDrew / dr(h).nrApps : dr(h).odds; };
+      const hs = byW.filter((h) => odds(h) != null).sort((a, b) => odds(b) - odds(a));
+      const dw = REGS.drawWord || 'Draw hunt', D1 = dw[0].toLowerCase() + dw.slice(1), D = D1 + 's', Dn = (n) => n + ' ' + (n === 1 ? D1 : D);
+      if (hs.length) {
+        const best = hs[0], yr = d3.max(hs, (h) => dr(h).year);
+        lines.push(Dn(hs.length) + (byW !== all ? ' for ' + MNAME[EP.method] : '') + (hs.length === 1 ? ' covers' : ' cover') + ' this ' + lu + ' (' + yr + (REGS.agency === 'WDFW' ? ' permits ÷ applications' : ' draw') + (MY.pts != null ? ', at your ' + MY.pts + ' points' : nr ? ', nonresidents' : '') + '). Easiest: ' + best.num + ' ' + (best.name || '') + ', ' + oneIn(odds(best)) + '.'
+          + (hs.length > 1 ? ' Hardest: ' + hs[hs.length - 1].num + ', ' + oneIn(odds(hs[hs.length - 1])) + '.' : ''));
+        if (big == null) { big = odds(best); lbl = 'Best draw odds, ' + yr; }
+      } else if (all.length) lines.push(Dn(all.length) + (all.length === 1 ? ' covers' : ' cover') + ' this ' + lu + ', none for ' + MNAME[EP.method] + '.');
+      if (all.length) {
+        go = el('a', { href: '#', class: 'ep-kgo', text: 'See the ' + D + ' ↓' });
+        go.addEventListener('click', (e) => { e.preventDefault(); ruleTab = 'd'; drawRules(); U_.rules.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+      }
+    } else if (!REGS) lines.push('Loading draw hunts…');
+    if (!lines.length) lines.push('No draw for this ' + lu + ': general tags here are OTC.');
+    return el('div', { class: 'ep-card' }, el('p', { class: 'ep-kl', text: lbl }), el('div', { class: 'ep-big', text: big == null ? (lines[0].startsWith('No draw') ? 'OTC' : '—') : oneIn(big) }),
+      el('div', { class: 'ep-sub', text: lines.join(' ') }), go);
   }
 
   // ---------- seasons and rules (pipeline/regs.py): general seasons, draw hunts, agency links ----------

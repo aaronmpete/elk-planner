@@ -310,3 +310,5 @@ td.nowrap, span.nowrap { white-space: nowrap; }
 .ep-ktop li.on > a { font-weight: 700; }
 .ep-kbody .ep-sub a { color: inherit; }
 .ep-ktable th { position: static; top: auto; background: none; font-weight: 600; }
+
+.ep-kgo { display: inline-block; margin-top: 8px; font-weight: 600; font-size: 14px; color: var(--blaze); }
