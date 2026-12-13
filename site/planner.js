@@ -1318,7 +1318,12 @@ function start(S) {
       const attr = 'Imagery: USGS The National Map (USDA NAIP)';
       const base = {
         'Satellite': LF.tileLayer(usgs('USGSImageryOnly'), { maxNativeZoom: 16, maxZoom: 18, attribution: attr }),
-        'Satellite with roads and names': LF.tileLayer(usgs('USGSImageryTopo'), { maxNativeZoom: 16, maxZoom: 18, attribution: attr }),
+        // USGS retired its imagery-with-labels service (USGSImageryTopo), so roads and place names come from
+        // Esri's reference overlays on top of the same USGS imagery.
+        'Satellite with roads and names': LF.layerGroup([
+          LF.tileLayer(usgs('USGSImageryOnly'), { maxNativeZoom: 16, maxZoom: 18, attribution: attr }),
+          LF.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom: 19, maxZoom: 18, attribution: 'Roads and names: Esri, HERE, Garmin, USGS' }),
+          LF.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom: 19, maxZoom: 18 })]),
         'Topo map': LF.tileLayer(usgs('USGSTopo'), { maxNativeZoom: 16, maxZoom: 18, attribution: 'USGS The National Map' })
       };
       const land = LF.tileLayer('https://gis.blm.gov/arcgis/rest/services/lands/BLM_Natl_SMA_Cached_without_PriUnk/MapServer/tile/{z}/{y}/{x}',
