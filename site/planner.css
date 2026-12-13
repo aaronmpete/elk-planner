@@ -296,3 +296,17 @@ td.nowrap, span.nowrap { white-space: nowrap; }
 .ep-t10-list li span { opacity: .75; font-variant-numeric: tabular-nums; }
 .band .ep-flag.ep-neutral { background: rgba(255, 255, 255, .07); border-color: rgba(255, 255, 255, .3); }
 .ep-t10 { font-size: 13px; }
+
+/* Expandable detail in the statewide / top-unit cards */
+.ep-kdet { margin-top: 10px; }
+.ep-kdet > summary { cursor: pointer; font-weight: 600; font-size: 14px; color: var(--blaze); list-style-position: inside; padding: 4px 0; }
+.ep-kbody { margin-top: 6px; }
+.ep-ktable { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; margin: 4px 0 8px; }
+.ep-ktable th, .ep-ktable td { padding: 4px 6px; text-align: right; border-bottom: 1px solid var(--color-border-line, rgba(0,0,0,.1)); }
+.ep-ktable .l { text-align: left; }
+.ep-ktable .ep-ktot td { font-weight: 700; border-bottom: 0; }
+.ep-ktop { margin: 4px 0 8px; padding-left: 22px; font-size: 15px; }
+.ep-ktop li { margin: 6px 0; }
+.ep-ktop li.on > a { font-weight: 700; }
+.ep-kbody .ep-sub a { color: inherit; }
+.ep-ktable th { position: static; top: auto; background: none; font-weight: 600; }

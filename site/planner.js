@@ -440,10 +440,14 @@ function start(S) {
 
   const kState = el('div', { class: 'ep-big' }), kStateL = el('p', { class: 'ep-kl' }), kStateS = el('div', { class: 'ep-sub' });
   const kTop = el('div', { class: 'ep-big' }), kTopL = el('p', { class: 'ep-kl' }), kTopS = el('div', { class: 'ep-sub' });
+  // Expandable detail under the statewide and top-unit cards: the years behind the statewide figure, and the top 5.
+  const kStateB = el('div', { class: 'ep-kbody' }), kTopB = el('div', { class: 'ep-kbody' });
+  const kStateD = el('details', { class: 'ep-kdet' }, el('summary', { text: 'See the numbers behind it' }), kStateB);
+  const kTopD = el('details', { class: 'ep-kdet' }, el('summary', { text: 'Show the top 5' }), kTopB);
   const kSel = el('div', { class: 'ep-big' }), kSelS = el('div', { class: 'ep-sub' }), kSelA = el('a', { class: 'ep-open' });
   root.append(el('div', { class: 'ep-kpis' },
-    el('div', { class: 'ep-card' }, kStateL, kState, kStateS),
-    el('div', { class: 'ep-card' }, kTopL, kTop, kTopS),
+    el('div', { class: 'ep-card' }, kStateL, kState, kStateS, kStateD),
+    el('div', { class: 'ep-card' }, kTopL, kTop, kTopS, kTopD),
     el('div', { class: 'ep-card' }, el('p', { class: 'ep-kl', text: 'Selected ' + U }), kSel, kSelS, kSelA)));
 
   const card = (title, cap, body) => el('section', { class: 'ep-card' }, title, el('p', { class: 'ep-cap', text: cap }), body);
@@ -689,6 +693,26 @@ function start(S) {
     kStateL.textContent = 'Statewide success, ' + M + ', ' + W_SHORT[EP.win];
     kState.textContent = pct(statewide(EP.method, EP.win), '.1%');
     kStateS.textContent = S.statewide && S.statewide.length ? cap(SP.plural) + ' taken ÷ hunters, statewide general-season totals for this weapon' : cap(SP.plural) + ' taken ÷ hunters, every general-season ' + lu + ' for this weapon';
+    {
+      const ys = W_YEARS[EP.win].slice().sort((a, b) => b - a).map((y) => [y, stateYear.get(EP.method + '|' + y)]).filter((x) => x[1]);
+      const agency = S.statewide && S.statewide.length;
+      const big = unitStats.filter((x) => x.win === EP.win && x.method === EP.method && x.hunters > 0).sort((a, b) => b.hunters - a.hunters);
+      const allH = d3.sum(big, (x) => x.hunters);
+      kStateB.replaceChildren(
+        el('table', { class: 'ep-ktable' }, el('thead', {}, el('tr', {}, ...['Year', 'Hunters', cap(SP.plural) + ' taken', 'Success'].map((h, i) => el('th', { class: i ? null : 'l', text: h })))),
+          el('tbody', {}, ...ys.map(([y, v]) => el('tr', {}, el('td', { class: 'l', text: String(y) }), el('td', { text: comma(v.hunters) }), el('td', { text: comma(v.harvest) }), el('td', { text: pct(v.hunters ? v.harvest / v.hunters : null, '.1%') }))),
+            ys.length > 1 ? el('tr', { class: 'ep-ktot' }, el('td', { class: 'l', text: 'All ' + ys.length }), el('td', { text: comma(d3.sum(ys, (x) => x[1].hunters)) }), el('td', { text: comma(d3.sum(ys, (x) => x[1].harvest)) }), el('td', { text: pct(statewide(EP.method, EP.win), '.1%') })) : null)),
+        el('p', { class: 'ep-sub', text: agency ? 'From ' + C.name + '\'s own statewide ' + M + ' totals, which count each hunter once.' : 'Added up from every ' + lu + '\'s general-season ' + M + ' report, so a hunter who hunted two ' + Us + ' counts twice.' }),
+        big.length ? el('p', { class: 'ep-sub' }, 'Busiest ' + Us + ' (' + W_SHORT[EP.win] + ', hunters a year): ', ...big.slice(0, 5).flatMap((x, i) => [i ? ', ' : '', el('a', { href: unitHref(x.unit), text: uname(x.unit) }), ' ' + comma(x.hunters) + (allH ? ' (' + pct(x.hunters / allH) + ')' : '')]), '. Every ' + lu + ' is in the table below.') : null);
+      const top5 = rows.slice(0, 5);
+      kTopB.replaceChildren(top5.length ? el('ol', { class: 'ep-ktop' }, ...top5.map((x) => {
+        const a = el('a', { href: unitHref(x.unit), text: uname(x.unit) });
+        const li = el('li', { class: x.unit === EP.sel ? 'on' : null }, a, el('b', { text: ' ' + (k === 'quiet' ? fmt('density', x.pubDensity) + '/sq mi' : fmt(k, x[k])) }),
+          el('div', { class: 'ep-sub', text: [x.zone && DRAW ? x.zone : x.name, pct(x.success, '.1%') + ' success', comma(x.hunters) + ' hunters/yr', pct(x.publicShare) + ' public'].filter(Boolean).join(' · ') }));
+        return li;
+      })) : el('p', { class: 'ep-sub', text: 'No ' + lu + ' matches these filters.' }),
+      el('p', { class: 'ep-sub', text: 'Ranked by ' + label(k).toLowerCase() + ' among ' + Us + ' with 25+ hunters a year. Tap a name for its page.' }));
+    }
     kTopL.textContent = 'Top ' + U + ': ' + label(k);
     if (t) {
       kTop.textContent = U + ' ' + t.unit + ' · ' + fmt(k, t[k]);
