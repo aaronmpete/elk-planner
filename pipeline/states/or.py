@@ -213,7 +213,7 @@ ELK_CONFIG = {
         ["Success", "is elk taken ÷ hunters in the unit's general seasons for the weapon picked, summed over the window's years. "
                     "Where a unit has two general seasons (Coast 1st and 2nd, early and late bow), both are added together, so a hunter "
                     "who hunted both counts twice."],
-        ["Bulls 6+ pts and Spikes", "are shares of bulls taken, left blank where fewer than 10 bulls were counted in the window."],
+        ["Bulls 6+ pts and Spikes", "are shares of bulls taken."],
         ["Rifle", "is ODFW's \"any legal weapon\" general seasons. Oregon has no general muzzleloader elk season."],
         ["Public land", "is the share of each unit that is Forest Service, BLM, Bureau of Reclamation or Fish and Wildlife Service land, from Esri's USA Federal Lands layer."],
         ["Year-to-year swings are noise, not bad data.", "ODFW's figures are estimates from mandatory hunter reports. Lean on the 5-year window."],
@@ -234,7 +234,7 @@ DEER_CONFIG.update({
     "notes": [
         ["Success", "is deer taken ÷ hunters in the unit's general seasons for the weapon picked, summed over the window's years. Early and late bow "
                     "seasons are added together, so a hunter who hunted both counts twice."],
-        ["Bucks 4+ pts", "is the share of bucks taken with 4 or more points, left blank where fewer than 10 bucks were counted."],
+        ["Bucks 4+ pts", "is the share of bucks taken with 4 or more points."],
         ["Rifle", "is ODFW's general \"any legal weapon\" western Oregon buck season. Oregon has no general muzzleloader deer season."],
         ["Public land", "is the share of each unit that is Forest Service, BLM, Bureau of Reclamation or Fish and Wildlife Service land, from Esri's USA Federal Lands layer."],
         ["Year-to-year swings are noise, not bad data.", "ODFW's figures are estimates from mandatory hunter reports. Lean on the 5-year window."],

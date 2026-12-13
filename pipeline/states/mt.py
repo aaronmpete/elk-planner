@@ -51,7 +51,7 @@ ELK_CONFIG = {
     "notes": [
         ["Success", "is elk taken ÷ hunters, summed over the window's years. FWP counts every elk license that hunted the HD, general and permit, archery and rifle together."],
         ["Residents and nonresidents", "are FWP's own split of its harvest estimates. Everyone adds them up."],
-        ["Bulls 6+ pts and Spikes", "are shares of bulls taken, weighted by the bulls taken each year, and are left blank where fewer than 10 bulls were counted in the window."],
+        ["Bulls 6+ pts and Spikes", "are shares of bulls taken, weighted by the bulls taken each year."],
         ["Days per elk", "is hunter days ÷ elk taken. Lower is better."],
         ["Public land", "is the share of each HD that is Forest Service, BLM, Bureau of Reclamation or Fish and Wildlife Service land, from Esri's USA Federal Lands layer. Block Management areas (private land open through FWP) aren't counted, and some public parcels have no legal access."],
         ["Year-to-year swings are noise, not bad data.", "FWP's figures are estimates from its phone survey of license holders. Lean on the 5- and 10-year windows."],
@@ -75,7 +75,7 @@ DEER_CONFIG.update({
     "notes": [
         ["Success", "is deer taken ÷ hunters, summed over the window's years, all weapons and licenses together."],
         ["Whitetail share", "is the share of deer taken that were white-tailed deer. The rest are mule deer."],
-        ["Bucks 4+ pts", "is the share of bucks taken with 4 or more points on a side, as FWP reports it, weighted by the bucks taken each year, and left blank where fewer than 10 bucks were counted."],
+        ["Bucks 4+ pts", "is the share of bucks taken with 4 or more points on a side, as FWP reports it, weighted by the bucks taken each year."],
         ["Residents and nonresidents", "are FWP's own split of its harvest estimates. Everyone adds them up."],
         ["Days per deer", "is hunter days ÷ deer taken. Lower is better."],
         ["Public land", "is the share of each HD that is Forest Service, BLM, Bureau of Reclamation or Fish and Wildlife Service land, from Esri's USA Federal Lands layer. Block Management areas (private land open through FWP) aren't counted, and some public parcels have no legal access."],
