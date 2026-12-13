@@ -86,6 +86,7 @@
     states.forEach((s) => s.species.forEach((x) => { if (!all.some((a) => a.key === x.key)) all.push({ key: x.key, name: x.name }); }));
     if (!all.some((a) => a.key === pick)) pick = all[0].key;
     const spOf = (s) => s.species.find((x) => x.key === pick);
+    const tagsOf = (x) => x.tags || (x.tagMode === 'draw' ? 'Nonresidents draw' : 'Over-the-counter tags');
 
     // ---------- species buttons ----------
     const drawPicker = () => {
@@ -122,7 +123,7 @@
         a.on('pointermove', (ev) => {
           tip.style('display', null).html('');
           tip.append('div').append('b').text(s.name + ' ' + name);
-          tip.append('div').text(x.units + ' ' + x.unitsWord + ', ' + (x.tagMode === 'draw' ? 'nonresident draw' : 'over-the-counter tags'));
+          tip.append('div').text(x.units + ' ' + x.unitsWord + ' · ' + tagsOf(x));
           Object.entries(x.success5).forEach(([w, v]) => tip.append('div').text(w + ': ' + (v == null ? '—' : fmt(v)) + ' success'));
           const [px, py] = d3.pointer(ev, westBox.parentNode);
           const tw = tip.node().offsetWidth;
@@ -167,7 +168,8 @@
           chips.append(b);
         });
         t.append(chips);
-        t.append(el('p', 'meta', x.units + ' ' + x.unitsWord + ' · ' + x.firstYear + '–' + x.lastYear + ' · ' + (x.tagMode === 'draw' ? 'nonresident draw' : 'over-the-counter tags')));
+        t.append(el('p', 'meta', x.units + ' ' + x.unitsWord + ' · ' + x.firstYear + '–' + x.lastYear));
+        t.append(el('p', 'meta tags', tagsOf(x) + '.'));
         t.append(el('p', 'meta', x.name + ' statewide success, ' + (x.lastYear - 4) + '–' + x.lastYear + ':'));
         for (const [w, v] of Object.entries(x.success5)) {
           const row = el('div', 'bar'); const i = el('i'); i.style.width = (v == null ? 0 : 100 * v / maxS) + '%';
