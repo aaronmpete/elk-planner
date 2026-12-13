@@ -195,7 +195,7 @@ function start(S) {
     if (EP.sort === 'six') EP.sort = DRAW ? 'combo' : 'success';
     if (EP.sort === 'hunters' && EP.dir !== 'asc') EP.sort = 'quiet';
     if (EP.zsort === 'six') EP.zsort = 'success';
-    if (!MIG || !['any', 'winter', 'corridor'].includes(EP.mig)) EP.mig = '';
+    EP.mig = '';   // migration is shown on the map, not used as a filter
     if (EP.mode !== 'd') EP.mode = 'g';
   } catch (e) { /* ignore a bad hash */ }
   const saveHash = () => {
@@ -310,7 +310,6 @@ function start(S) {
     { k: 't', t: 'Big ' + SP.males, ok: () => true, v: (r) => r.sixSucc },
     { k: 'q', t: 'Low pressure', ok: () => true, v: (r) => r.pubDensity == null ? null : -r.pubDensity },
     { k: 'p', t: 'Public land', ok: () => true, v: (r) => r.publicShare },
-    { k: 'm', t: 'Migration habitat', ok: () => !!MIG, v: (r) => r.mig },
   ];
   const priDefault = () => ODDS() ? 'dst' : 'stq';
   const priOn = () => { const p = PRI.filter((x) => x.ok() && (EP.pri || priDefault()).includes(x.k)); return p.length ? p : PRI.filter((x) => x.ok() && priDefault().includes(x.k)); };
@@ -421,17 +420,13 @@ function start(S) {
     return b;
   }
   const pubLbl = el('label', {}, el('span', {}, 'Flag ' + Us + ' under ', pubVal, ' public land'), pubSel);
-  const migSel = el('select', { class: 'dash-select', 'aria-label': 'Show only ' + Us + ' with migration habitat' },
-    ...[['', 'All ' + Us], ['any', 'Any migration habitat'], ['winter', 'Winter range'], ['corridor', 'Migration corridor']].map(([v, t]) => el('option', { value: v, text: t })));
-  migSel.value = EP.mig;
-  migSel.addEventListener('change', () => { EP.mig = migSel.value; redraw(); });
-  // Zone, crowding and migration filters sit in a collapsed "More filters" box; it opens on its own when one is in use.
+  // Zone and crowding filters sit in a collapsed "More filters" box; it opens on its own when one is in use.
   const moreSum = el('summary', {});
-  const moreBox = el('details', { class: 'ep-more', open: !!(EP.zone || EP.max || EP.mig) }, moreSum,
-    el('div', { class: 'ep-more-body' }, ZONES ? ctl(cap(Z), zoneSel) : null, ctl('Max. hunters per year', maxSel), MIG ? ctl(cap(MIG.species) + ' migration (USGS)', migSel) : null));
-  const moreCount = () => { const n = [EP.zone, EP.max, EP.mig].filter(Boolean).length; moreSum.textContent = 'More filters' + (n ? ' (' + n + ' on)' : ''); };
+  const moreBox = el('details', { class: 'ep-more', open: !!(EP.zone || EP.max) }, moreSum,
+    el('div', { class: 'ep-more-body' }, ZONES ? ctl(cap(Z), zoneSel) : null, ctl('Max. hunters per year', maxSel)));
+  const moreCount = () => { const n = [EP.zone, EP.max].filter(Boolean).length; moreSum.textContent = 'More filters' + (n ? ' (' + n + ' on)' : ''); };
   moreCount();
-  [zoneSel, maxSel, migSel].forEach((x) => x.addEventListener('change', moreCount));
+  [zoneSel, maxSel].forEach((x) => x.addEventListener('change', moreCount));
   root.append(el('div', { class: 'ep-controls' },
     ctl(C.methodWord || 'Weapon', seg('method', C.weapons.map((w) => [w.key, w.label]), EP.method, C.methodWord || 'Weapon')),
     ctl('Averaging window', seg('win', [['1', LAST + ' only'], ['5', '5 years'], ['10', '10 years'], ['20', '20 years']], EP.win, 'Averaging window')),
@@ -454,7 +449,7 @@ function start(S) {
 
   const card = (title, cap, body) => el('section', { class: 'ep-card' }, title, el('p', { class: 'ep-cap', text: cap }), body);
   const mapTitle = el('h2'), mapBox = el('div', { class: 'ep-map' });
-  root.append(card(mapTitle, 'Each ' + lu + ' is shaded by the score you\'re ranking by: ' + SHADE + ' green is better. ' + (SHADE === 'lighter' ? 'Unshaded' : 'Gray') + ' ' + Us + ' are filtered out or have no data for this weapon. The color scale is set by ' + Us + ' with 25+ hunters a year, so tiny ' + Us + ' with a lucky year don\'t wash out the rest. Orange outlines mark the top 5 (among ' + Us + ' with 25+ hunters a year). Red stripes mark ' + Us + ' under your public-land flag.' + (S.split ? ' The thin dark line marks the ' + C.tagOptions.join(' / ') + (C.areaColumn ? ' split.' : ' tag split.') : '') + ' Point at a ' + lu + ' for its numbers; tap one to chart it.' + (MIG ? ' Blue dots mark ' + Us + ' with USGS-mapped ' + MIG.species + ' winter range or migration corridors; use the migration filter under More filters to show only those.' : ''), mapBox));
+  root.append(card(mapTitle, 'Each ' + lu + ' is shaded by the score you\'re ranking by: ' + SHADE + ' green is better. ' + (SHADE === 'lighter' ? 'Unshaded' : 'Gray') + ' ' + Us + ' are filtered out or have no data for this weapon. The color scale is set by ' + Us + ' with 25+ hunters a year, so tiny ' + Us + ' with a lucky year don\'t wash out the rest. Orange outlines mark the top 5 (among ' + Us + ' with 25+ hunters a year). Red stripes mark ' + Us + ' under your public-land flag.' + (S.split ? ' The thin dark line marks the ' + C.tagOptions.join(' / ') + (C.areaColumn ? ' split.' : ' tag split.') : '') + ' Point at a ' + lu + ' for its numbers; tap one to chart it.' + (MIG ? ' Blue dots mark ' + Us + ' with USGS-mapped ' + MIG.species + ' winter range or migration corridors. Open a ' + lu + ' page to see the herds and the migration layer.' : ''), mapBox));
   const scatBox = el('div', { class: 'ep-chart' });
   const scatTitle = el('h2');
   const scatCap = el('p', { class: 'ep-cap' });

@@ -59,7 +59,7 @@ It writes two files per planner:
 | `<st>-<species>-migration.json` | `herds` (name, home states, volume, ScienceBase link, which map types exist) and `units`: per unit the herds in it (`w`/`c`/`s` = share of the unit that is that herd's winter range, corridor, stopover) and the unit totals `winter`, `corridor`, `high` (high-use corridor), `stopover`, `wc` (winter range or corridor) |
 | `<st>-<species>-migration-map.json` | the habitat polygons near the state as GeoJSON (`h` herd index, `t` type, `l` corridor use level 1–3), for the unit page's satellite map |
 
-The planner adds a migration filter and a "Winter range or corridor" column, the unit pages add a
+The planner marks units with migration habitat on the map (blue dots, not a filter) and adds a "Winter range or corridor" column, the unit pages add a
 Migration section and a map layer. If either file is missing, the page works as before.
 
 Notes: a herd counts for a unit once its mapped habitat covers 1 km² of it (`MIN_KM2`). Shares use the
