@@ -214,6 +214,7 @@ function deadlinesCard(codes) {
     cal.addEventListener('click', () => saveFile('hunting-deadlines.ics', ics(items), 'text/calendar'));
     card.replaceChildren(el('h2', { text: 'Application deadlines' + (states.size ? ' for ' + [...states].map((s) => ({ wa: 'Washington', id: 'Idaho', mt: 'Montana' })[s] || s.toUpperCase()).join(' and ') : '') }),
       items.length ? ul : el('p', { text: 'No upcoming deadlines on file.' }),
+      el('p', { class: 'ep-sub' }, el('a', { href: '/deadlines/', text: 'All states\' deadlines' })),
       el('p', { class: 'ep-dlrow' }, cal, el('span', { class: 'ep-sub', text: ' Works with Apple, Google and Outlook calendars. Each deadline has a reminder 3 days before. Dates marked expected are based on past years: check the agency before you count on them.' })));
   });
   return card;

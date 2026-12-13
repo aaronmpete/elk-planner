@@ -125,7 +125,7 @@ the browser from the harvest data.
 Stars on the planner tables, draw-hunt tables and unit pages save units and hunts to a shortlist in the
 browser (localStorage `bgp-shortlist`). `/compare/` (`site/compare/`) shows them side by side, makes a
 share link (the list rides in the URL) and lists the application deadlines from `site/data/deadlines.json`,
-with a calendar (.ics) download. **`deadlines.json` is edited by hand**: when an agency posts next
+with a calendar (.ics) download; `/deadlines/` (`site/deadlines/`) lists every state's deadlines, linked from every page header. **`deadlines.json` is edited by hand**: when an agency posts next
 year's dates, update them and set `confirmed: true`.
 
 Unit pages also have KML and GPX downloads of the unit outline (simplified, for onX, Google Earth or a
