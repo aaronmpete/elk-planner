@@ -30,6 +30,20 @@ RECORD_COUNTIES = [
      "note": "Boone and Crockett Top 125 trophy counties (2012, all-time entries)", "url": B_AND_C_125},
     {"state": "WA", "county": "Pierce", "species": "deer", "category": "typical Columbia blacktail deer", "entries": 34, "rank": 80,
      "note": "Boone and Crockett Top 125 trophy counties (2012, all-time entries)", "url": B_AND_C_125},
+    {"state": "OR", "county": "Jackson", "species": "deer", "category": "typical Columbia blacktail deer", "entries": 93, "rank": 19,
+     "note": "Boone and Crockett Top 125 trophy counties (2012, all-time entries)", "url": B_AND_C_125},
+    {"state": "OR", "county": "Clackamas", "species": "deer", "category": "typical Columbia blacktail deer", "entries": 70, "rank": 27,
+     "note": "Boone and Crockett Top 125 trophy counties (2012, all-time entries)", "url": B_AND_C_125},
+    {"state": "OR", "county": "Clatsop", "species": "elk", "category": "Roosevelt's elk", "entries": 43, "rank": 55,
+     "note": "Boone and Crockett Top 125 trophy counties (2012, all-time entries)", "url": B_AND_C_125},
+    {"state": "OR", "county": "Lane", "species": "deer", "category": "typical Columbia blacktail deer", "entries": 41, "rank": 58,
+     "note": "Boone and Crockett Top 125 trophy counties (2012, all-time entries)", "url": B_AND_C_125},
+    {"state": "OR", "county": "Linn", "species": "deer", "category": "typical Columbia blacktail deer", "entries": 41, "rank": 59,
+     "note": "Boone and Crockett Top 125 trophy counties (2012, all-time entries)", "url": B_AND_C_125},
+    {"state": "OR", "county": "Columbia", "species": "elk", "category": "Roosevelt's elk", "entries": 31, "rank": 94,
+     "note": "Boone and Crockett Top 125 trophy counties (2012, all-time entries)", "url": B_AND_C_125},
+    {"state": "OR", "county": "Marion", "species": "deer", "category": "typical Columbia blacktail deer", "entries": 31, "rank": 95,
+     "note": "Boone and Crockett Top 125 trophy counties (2012, all-time entries)", "url": B_AND_C_125},
 ]
 
 
