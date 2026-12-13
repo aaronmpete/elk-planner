@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Big Game Planner</title>
 <meta name="description" content="Big Game Planner: plan a general-season elk or deer hunt with 20 years of state harvest data. Rank units by success, trophy animals, draw odds and public land in Idaho and Washington.">
-<link rel="stylesheet" href="planner.css?v=202612121910">
+<link rel="stylesheet" href="planner.css?v=202612121919">
 <style>
 .home { color: var(--color-fg); padding-top: 28px; }
 .home h1 { font-family: var(--font-cond); font-weight: 700; font-size: clamp(36px, 6vw, 52px); line-height: 1.05; margin: 8px 0 10px; }
@@ -81,7 +81,7 @@
   let pick = null;
   try { pick = new URLSearchParams(location.hash.slice(1)).get('species'); } catch (e) { /* ignore */ }
 
-  Promise.all([fetch('data/west.json?v=202612121910').then((r) => r.json()), fetch('data/states.json?v=202612121910').then((r) => r.json())]).then(([west, states]) => {
+  Promise.all([fetch('data/west.json?v=202612121919').then((r) => r.json()), fetch('data/states.json?v=202612121919').then((r) => r.json())]).then(([west, states]) => {
     const all = [];
     states.forEach((s) => s.species.forEach((x) => { if (!all.some((a) => a.key === x.key)) all.push({ key: x.key, name: x.name }); }));
     if (!all.some((a) => a.key === pick)) pick = all[0].key;

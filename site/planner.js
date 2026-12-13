@@ -708,13 +708,21 @@ function start(S) {
       .attr('aria-label', `Map of ${C.name} ${Us} shaded by ${label(k)} for ${MNAME[EP.method]}, ${W_SHORT[EP.win]}. Top ${Us}: ${top.join(', ') || 'none'}.`);
     const tip = d3.select(mapBox).append('div').attr('class', 'ep-tip').style('display', 'none');
     const feats = S.geo.features;
+    const did = 'ep-dots-' + code;
+    const dp = svg.append('defs').append('pattern').attr('id', did).attr('patternUnits', 'userSpaceOnUse').attr('width', 6).attr('height', 6);
+    dp.append('rect').attr('width', 6).attr('height', 6).style('fill', 'var(--map-empty)');
+    dp.append('circle').attr('cx', 3).attr('cy', 3).attr('r', 1.3).style('fill', 'var(--blaze)').style('opacity', 0.75);
     svg.append('g').selectAll('path').data(feats).join('path').attr('d', path)
-      .style('fill', (f) => { const r = by.get(f.properties.unit); return r && r[k] != null ? color(r[k]) : 'var(--map-empty)'; })
-      .style('stroke', 'var(--color-panel)').style('stroke-width', 0.8).style('cursor', (f) => all.has(f.properties.unit) ? 'pointer' : 'default')
+      .style('fill', (f) => { const r = by.get(f.properties.unit); return r && r[k] != null ? color(r[k]) : !all.has(f.properties.unit) && drawOnly(f.properties.unit) ? `url(#${did})` : 'var(--map-empty)'; })
+      .style('stroke', 'var(--color-panel)').style('stroke-width', 0.8).style('cursor', (f) => all.has(f.properties.unit) || drawOnly(f.properties.unit) ? 'pointer' : 'default')
       .on('pointerenter pointermove', (ev, f) => {
         const u = f.properties.unit, r = by.get(u) || all.get(u);
         tip.style('display', null).html('');
-        if (!r) { tip.append('div').append('b').text(uname(u)); tip.append('div').text('No general ' + MNAME[EP.method] + ' season data'); }
+        if (!r) {
+          tip.append('div').append('b').text(uname(u));
+          if (drawOnly(u)) { tip.append('div').text(drawOnlyLine(u)); tip.append('div').attr('class', 'ep-tiphint').text('Click to see its ' + (REGS.drawWord || 'draw hunt').toLowerCase() + 's'); }
+          else tip.append('div').text('No general ' + MNAME[EP.method] + ' season data');
+        }
         else {
           rowTip(tip, r, k);
           if (!by.has(u)) tip.append('div').text('Filtered out by your current filters');
@@ -731,7 +739,7 @@ function start(S) {
         tipAt(tip, ev, mapBox, 90);
       })
       .on('pointerleave', () => tip.style('display', 'none'))
-      .on('click', (ev, f) => { if (all.has(f.properties.unit)) openUnit(f.properties.unit); });
+      .on('click', (ev, f) => { const u = f.properties.unit; if (all.has(u)) openUnit(u); else if (drawOnly(u)) location.href = unitHref(u) + '&h=d'; });
     const hid = 'ep-hatch-' + code;
     const hp = svg.append('defs').append('pattern').attr('id', hid).attr('patternUnits', 'userSpaceOnUse').attr('width', 7).attr('height', 7).attr('patternTransform', 'rotate(45)');
     hp.append('line').attr('x1', 0).attr('y1', 0).attr('x2', 0).attr('y2', 7).style('stroke', 'var(--color-bad)').style('stroke-width', 1.6);
@@ -764,6 +772,12 @@ function start(S) {
     if (MIG && W >= 480) {
       svg.append('circle').attr('cx', lx + lw + 98).attr('cy', ly + 5).attr('r', 4).style('fill', 'var(--mig)').style('stroke', '#fff');
       svg.append('text').attr('x', lx + lw + 108).attr('y', ly + 9).text('Migration habitat');
+    }
+    const nDraw = feats.filter((f) => !all.has(f.properties.unit) && drawOnly(f.properties.unit)).length;
+    if (nDraw) {
+      const dy = ly - 22;
+      svg.append('rect').attr('x', lx).attr('y', dy).attr('width', 18).attr('height', 12).attr('rx', 2).style('fill', `url(#${did})`).style('stroke', 'var(--color-border, #999)');
+      svg.append('text').attr('x', lx + 24).attr('y', dy + 10).text('No general season: ' + (REGS.drawWord || 'draw hunt').toLowerCase() + 's only');
     }
     svg.append('text').attr('x', lx).attr('y', ly + 24).text(fmt(k, 0));
     svg.append('text').attr('x', lx + lw).attr('y', ly + 24).attr('text-anchor', 'end').text(fmt(k, max));
@@ -962,7 +976,8 @@ function start(S) {
     const card = (lbl, big, sub, hot) => el('div', { class: 'ep-card' }, el('p', { class: 'ep-kl', text: lbl }), el('div', { class: 'ep-big', text: big }), el('div', { class: 'ep-sub', text: sub }));
     const st = statewide(EP.method, EP.win);
     U_.kpis.replaceChildren(
-      card('Success, ' + M + ', ' + W_SHORT[EP.win], r ? pct(r.success, '.1%') : '—', r ? rankText(rankOf(r, 'success')) + (st != null ? '. Statewide ' + pct(st, '.1%') + '.' : '') : 'No ' + M + ' reports in this window.'),
+      !r && drawOnly(EP.sel) ? (() => { const x = drawOnlyStats(EP.sel, EP.method); const c = card((REGS.drawWord || 'Draw hunt') + 's only' + (x.used ? ', ' + x.year : ''), x.used ? pct(x.success, '.1%') : '—', drawOnlyLine(EP.sel) + ' See the ' + (REGS.drawWord || 'draw hunt').toLowerCase() + 's below.'); c.classList.add('ep-drawonly'); return c; })()
+        : card('Success, ' + M + ', ' + W_SHORT[EP.win], r ? pct(r.success, '.1%') : '—', r ? rankText(rankOf(r, 'success')) + (st != null ? '. Statewide ' + pct(st, '.1%') + '.' : '') : 'No ' + M + ' reports in this window.'),
       card(TROPHY_M + ' per hunter', r ? pct(r.sixSucc, '.1%') : '—', r ? rankText(rankOf(r, 'sixSucc')) : '—'),
       card('Hunters per year', r ? comma(r.hunters) : '—', r ? (r.density != null ? d3.format(r.density < 1 ? '.2f' : '.1f')(r.density) + ' per sq mi' + (info.publicShare ? ' (' + d3.format(r.density / info.publicShare < 1 ? '.2f' : '.1f')(r.density / info.publicShare) + ' per sq mi of public land)' : '') + '. ' : '') + (r.elk >= 100 ? comma(Math.round(r.elk)) : fmt('elk', r.elk)) + ' ' + SP.plural + ' taken a year' + (r.daysPer != null ? ', ' + fmt('daysPer', r.daysPer) + ' days per ' + SP.singular : '') : '—'),
       card('Public land', pct(info.publicShare), (info.stateShare != null ? pct(info.fedShare) + ' federal, ' + pct(info.stateShare) + ' state (' + pct(info.trustShare) + ' trust land, ' + pct(info.wildShare) + ' ' + AG.fw + ').' : 'Federal land open to hunting.') + (pubFlag(info.publicShare) ? ' Under your ' + EP.pub + '% flag.' : '')));
@@ -1038,6 +1053,24 @@ function start(S) {
   };
   const pointsLine = (h, res) => (h.points && h.points[res] || []).filter((x) => x[1] >= 3).slice(0, 12).map((x) => x[0] + ' pts ' + (x[1] ? (x[2] / x[1] >= 0.995 ? '100%' : x[2] / x[1] > 0 && x[2] / x[1] < 0.01 ? '<1%' : pct(x[2] / x[1])) : '—')).join(' · ');
   const loadRegs = () => regsP || (regsP = fetch(regsUrl).then((x) => x.ok ? x.json() : null).catch(() => null).then((d) => { REGS = d; return d; }));
+  // Units with no general season, only draw hunts (e.g. Idaho's Owyhee and Hells Canyon elk units). Harvest reports
+  // only cover general seasons, so these come up empty; the draw hunts' own last-season results stand in.
+  const drawOnly = (u) => { const ru = REGS && !REGS.noGeneral && REGS.units[u]; return !!(ru && !ru.general.length && ru.hunts.length); };
+  function drawOnlyStats(u, w) {
+    const hs = REGS.units[u].hunts.map((k) => REGS.hunts[k]).filter(Boolean);
+    const pick = (list) => list.filter((h) => h.last && h.last.hunters > 0);
+    let use = pick(hs.filter((h) => h.w === w)), mine = true;
+    if (!use.length) { use = pick(hs); mine = false; }
+    const hunters = d3.sum(use, (h) => h.last.hunters), harvest = d3.sum(use, (h) => h.last.harvest || 0);
+    return { n: hs.length, used: use.length, mine, hunters, harvest, success: hunters ? harvest / hunters : null,
+      year: d3.max(use, (h) => h.last.year), wide: use.some((h) => (h.units || []).length > 1) };
+  }
+  const drawOnlyLine = (u) => {
+    const x = drawOnlyStats(u, EP.method), D = (REGS.drawWord || 'Draw hunt').toLowerCase() + 's';
+    if (!x.used) return 'No general season: ' + x.n + ' ' + D + ' only.';
+    return 'No general season: ' + x.n + ' ' + D + ' only. In ' + x.year + ', ' + comma(x.hunters) + ' hunters in ' + (x.mine ? MNAME[EP.method] + ' ' : '') + D +
+      ' here took ' + comma(x.harvest) + ' ' + (x.harvest === 1 ? SP.singular : SP.plural) + ' (' + pct(x.success) + ' success)' + (x.wide ? ', counting hunts whose areas reach into neighboring ' + Us : '') + '.';
+  };
   function weaponGroups(list, wOf) {
     const order = [EP.method, ...C.weapons.map((w) => w.key), 'archery', 'muzzleloader', 'modern', 'rifle', ''];
     const g = d3.group(list, wOf);
@@ -1049,7 +1082,7 @@ function start(S) {
     if (!REGS) {
       box.replaceChildren(el('h2', { text: 'Seasons and rules' }), el('p', { class: 'ep-cap', text: 'Loading seasons…' }));
       loadRegs().then((d) => {
-        if (d) return drawRules();
+        if (d) return drawOnly(EP.sel) ? safe(drawUnit) : drawRules();
         const inf = unitInfo.get(EP.sel) || {};
         box.replaceChildren(el('h2', { text: 'Tags and rules' }), U_.items && U_.items.length ? el('dl', { class: 'ep-dl' }, ...U_.items.flatMap(([a, b]) => [el('dt', { text: a }), el('dd', { text: b })])) : null,
           inf.regsUrl || inf.mapUrl ? el('p', {}, 'Seasons, legal ' + SP.plural + ' and permits for this ' + lu + ': ', inf.regsUrl ? el('a', { href: inf.regsUrl, target: '_blank', rel: 'noopener', text: 'agency hunting guide for ' + U + ' ' + EP.sel }) : null,
@@ -1059,7 +1092,7 @@ function start(S) {
       return;
     }
     const R = REGS, ru = R.units[EP.sel] || { general: [], hunts: [] };
-    if (!ruleTab) ruleTab = R.noGeneral ? 'd' : 'g';
+    if (!ruleTab) ruleTab = R.noGeneral || drawOnly(EP.sel) ? 'd' : 'g';
     const hunts = ru.hunts.map((k) => R.hunts[k]).filter(Boolean);
     const drawName = R.drawWord + 's';
     const tabs = el('span', { class: 'ep-seg', role: 'group', 'aria-label': 'Season type' });
@@ -1488,7 +1521,7 @@ function start(S) {
   }
   function select(u) { EP.sel = u; redraw(); }
   if (VIEW === 'unit') buildUnitPage();
-  else loadRegs().then((d) => { if (!d || !Object.keys(d.hunts || {}).length) { if (EP.mode === 'd') EP.mode = 'g'; drawModeBar(); return; } drawModeBar(); if (EP.mode === 'd') redraw(); });
+  else loadRegs().then((d) => { if (!d || !Object.keys(d.hunts || {}).length) { if (EP.mode === 'd') EP.mode = 'g'; drawModeBar(); return; } drawModeBar(); if (EP.mode === 'd') redraw(); else safe(drawMap); });
   redraw();
   let rt;
   new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => (VIEW === 'unit' ? [drawUnitMap, drawTrend] : [drawMap, drawScatter, drawTrend]).forEach(safe), 150); }).observe(root);
