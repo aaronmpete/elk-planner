@@ -138,6 +138,8 @@ function start(S) {
     ok.forEach(([u, v], i) => TROPHY10.set(u, { share: v, rank: i + 1, of: ok.length, top: i < cut }));
   }
   const T10_YEARS = (C.lastYear - 9) + '–' + C.lastYear;
+  // Short label for a state-record-book county: its best rank among the state's counties for P&Y or B&C.
+  const recShort = (x) => [x.py && x.py.rank <= 10 && 'P&Y #' + x.py.rank, x.bc && x.bc.rank <= 10 && 'B&C #' + x.bc.rank].filter(Boolean).join(', ') + ' for ' + x.category;
   const hasNrDraw = S.units.some((u) => u.nrDraw);
   const zoneInfo = new Map(S.zones.map((z) => [z.zone, z]));
   const zoneOfUnit = new Map();
@@ -797,7 +799,7 @@ function start(S) {
           if (fl.length) tip.append('div').attr('class', 'ep-cow').text('⚠ ' + fl.map((f) => f.t).join(' · '));
           if (migOf(u)) tip.append('div').attr('class', 'ep-migtip').text('Migration: ' + migLine(u));
           if (TROPHY10.has(u) && TROPHY10.get(u).top) tip.append('div').text('🏆 Top 10% for ' + SP.trophy + ' ' + SP.males + ', ' + T10_YEARS);
-          if (RECU[u]) tip.append('div').text('📖 ' + RECU[u].map((x) => x.county + ' County: B&C top trophy county for ' + x.category).join('; '));
+          if (RECU[u]) tip.append('div').text('📖 ' + RECU[u].map((x) => x.county + ' County: ' + (x.py || x.bc ? recShort(x) : 'B&C top trophy county for ' + x.category)).join('; '));
           tip.append('div').attr('class', 'ep-tiphint').text('Click for the ' + lu + ' page');
         }
         tipAt(tip, ev, mapBox, 90);
@@ -1300,9 +1302,10 @@ function start(S) {
       trophyList()));
     else if (t10) good.push(el('details', { class: 'ep-flag ep-neutral' }, el('summary', { text: '🏆 ' + cap(SP.trophy) + ' ' + SP.males + ': #' + t10.rank + ' of ' + t10.of + ' ' + Us }),
       el('p', { text: pct(t10.share) + ' of ' + SP.males + ' taken here in ' + T10_YEARS + ' had ' + SP.trophyPts + '. These ' + Us + ' make the top 10%:' }), trophyList()));
-    (RECU[EP.sel] || []).forEach((x) => good.push(el('details', { class: 'ep-flag ep-good' }, el('summary', { text: '📖 Record-book county: ' + x.county }),
-      el('p', { text: x.county + ' County, which covers ' + pct(x.share) + ' of this ' + lu + ', is #' + x.rank + ' on the Boone and Crockett Club\'s Top 125 trophy counties with ' + x.entries + ' ' + x.category + ' in the records (all-time entries, list published 2012).' }),
-      el('p', {}, el('a', { href: x.url, target: '_blank', rel: 'noopener', text: 'B&C list' })))));
+    (RECU[EP.sel] || []).forEach((x) => good.push(el('details', { class: 'ep-flag ep-good' }, el('summary', { text: '📖 Record-book county: ' + x.county + (x.py || x.bc ? ' (' + recShort(x) + ')' : '') }),
+      x.py || x.bc ? el('p', { text: x.county + ' County covers ' + pct(x.share) + ' of this ' + lu + '. ' + C.name + '\'s state record book lists ' + [x.py && x.py.n + ' Pope and Young (archery) ' + x.category + ', #' + x.py.rank + ' among ' + C.name + ' counties, ' + x.py.recent + ' since 2000', x.bc && x.bc.n + ' Boone and Crockett ' + x.category + ', #' + x.bc.rank + ', ' + x.bc.recent + ' since 2000'].filter(Boolean).join('; and ') + ' from this county. The book takes in every B&C and P&Y entry from the state; some entries name no county and aren\'t counted.' })
+        : el('p', { text: x.county + ' County, which covers ' + pct(x.share) + ' of this ' + lu + ', is #' + x.rank + ' on the Boone and Crockett Club\'s Top 125 trophy counties with ' + x.entries + ' ' + x.category + ' in the records (all-time entries, list published 2012).' }),
+      el('p', {}, el('a', { href: x.url, target: '_blank', rel: 'noopener', text: x.py || x.bc ? 'State record book' : 'B&C list' })))));
     U_.flags.replaceChildren(...good, ...fl.map((f) => {
       const d = el('details', { class: 'ep-flag ep-flag-' + f.k }, el('summary', { text: '⚠ ' + f.t }),
         ...f.notes.map((n) => el('p', { text: n })), f.url ? el('p', {}, el('a', { href: f.url, target: '_blank', rel: 'noopener', text: 'Agency details' })) : null);
