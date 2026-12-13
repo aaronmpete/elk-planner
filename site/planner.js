@@ -246,7 +246,7 @@ function start(S) {
       for (const win of Object.keys(W_YEARS)) {
         const ys = rows.filter((r) => W_YEARS[win].includes(r.year));
         if (!ys.length) continue;
-        const P = pool(ys, 10);
+        const P = pool(ys, 1);
         const r = {
           unit, method, win, zone, name: info.name || '', area: info.area || '', legal: info.legal ? (info.legal[method] || '') : '',
           capped: z && z.capped ? z.capped : '', publicShare: info.publicShare ?? null,
@@ -277,7 +277,7 @@ function start(S) {
       const rows = harvest.filter((r) => r.method === w.key && inZ.has(r.unit));
       for (const win of Object.keys(W_YEARS)) {
         const ys = rows.filter((r) => W_YEARS[win].includes(r.year));
-        const P = pool(ys, 10);
+        const P = pool(ys, 1);
         const nY = new Set(ys.map((r) => r.year)).size || 1;
         zoneStats.push({
           zone: z.zone, num: z.num, method: w.key, win, units: z.units.join(', '), area: z.area || '', capped: z.capped || '', nrTags: z.nrTags,
@@ -1167,7 +1167,7 @@ function start(S) {
       six.map((x) => { const n = Math.round(x.antlered * x.sixPct / 100); return [x.year, comma(x.antlered), comma(n), pct(x.sixPct / 100), pct(x.hunters ? n / x.hunters : null, '.1%')]; }),
       six.length > 1 ? (() => { const n = d3.sum(six, (x) => x.antlered * x.sixPct / 100), m = d3.sum(six, (x) => x.antlered); return ['All ' + six.length, comma(m), comma(Math.round(n)), pct(m ? n / m : null), pct(r ? r.sixSucc : null, '.1%')]; })() : null)
       : el('p', { class: 'ep-sub', text: 'No antler-point counts for this ' + lu + ' and weapon in ' + W_SHORT[EP.win] + '.' }),
-      el('p', { class: 'ep-sub', text: TROPHY_M + ' per hunter needs at least 10 ' + SP.males + ' counted over the window, so thin years leave it blank.' + (TROPHY10.has(EP.sel) ? ' Over ' + T10_YEARS + ', all weapons: ' + pct(TROPHY10.get(EP.sel).share) + ' of ' + SP.males + ', #' + TROPHY10.get(EP.sel).rank + ' of ' + TROPHY10.get(EP.sel).of + ' ' + Us + '.' : '') })));
+      el('p', { class: 'ep-sub', text: 'Every ' + SP.male + ' counted is shown; with only a few, one animal swings the share a lot, so check the counts.' + (TROPHY10.has(EP.sel) ? ' Over ' + T10_YEARS + ', all weapons: ' + pct(TROPHY10.get(EP.sel).share) + ' of ' + SP.males + ', #' + TROPHY10.get(EP.sel).rank + ' of ' + TROPHY10.get(EP.sel).of + ' ' + Us + '.' : '') })));
     // 4. hunters
     const DAYS = rows.some((x) => x.days != null);
     if (cards[3]) cards[3].append(kdet('hunt', 'Year by year', rows.length ? ktable(['Year', 'Hunters', ...(DAYS ? ['Days'] : []), cap(SP.plural) + ' taken', ...(DAYS ? ['Days per ' + SP.singular] : [])],

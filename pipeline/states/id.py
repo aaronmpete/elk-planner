@@ -48,7 +48,7 @@ CONFIG = {
     "notes": [
         ["Success", "is elk taken ÷ hunters for the weapon picked, summed over the window's years, so a big year with few hunters doesn't skew it. It counts cows where a season allowed them."],
         ["Rifle (any weapon)", "is IDFG's \"any weapon\" general season, which takes rifles, muzzleloaders and bows. Muzzleloader and Archery are those weapon-only seasons."],
-        ["Bulls 6+ pts and Spikes", "are shares of bulls taken, weighted by the bulls taken each year, and are left blank where fewer than 10 bulls were counted in the window. Spike-only seasons, such as some in Island Park, show up as 100% spikes."],
+        ["Bulls 6+ pts and Spikes", "are shares of bulls taken, weighted by the bulls taken each year. Spike-only seasons, such as some in Island Park, show up as 100% spikes."],
         ["Draw odds", "come from Idaho's first nonresident draw (2026 season, first application period): tags ÷ first-choice applicants in the zone, capped at 100%. They apply to the whole zone, and only one year of draws exists so far. Pick A or B to match the tag whose season covers your weapon."],
         ["Draw × success", "multiplies the two: a rough chance of drawing the tag and then taking an elk."],
         ["6+ bulls per hunter", "is bulls with 6 or more points taken for every hunter. It counts bulls only, so cows taken in either-sex or antlerless seasons don't raise it."],
