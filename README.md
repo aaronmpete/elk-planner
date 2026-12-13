@@ -197,3 +197,7 @@ doesn't report them and those columns show blanks.
   Fish and Wildlife Service land (Esri USA Federal Lands). State land counts as non-public.
 - Unit figures are estimates from hunter reports. Single seasons in small units swing a lot;
   the 5- and 10-year windows are the ones to rank on.
+
+## Ranking units
+
+The planner's "Rank units by" menu defaults to **Best match for my priorities**: the hunter picks any of easy draw (nonresidents in draw states), high success, big bulls/bucks, low pressure, public land and migration habitat. Each pick is turned into a 0–100 percentile among the units shown with 25+ hunters a year, and the score is their average (`scoreRows` in `site/planner.js`; picks are kept in the link as `k=`). Low pressure is hunters for the weapon per square mile of public land. Units averaging under 25 hunters a year sort below the rest for every rate.

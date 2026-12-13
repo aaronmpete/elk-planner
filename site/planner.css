@@ -279,3 +279,20 @@ td.nowrap, span.nowrap { white-space: nowrap; }
 .ep-more > summary { cursor: pointer; font-weight: 600; font-size: 15px; padding: 6px 0; list-style-position: inside; }
 .ep-more-body { display: flex; flex-wrap: wrap; gap: 14px 18px; margin-top: 8px; }
 .ep-more-body > label { min-width: 200px; flex: 1 1 200px; }
+
+/* "Rank units by" + priority chips */
+.ep-rankby { display: flex; flex-direction: column; gap: 8px; flex: 1 1 320px; }
+.ep-pri { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ep-pri[hidden] { display: none; }
+.ep-pri-l { width: 100%; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.ep-pri button { font: inherit; font-size: 14px; font-weight: 600; padding: 6px 12px; min-height: 34px; border-radius: 16px; border: 0; cursor: pointer;
+  background: transparent; color: var(--color-fg); box-shadow: inset 0 0 0 1.5px var(--spruce-2, #2C6B52); }
+.ep-pri button.on { background: var(--spruce-2, #2C6B52); color: #fff; }
+.ep-pri button:focus-visible { outline: 3px solid var(--blaze); outline-offset: 2px; }
+
+/* Trophy units list in the unit-page trophy flag */
+.ep-t10-list { margin: 6px 0 8px; padding-left: 26px; columns: 2 160px; column-gap: 24px; }
+.ep-t10-list li { break-inside: avoid; margin: 2px 0; }
+.ep-t10-list li span { opacity: .75; font-variant-numeric: tabular-nums; }
+.band .ep-flag.ep-neutral { background: rgba(255, 255, 255, .07); border-color: rgba(255, 255, 255, .3); }
+.ep-t10 { font-size: 13px; }
