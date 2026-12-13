@@ -528,15 +528,84 @@ OR_DRAW = [  # newest first; the first one that loads is used
 ]
 OR_LINKS = [{"t": "ODFW controlled hunts: how the draw works", "url": "https://myodfw.com/articles/controlled-hunt-navigation"},
             {"t": "ODFW harvest statistics", "url": "https://myodfw.com/articles/big-game-hunting-harvest-statistics"}]
-OR_CODE = re.compile(r"^(\d{3}[A-Z]?[A-Z0-9]*)$")
+OR_CODE = re.compile(r"^([A-Z]{0,3}\d{3}[A-Z]?[A-Z0-9]*)$")
+
+
+def or_read_report(path, year):
+    """{hunt code: {tags, draw, points}} from one ODFW preference point draw report. Older reports list each hunt's
+    point classes high to low with the summary line in the middle; newer ones put the summary first, then 0 points up."""
+    import pdfplumber
+    lines = []
+    with pdfplumber.open(path) as pdf:
+        for page in pdf.pages:
+            lines += (page.extract_text(x_tolerance=1.5, y_tolerance=2) or "").split("\n")
+    items = []   # ("s", code, summary numbers, inline point row or None) or ("p", point row)
+    for line in lines:
+        t = line.split()
+        if not t:
+            continue
+        nums = []
+        for x in reversed(t):
+            if not x.isdigit():
+                break
+            nums.insert(0, int(x))
+        if OR_CODE.match(t[0]) and len(nums) >= 10 and len(t) > len(nums) + 1:
+            row = nums[-6:] if len(nums) >= 16 else None
+            items.append(("s", t[0], nums[-16:-6] if row else nums[-10:], row, " ".join(t[1:len(t) - (16 if row else 10)])))
+        elif len(t) == 6 and all(x.isdigit() for x in t):
+            items.append(("p", [int(x) for x in t]))
+    rising = any(k[0] == "s" and k[3] and k[3][0] == 0 for k in items[:40])
+    out, groups = {}, []
+    if rising:   # summary, then its point rows from 0 up
+        for k in items:
+            if k[0] == "s":
+                groups.append([k[1], [k[3]] if k[3] else []])
+            elif groups:
+                groups[-1][1].append(k[1])
+    else:        # point rows run high to low around the summary line; a rise in points starts the next hunt
+        blocks, owner = [], []
+        for k in items:
+            if k[0] == "s":
+                if k[3] and blocks and owner[-1] is None and blocks[-1] and k[3][0] < blocks[-1][-1][0]:
+                    blocks[-1].append(k[3])
+                elif k[3]:
+                    blocks.append([k[3]]); owner.append(None)
+                if not blocks or owner[-1] is not None:
+                    blocks.append([]); owner.append(None)
+                owner[-1] = k[1]
+            else:
+                r = k[1]
+                if blocks and (not blocks[-1] or r[0] < blocks[-1][-1][0]):
+                    blocks[-1].append(r)
+                else:
+                    blocks.append([r]); owner.append(None)
+        groups = [[o, b] for o, b in zip(owner, blocks) if o]
+    for k in items:
+        if k[0] == "s":
+            tags, ra, rd, na, nd, ta, td = k[2][:7]
+            out[k[1]] = {"name": k[4], "tags": tags, "draw": {"year": year, "apps": ta, "drew": td, "odds": round(td / ta, 4) if ta else None,
+                                                "resApps": ra, "resDrew": rd, "nrApps": na, "nrDrew": nd}}
+    for code, b in groups:
+        if code not in out:
+            continue
+        # The point rows cover the preference point draw (75% of tags). The rest go to a random draw of everyone
+        # still in, so spread those evenly over the applicants each class had left: an estimate of overall odds.
+        dr = out[code]["draw"]
+        p1 = sum(rd + nd for p, a, ra, rd, na, nd in b)
+        left = dr["apps"] - p1
+        q = max(0.0, min(1.0, (dr["drew"] - p1) / left)) if left > 0 else 0.0
+        est = lambda apps, drew: min(apps, round(drew + (apps - drew) * q))
+        out[code]["points"] = {"res": sorted([[p, ra, est(ra, rd)] for p, a, ra, rd, na, nd in b if ra]),
+                               "nr": sorted([[p, na, est(na, nd)] for p, a, ra, rd, na, nd in b if na])}
+    return out
 
 
 def or_draw_report(sp):
-    """{hunt code: {tags, draw, points}} from ODFW's newest reachable preference point draw report, and its year."""
+    """Every reachable ODFW draw report for a species, newest first: [(year, {hunt code: ...})]."""
     import urllib.parse
     import urllib.request
-    import pdfplumber
     label = "Elk" if sp == "elk" else "Buck Deer"
+    reps = []
     for year, pat in OR_DRAW:
         url = pat.format(s=label)
         path = os.path.join(CACHE, "or", f"draw_{year}_{sp}.pdf")
@@ -550,61 +619,13 @@ def or_draw_report(sp):
                     raise RuntimeError("not a PDF")
                 with open(path, "wb") as f:
                     f.write(data)
+            rep = or_read_report(path, year)
         except Exception as e:
             print(f"  note: ODFW {year} {sp} draw report not read: {e}")
             continue
-        out = {}
-        blocks = []          # point-class rows, split into one list per hunt (points run high to low within a hunt)
-        owner = []           # the hunt code each block belongs to (its summary line sits inside the block)
-        with pdfplumber.open(path) as pdf:
-            for page in pdf.pages:
-                for line in (page.extract_text(x_tolerance=1.5, y_tolerance=2) or "").split("\n"):
-                    t = line.split()
-                    if not t:
-                        continue
-                    nums = []
-                    for x in reversed(t):
-                        if not x.isdigit():
-                            break
-                        nums.insert(0, int(x))
-                    if OR_CODE.match(t[0]) and len(nums) >= 10 and len(t) > len(nums) + 1:
-                        row = nums[-6:] if len(nums) >= 16 else None
-                        sm = nums[-16:-6] if row else nums[-10:]
-                        tags, ra, rd, na, nd, ta, td = sm[:7]
-                        out[t[0]] = {"tags": tags, "draw": {"year": year, "apps": ta, "drew": td, "odds": round(td / ta, 4) if ta else None,
-                                                            "resApps": ra, "resDrew": rd, "nrApps": na, "nrDrew": nd}}
-                        if row and blocks and owner[-1] is None and row[0] < blocks[-1][-1][0]:
-                            blocks[-1].append(row)
-                        elif row:
-                            blocks.append([row]); owner.append(None)
-                        if not blocks or owner[-1] is not None:
-                            blocks.append([]); owner.append(None)
-                        owner[-1] = t[0]
-                        continue
-                    if len(t) == 6 and all(x.isdigit() for x in t):
-                        r = [int(x) for x in t]
-                        if blocks and blocks[-1] and r[0] < blocks[-1][-1][0]:
-                            blocks[-1].append(r)
-                        elif blocks and not blocks[-1]:
-                            blocks[-1].append(r)
-                        else:
-                            blocks.append([r]); owner.append(None)
-        for b, code in zip(blocks, owner):
-            if not code or code not in out:
-                continue
-            # The point rows cover the preference point draw (75% of tags). The rest go to a random draw of everyone
-            # still in, so spread those evenly over the applicants each class had left: an estimate of overall odds.
-            dr = out[code]["draw"]
-            p1 = sum(rd + nd for p, a, ra, rd, na, nd in b)
-            left = dr["apps"] - p1
-            q = max(0.0, min(1.0, (dr["drew"] - p1) / left)) if left > 0 else 0.0
-            est = lambda apps, drew: min(apps, round(drew + (apps - drew) * q))
-            out[code]["points"] = {"res": sorted([[p, ra, est(ra, rd)] for p, a, ra, rd, na, nd in b if ra]),
-                                   "nr": sorted([[p, na, est(na, nd)] for p, a, ra, rd, na, nd in b if na])}
-        if out:
-            print(f"  ODFW {year} {sp} draw report: {len(out)} hunts")
-            return out, year
-    return {}, None
+        print(f"  ODFW {year} {sp} draw report: {len(rep)} hunts, {sum(1 for h in rep.values() if h.get('points'))} with point classes")
+        reps.append((year, rep))
+    return reps
 
 
 def or_build_all(datas):
@@ -613,7 +634,8 @@ def or_build_all(datas):
         with open(os.path.join(CACHE, f"or_{sp}_hunts.json")) as f:
             rows = json.load(f)
         known = {u["unit"] for u in d["units"]}
-        draw, dyear = or_draw_report(sp)
+        reps = or_draw_report(sp)
+        dyear = reps[0][0] if reps else None
         last_y = {w: max(r["year"] for r in rows if r["w"] == w) for w in {r["w"] for r in rows}}
         cur = [r for r in rows if r["year"] == last_y[r["w"]]]
         units = {u: {"general": [], "hunts": [], "notes": [], "url": None, "flags": []} for u in known}
@@ -655,14 +677,25 @@ def or_build_all(datas):
                 h["who"] = "Youth"
             h["last"] = {"year": L["year"], "hunters": L["hunters"], "harvest": L["harvest"],
                          "success": round(L["harvest"] / L["hunters"], 3) if L["hunters"] else None}
-            dr = draw.get(code)
+            dr = next((rep[code] for _, rep in reps if code in rep), None)   # newest draw that had this hunt
+            if reps and code not in reps[0][1]:
+                h["notes"].append(f"Not in ODFW's {reps[0][0]} draw: this hunt was dropped or replaced (Eastern Oregon buck hunts moved to Deer Hunt Areas in 2026).")
             if dr:
                 h["permits"] = dr["tags"]
                 h["draw"] = dr["draw"]
                 if dr.get("points"):
                     h["points"] = dr["points"]
+        # Hunts in the newest draw that had no harvest yet (new hunts, such as the 2026 Eastern Oregon Deer Hunt Areas)
+        for code, dr in (reps[0][1].items() if reps else []):
+            if code in hunts:
+                continue
+            w = "archery" if re.search(r"\dR\d?$", code) else "muzzleloader" if re.search(r"\dM\d?$", code) else "rifle"
+            hunts[code] = {"num": code, "name": dr["name"] or code, "w": w, "method": wlabel[w], "dates": [], "legal": None,
+                           "who": "Youth" if re.search(r"youth", dr["name"], re.I) else None, "category": "Antlered" if sp == "deer" else None,
+                           "permits": dr["tags"], "units": [], "where": "New hunt area: see ODFW's map for its boundary.", "notes": [],
+                           "url": OR_LINKS[0]["url"], "draw": dr["draw"], "last": None, **({"points": dr["points"]} if dr.get("points") else {})}
         add_flags("or", units, hunts)
-        out[sp] = {"year": dyear or max(last_y.values()), "agency": "ODFW", "drawWord": "Controlled hunt", "pointsWord": "preference points",
+        out[sp] = {"year": dyear or max(last_y.values()), "harvestYear": max(last_y.values()), "agency": "ODFW", "drawWord": "Controlled hunt", "pointsWord": "preference points",
                    "links": OR_LINKS, "units": units, "hunts": hunts,
                    "note": "Odds by points are estimates: ODFW reports the preference point draw (75% of tags) by point class, and the other 25% go to a random draw of everyone left, spread evenly here."}
     return out

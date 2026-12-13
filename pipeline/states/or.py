@@ -189,7 +189,7 @@ ELK_CONFIG = {
         ["Year-to-year swings are noise, not bad data.", "ODFW's figures are estimates from mandatory hunter reports. Lean on the 5-year window."],
         ["Gaps", "ODFW's harvest summaries on its website start in 2019. Some seasons moved from general to controlled over those years, so a unit can drop out of a weapon partway through."],
     ],
-    "sources": "ODFW estimated elk harvest by wildlife management unit and hunt, 2019–2025; ODFW wildlife management units; Esri USA Federal Lands.",
+    "sources": "ODFW estimated elk harvest by wildlife management unit and hunt, 2019–2025; ODFW preference point draw reports, 2024–2026; ODFW wildlife management units; Esri USA Federal Lands.",
     "foot": "Check current ODFW regulations before you apply or hunt.",
 }
 DEER_CONFIG = copy.deepcopy(ELK_CONFIG)
@@ -211,7 +211,7 @@ DEER_CONFIG.update({
         ["Gaps", "ODFW's harvest summaries on its website start in 2019. Eastern Oregon archery deer moved to controlled hunts in 2021, so eastern units drop out of archery after 2020."],
         ["Eastern Oregon deer hunt areas", "From 2026, ODFW runs Eastern Oregon controlled buck hunts by new Deer Hunt Areas instead of units, so the controlled hunts and draw odds shown here are the last seasons under the old hunts: use them as history, and check ODFW's 2026 hunt list before you apply."],
     ],
-    "sources": "ODFW estimated buck deer harvest by wildlife management unit and hunt, 2019–2025; ODFW wildlife management units; Esri USA Federal Lands.",
+    "sources": "ODFW estimated buck deer harvest by wildlife management unit and hunt, 2019–2025; ODFW preference point draw reports, 2024–2026; ODFW wildlife management units; Esri USA Federal Lands.",
 })
 
 
