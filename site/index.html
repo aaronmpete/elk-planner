@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Big Game Planner</title>
-<meta name="description" content="Big Game Planner: plan a general-season elk or deer hunt with 20 years of state harvest data. Rank units by success, trophy animals, draw odds and public land in Idaho, Montana, Oregon and Washington.">
+<meta name="description" content="Big Game Planner: plan an elk or deer hunt with state harvest and draw data. Rank units by success, trophy animals, draw odds and public land in Idaho, Montana, Oregon and Washington.">
 <link rel="stylesheet" href="planner.css?v=202612122208">
 <style>
 .home { color: var(--color-fg); padding-top: 28px; }
@@ -47,8 +47,8 @@
 .west svg { display: block; width: 100%; height: auto; max-height: 660px; margin: 0 auto; }
 .west .key { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; color: var(--color-fg-muted); margin: 6px 2px 0; }
 .west .key i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px; margin-right: 6px; }
-.west .live-sw { background: var(--spruce-2); }
-.west .soon-sw { background: var(--color-bg); box-shadow: inset 0 0 0 1.5px var(--color-border-line); }
+.west .live-sw { background: var(--spruce-2); box-shadow: inset 0 0 0 2px var(--blaze); }
+.west .soon-sw { background: var(--color-bg); box-shadow: inset 0 0 0 1.5px var(--blaze); }
 .west a.st path.fill { fill: var(--spruce-2); transition: fill .15s; }
 .west a.st:hover path.fill, .west a.st:focus path.fill { fill: var(--spruce); }
 .west a.st:focus { outline: none; }
@@ -77,7 +77,7 @@
 <div class="ep-wrap home">
   <p class="ep-crumb"><a href="/compare/" class="ep-sllink" style="margin-left:0">★ Your shortlist</a><a href="/deadlines/" class="ep-sllink">📅 Deadlines</a></p>
   <h1>Big Game Planner</h1>
-  <p class="lede">Twenty years of general-season harvest data, unit by unit. Pick a species, then rank units by hunter success, trophy animals, draw odds and public land, and dig into any unit's trend.</p>
+  <p class="lede">Elk and deer harvest and draw data for Idaho, Montana, Oregon and Washington, unit by unit. Pick a species, then rank units by hunter success, trophy animals, draw odds and public land, and dig into any unit's trend.</p>
   <nav class="picker" id="species" aria-label="Species"></nav>
   <section class="west" aria-label="Map of western states"><div id="west"></div><p class="key"><span><i class="live-sw"></i>Planner ready for this species: tap a state to open it</span><span><i class="soon-sw"></i>On the way</span></p></section>
   <div class="states" id="states"><p class="ep-loading">Loading states…</p></div>
@@ -123,14 +123,14 @@
         .attr('aria-label', 'Map of the western states. ' + all.find((a) => a.key === pick).name + ' planners are ready for ' + ready.map((s) => s.name).join(' and ') + '.');
       const isLive = (f) => { const s = byCode.get(f.properties.code); return s && spOf(s); };
       svg.append('g').selectAll('path').data(west.features.filter((f) => !isLive(f))).join('path').attr('d', path)
-        .style('fill', 'var(--color-bg)').style('stroke', 'var(--color-border-line)').style('stroke-width', 1.5);
+        .style('fill', 'var(--color-bg)').style('stroke', 'none');
       for (const f of west.features.filter(isLive)) {
         const s = byCode.get(f.properties.code), x = spOf(s);
         const a = svg.append('a').attr('class', 'st').attr('href', x.path).attr('aria-label', 'Open the ' + s.name + ' ' + name + ' planner');
         a.append('path').attr('class', 'fill').attr('d', path(f));
         a.append('g').selectAll('path').data(s.mesh).join('path').attr('d', path)
           .style('fill', 'none').style('stroke', '#fff').style('stroke-opacity', 0.28).style('stroke-width', 0.6).style('pointer-events', 'none');
-        a.append('path').attr('class', 'edge').attr('d', path(f)).style('fill', 'none').style('stroke', 'var(--spruce)').style('stroke-width', 2);
+        a.append('path').attr('class', 'edge').attr('d', path(f)).attr('fill', 'none').attr('stroke', 'none');
         a.on('pointermove', (ev) => {
           tip.style('display', null).html('');
           tip.append('div').append('b').text(s.name + ' ' + name);
@@ -141,6 +141,10 @@
           tip.style('left', Math.max(0, Math.min(px + 14, westBox.parentNode.clientWidth - tw)) + 'px').style('top', Math.max(0, py - 90) + 'px');
         }).on('pointerleave', () => tip.style('display', 'none'));
       }
+      // state borders in blaze orange, drawn on top so shared borders show in full
+      svg.append('g').attr('class', 'borders').selectAll('path').data(west.features).join('path').attr('d', path)
+        .style('fill', 'none').style('stroke', 'var(--blaze)').style('stroke-width', (f) => isLive(f) ? 2 : 1.25).style('stroke-opacity', (f) => isLive(f) ? 1 : 0.6)
+        .style('stroke-linejoin', 'round').style('pointer-events', 'none');
       const lab = svg.append('g');
       for (const f of west.features) {
         const live = isLive(f);
