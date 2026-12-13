@@ -33,7 +33,7 @@ CONFIG = {
     "tagLabel": "Draw odds for",
     "tagOptions": ["A", "B"],
     "drawYear": 2026, "tagYear": 2027,
-    "pubDefault": 50,
+    "pubDefault": 0,
     "defaultSel": "12",
     "residency": True,
     "residentIntro": ("Residents buy A or B zone tags over the counter, so there's no draw. Capped zones have a set number of "
@@ -82,7 +82,7 @@ DEER_CONFIG = {
     ],
     "firstYear": 2006, "lastYear": 2025,
     "tagMode": "none",
-    "pubDefault": 50,
+    "pubDefault": 0,
     "defaultSel": "39",
     "extraCols": [{"f": "whitetail", "t": "Whitetail share", "src": "whitetailPct"}],
     "intro": ("Idaho reports mule deer and whitetail together, with each unit's whitetail share. Residents buy general "

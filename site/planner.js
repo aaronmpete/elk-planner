@@ -485,7 +485,7 @@ function start(S) {
     const c = el('td', { text: (on ? '⚑ ' : '') + pct(v) });
     if (on) {
       c.className = kind === 'pub' ? 'ep-pub' : 'ep-cow';
-      c.title = kind === 'pub' ? 'Only ' + pct(v) + ' federal public land, under your ' + EP.pub + '% flag' : 'Antlerless ' + SP.plural + ' made up ' + pct(v) + ' of the harvest';
+      c.title = kind === 'pub' ? 'Only ' + pct(v) + ' public land, under your ' + EP.pub + '% flag' : 'Antlerless ' + SP.plural + ' made up ' + pct(v) + ' of the harvest';
     }
     return c;
   };
