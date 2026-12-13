@@ -30,14 +30,14 @@ CONFIG = {
     ],
     "firstYear": 2006, "lastYear": 2025,
     "tagMode": "draw",
-    "tags": "Residents buy over the counter · nonresidents draw",
+    "tags": "Residents buy OTC · nonresidents draw",
     "tagLabel": "Draw odds for",
     "tagOptions": ["A", "B"],
     "drawYear": 2026, "tagYear": 2027,
     "pubDefault": 0,
     "defaultSel": "12",
     "residency": True,
-    "residentIntro": ("Residents buy A or B zone tags over the counter, so there's no draw. Capped zones have a set number of "
+    "residentIntro": ("Residents buy A or B zone tags OTC, so there's no draw. Capped zones have a set number of "
                       "resident tags that go on sale on one day in early July and can sell out. Pick A or B to match the tag "
                       "whose season covers your weapon."),
     "intro": ("Which tag covers your weapon's season varies by zone, so check the zone's seasons and pick A or B "
@@ -83,12 +83,12 @@ DEER_CONFIG = {
     ],
     "firstYear": 2006, "lastYear": 2025,
     "tagMode": "none",
-    "tags": "Residents buy over the counter · nonresidents draw",
+    "tags": "Residents buy OTC · nonresidents draw",
     "pubDefault": 0,
     "defaultSel": "39",
     "extraCols": [{"f": "whitetail", "t": "Whitetail share", "src": "whitetailPct"}],
     "intro": ("Idaho reports mule deer and whitetail together, with each unit's whitetail share. Residents buy general "
-              "deer tags over the counter; nonresidents draw for regular (mule deer and whitetail) or whitetail-only tags by unit, "
+              "deer tags OTC; nonresidents draw for regular (mule deer and whitetail) or whitetail-only tags by unit, "
               "and the nonresident draw columns show how that draw went. "
               "Check the seasons for your unit: some are whitetail-only or have antler-point rules."),
     "notes": [

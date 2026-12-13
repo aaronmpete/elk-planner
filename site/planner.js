@@ -1,7 +1,7 @@
 // Elk planner: one front end for every state.
 // The page's <div class="ep" data-state="wa"> names the state; its data comes from data/<state>.json,
 // built by pipeline/build.py. Nothing in this file is specific to one state: labels, weapons,
-// tag rules (draw odds vs. over-the-counter tag areas) and notes all come from the file's config.
+// tag rules (draw odds vs. OTC tag areas) and notes all come from the file's config.
 {
 const root = document.querySelector('.ep');
 const code = root.getAttribute('data-state');
@@ -102,9 +102,9 @@ function start(S) {
   const ZONES = S.zones && S.zones.length > 0;
   const EXTRA = (C.extraCols || []).filter((x) => S.harvest.cols.includes(x.src));
   const ODDS = () => DRAW && EP.res !== 'r';   // draw odds apply (nonresidents in a draw state)
-  const RES = () => DRAW && EP.res === 'r';    // residents buying over the counter in a draw state
+  const RES = () => DRAW && EP.res === 'r';    // residents buying OTC in a draw state
   const cappedFor = (capped, t) => capped === 'Yes' || (capped === 'B tag only' && t === 'B');
-  const resTag = (r, t) => r['draw_' + t] == null ? 'No ' + t + ' tag' : cappedFor(r.capped, t) ? 'OTC, capped' : 'Over the counter';
+  const resTag = (r, t) => r['draw_' + t] == null ? 'No ' + t + ' tag' : cappedFor(r.capped, t) ? 'OTC, capped' : 'OTC';
   const LAST = C.lastYear, FIRST = C.firstYear;
   const W_YEARS = { '1': [LAST], '5': d3.range(LAST - 4, LAST + 1), '10': d3.range(LAST - 9, LAST + 1), '20': d3.range(LAST - 19, LAST + 1) };
   const W_SHORT = { '1': String(LAST), '5': (LAST - 4) + '–' + LAST, '10': (LAST - 9) + '–' + LAST, '20': (LAST - 19) + '–' + LAST };
@@ -680,7 +680,7 @@ function start(S) {
         facts.forEach(([f, l], i) => parts.push(el('span', { text: fmt(f, t[f]) }), T(l + (i === facts.length - 1 ? '.' : i === facts.length - 2 ? ' and ' : ', '))));
       }
       if (t.legal) parts.push(T(' Legal ' + SP.plural + ' in ' + C.regYear + ': ' + t.legal + '.'));
-      if (RES()) parts.push(T(t['draw_' + EP.tag] == null ? ' Its zone has no ' + EP.tag + ' tag.' : cappedFor(t.capped, EP.tag) ? ' Its zone is capped for the ' + EP.tag + ' tag, so resident tags can sell out on sale day.' : ' Its ' + EP.tag + ' tag is sold over the counter.'));
+      if (RES()) parts.push(T(t['draw_' + EP.tag] == null ? ' Its zone has no ' + EP.tag + ' tag.' : cappedFor(t.capped, EP.tag) ? ' Its zone is capped for the ' + EP.tag + ' tag, so resident tags can sell out on sale day.' : ' Its ' + EP.tag + ' tag is sold OTC.'));
       if (cowFlag(t.cowShare) && (k === 'success' || k === 'six' || k === 'sixSucc')) parts.push(T(' Heads up: ' + SP.females + ' were ' + pct(t.cowShare) + ' of its harvest.'));
       if (rows[1]) parts.push(T(' Next is ' + uname(rows[1].unit) + (DRAW ? ' (' + rows[1].zone + ')' : '') + ' at ' + (k === 'quiet' ? fmt('density', rows[1].pubDensity) + ' per sq mi' : fmt(k, rows[1][k])) + '.'));
       take.replaceChildren(...parts);
@@ -1083,7 +1083,7 @@ function start(S) {
     if (hasLegal && info.legal) C.weapons.forEach((w) => items.push([w.label + ': legal ' + SP.plural + ' (' + C.regYear + ')', info.legal[w.key] || '—']));
     if (DRAW) {
       const z = zoneInfo.get(info.zone) || {};
-      C.tagOptions.forEach((t) => items.push([t + ' tag', (z.draw && z.draw[t] != null ? 'Nonresident draw odds ' + pct(z.draw[t]) + ' (' + C.drawYear + ')' : 'No ' + t + ' tag in this ' + Z) + (z.draw && z.draw[t] != null ? '. Residents: ' + (cappedFor(z.capped, t) ? 'over the counter, capped (can sell out)' : 'over the counter') : '')]));
+      C.tagOptions.forEach((t) => items.push([t + ' tag', (z.draw && z.draw[t] != null ? 'Nonresident draw odds ' + pct(z.draw[t]) + ' (' + C.drawYear + ')' : 'No ' + t + ' tag in this ' + Z) + (z.draw && z.draw[t] != null ? '. Residents: ' + (cappedFor(z.capped, t) ? 'OTC, capped (can sell out)' : 'OTC') : '')]));
       if (z.nrTags != null) items.push(['Nonresident A tags, ' + C.tagYear, comma(z.nrTags) + ' for the ' + info.zone + ' ' + Z]);
       if (z.units) items.push([cap(Z) + ' ' + Us, z.units.join(', ')]);
     }
@@ -1165,7 +1165,7 @@ function start(S) {
     const hunts = ru.hunts.map((k) => R.hunts[k]).filter(Boolean);
     const drawName = R.drawWord + 's';
     const tabs = el('span', { class: 'ep-seg', role: 'group', 'aria-label': 'Season type' });
-    [['g', 'General seasons' + (R.agency === 'WDFW' ? ' (over the counter)' : '') + (R.noGeneral ? '' : ' · ' + ru.general.length)], ['d', drawName + ' (draw) · ' + hunts.length]].forEach(([v, t]) => {
+    [['g', 'General seasons' + (R.agency === 'WDFW' ? ' (OTC)' : '') + (R.noGeneral ? '' : ' · ' + ru.general.length)], ['d', drawName + ' (draw) · ' + hunts.length]].forEach(([v, t]) => {
       const b = el('button', { type: 'button', class: ruleTab === v ? 'on' : null, 'aria-pressed': String(ruleTab === v), text: t });
       b.addEventListener('click', () => { ruleTab = v; drawRules(); });
       tabs.append(b);
@@ -1465,7 +1465,7 @@ function start(S) {
   function drawModeBar() {
     if (!REGS || !Object.keys(REGS.hunts || {}).length) { modeBar.replaceChildren(); return; }
     const s = el('span', { class: 'ep-seg ep-modeseg', role: 'group', 'aria-label': 'Hunt type' });
-    [['g', 'General seasons' + (REGS.agency === 'WDFW' ? ' (over the counter)' : '')], ['d', REGS.drawWord + 's (draw)']].forEach(([v, t]) => {
+    [['g', 'General seasons' + (REGS.agency === 'WDFW' ? ' (OTC)' : '')], ['d', REGS.drawWord + 's (draw)']].forEach(([v, t]) => {
       const b = el('button', { type: 'button', class: EP.mode === v ? 'on' : null, 'aria-pressed': String(EP.mode === v), text: t });
       b.addEventListener('click', () => { if (EP.mode !== v) setMode(v); });
       s.append(b);

@@ -40,12 +40,12 @@ ELK_CONFIG = {
     ],
     "firstYear": FIRST_YEAR, "lastYear": LAST_YEAR, "regYear": REG_YEAR,
     "tagMode": "area",
-    "tags": "Over the counter for residents and nonresidents",
+    "tags": "OTC for residents and nonresidents",
     "tagLabel": "Elk tag area",
     "tagOptions": ["Eastside", "Westside"],
     "pubDefault": 0,
     "defaultSel": "121",
-    "intro": ("Washington's general elk tags are sold over the counter, so there's no draw. You pick one tag: "
+    "intro": ("Washington's general elk tags are sold OTC, so there's no draw. You pick one tag: "
               "Eastside or Westside, and archery, muzzleloader or modern firearm. That tag covers every general "
               "season for that weapon on its side of the state. Check the legal elk column: many GMUs are "
               "3-point minimum or spike-only, which shapes both success and the bull figures."),
@@ -77,7 +77,7 @@ DEER_CONFIG.update({
     "defaultSel": "117",
     "tagLabel": "Side of the state",
     "areaColumn": "Side",
-    "intro": ("Washington's general deer tags are sold over the counter and cover the whole state for your weapon: "
+    "intro": ("Washington's general deer tags are sold OTC and cover the whole state for your weapon: "
               "archery, muzzleloader or modern firearm. WDFW reports mule deer, blacktail and whitetail together, "
               "so the figures here are all deer. Check the legal deer column: rules are set by species, such as "
               "3-point minimum for mule deer and any buck for whitetail in much of the northeast."),

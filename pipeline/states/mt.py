@@ -40,12 +40,12 @@ ELK_CONFIG = {
     ],
     "firstYear": FIRST_YEAR, "lastYear": LAST_YEAR,
     "tagMode": "none",
-    "tags": "Residents buy over the counter · nonresidents draw",
+    "tags": "Residents buy OTC · nonresidents draw",
     "pubDefault": 0,
     "defaultSel": "313",
     "intro": ("Montana reports elk harvest by hunting district (HD) for all weapons together, and splits it by residents and "
               "nonresidents rather than by weapon, so pick who you're planning for above. Residents buy a general elk license "
-              "over the counter; nonresidents draw for a general elk or big game combination license. Many HDs also have "
+              "OTC; nonresidents draw for a general elk or big game combination license. Many HDs also have "
               "permit-only bull or antlerless seasons, and those hunters are included here: check the regulations for each HD."),
     "zoneCaption": "FWP manages HDs in seven regions. Figures here pool every HD in the region for the hunters picked.",
     "notes": [
@@ -70,7 +70,7 @@ DEER_CONFIG.update({
     "extraCols": [{"f": "whitetail", "t": "Whitetail share", "src": "whitetailPct"}],
     "intro": ("Montana reports deer harvest by hunting district (HD) for all weapons together, mule deer and whitetail "
               "combined with each HD's whitetail share, and splits it by residents and nonresidents rather than by weapon. "
-              "Residents buy a general deer license over the counter; nonresidents draw for a general deer or combination "
+              "Residents buy a general deer license OTC; nonresidents draw for a general deer or combination "
               "license. Many HDs have mule deer buck permits or whitetail-only portions: check the regulations for each HD."),
     "notes": [
         ["Success", "is deer taken ÷ hunters, summed over the window's years, all weapons and licenses together."],

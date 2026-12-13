@@ -3,7 +3,7 @@ wildlife management unit boundaries.
 
 Harvest: ODFW's yearly "Estimated Harvest by Zone, Wildlife Management Unit and Hunt" PDFs (from mandatory
 harvest reporting), one per species and weapon. Each lists every controlled hunt and general season by unit.
-The planner shows general seasons (over-the-counter tags); controlled hunts go to the draw view (regs.py).
+The planner shows general seasons (OTC tags); controlled hunts go to the draw view (regs.py).
 Boundaries: ODFW_Admin/WildlifeManagementUnits on nrimp.dfw.state.or.us.
 """
 import collections
@@ -173,10 +173,10 @@ ELK_CONFIG = {
     ],
     "firstYear": FIRST_YEAR, "lastYear": LAST_YEAR,
     "tagMode": "none",
-    "tags": "General seasons over the counter for residents and nonresidents · controlled hunts by draw",
+    "tags": "General seasons OTC for residents and nonresidents · controlled hunts by draw",
     "pubDefault": 0,
     "defaultSel": "16",
-    "intro": ("Oregon's general elk seasons are over the counter for residents and nonresidents: archery statewide, and rifle "
+    "intro": ("Oregon's general elk seasons are OTC for residents and nonresidents: archery statewide, and rifle "
               "Coast, Cascade and Rocky Mountain bull seasons by unit. Much of eastern Oregon is controlled hunts only, "
               "so those units show up dotted on the map: switch to Controlled hunts above to see them."),
     "notes": [
@@ -198,7 +198,7 @@ DEER_CONFIG.update({
                 "females": "does", "trophy": "4+", "trophyPts": "4 or more points"},
     "title": "Oregon Deer Planner",
     "defaultSel": "19",
-    "intro": ("Oregon's general buck seasons are over the counter for residents and nonresidents: western Oregon rifle and archery "
+    "intro": ("Oregon's general buck seasons are OTC for residents and nonresidents: western Oregon rifle and archery "
               "by unit. Eastern Oregon buck hunts are controlled hunts by draw, so those units show up dotted on the map: "
               "switch to Controlled hunts above to see them."),
     "notes": [
