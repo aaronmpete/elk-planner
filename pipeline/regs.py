@@ -128,6 +128,16 @@ def wa_build(path, d):
         WA_HARVEST, where=f"Animal='{harvest_animal}' AND Opportunity='Special Permit' AND UnitType='Hunt Number' AND LicenseYear={WA_YEAR - 1}",
         order_by="ID"))
     last = {(int(x["UnitNumber"]), (x["UnitName"] or "").strip().lower()): x for x in last}
+    older = cached(f"wa_permit_harvest_hist_{cat}_{WA_YEAR - 1}", lambda: arcgis_query(
+        WA_HARVEST, where=f"Animal='{harvest_animal}' AND Opportunity='Special Permit' AND UnitType='Hunt Number' AND LicenseYear>={WA_YEAR - 21}",
+        order_by="ID"))
+    hist_of = collections.defaultdict(dict)
+    for x in older:
+        e = {"a": x.get("Applications"), "d": x.get("PermitsIssued"), "h": x.get("Hunters"), "k": x.get("HarvestTotal")}
+        if sp == "deer":
+            pt = points(x)
+            e.update({"m": pt["bucks"], "p4": pt["p4n"], "p5": pt["p5n"]})
+        hist_of[(int(x["UnitNumber"]), (x["UnitName"] or "").strip().lower())][str(x["LicenseYear"])] = e
     gmus = {u["unit"] for u in d["units"]}
     area_ids = {x["UnitID"] for x in regs if x["UnitType"] not in ("GMU",) and x["UnitID"]}
     area_gmus = wa_area_gmus(area_ids, d["geo"])
@@ -181,7 +191,8 @@ def wa_build(path, d):
                         "hunters": prev.get("Hunters"), "harvest": prev.get("HarvestTotal"),
                         "success": None if prev.get("SuccessRate") is None else prev["SuccessRate"] / 100,
                         "odds": round(prev["PermitsIssued"] / prev["Applications"], 4) if prev.get("Applications") and prev.get("PermitsIssued") is not None else None,
-                        **(points(prev) if sp == "deer" else {})}}
+                        **(points(prev) if sp == "deer" else {})},
+                    "hist": hist_of.get((int(x["PermitHuntNumber"]), name.lower())) or None}
             dr = [wa_day(x["StartDate"]), wa_day(x["EndDate"])]
             if dr not in h["dates"]:
                 h["dates"].append(dr)
@@ -245,6 +256,35 @@ def id_hunt_page(hid):
         rows = [[cl(c) or "" for c in re.findall(r"<t[hd][^>]*>(.*?)</t[hd]>", r, re.S)] for r in re.findall(r"<tr[^>]*>(.*?)</tr>", tb, re.S)]
         tables.append(rows)
     num = lambda v: float(v.replace(",", "")) if v and re.fullmatch(r"[\d,.]+", v) else None
+    hist = {}   # {hunt number: {year: {h, k, m, t, a, d, ra, rd, na, nd}}}: every season on the page
+    for rows in tables:
+        if len(rows) < 2:
+            continue
+        hd = rows[0] if rows[0] and rows[0][0] == "Year" else rows[1] if len(rows) > 1 and rows[1] and rows[1][0] == "Year" else None
+        if not hd or "Hunt#" not in hd:
+            continue
+        ix = {c: i for i, c in enumerate(hd)}
+        body = rows[1:] if hd is rows[0] else rows[2:]
+        top = next((c for c in hd if re.fullmatch(r"%[456]\+Pts", c)), None)
+        for r in body:
+            if len(r) < len(hd) or not r[0].isdigit():
+                continue
+            y, hn = r[0], r[ix["Hunt#"]]
+            e = hist.setdefault(hn, {}).setdefault(y, {})
+            if "Hunters" in ix and "Harvest" in ix:
+                e.update({"h": num(r[ix["Hunters"]]), "k": num(r[ix["Harvest"]])})
+                m = num(r[ix["Antlered"]]) if "Antlered" in ix else None
+                if m is not None:
+                    e["m"] = m
+                    if top and num(r[ix[top]]) is not None:
+                        e["t"] = round(m * num(r[ix[top]]) / 100, 2)
+            elif "Draw*" in ix and r[ix["Draw*"]] == "1":
+                vals = [num(x) for x in r[ix["Draw*"] + 1:]]
+                if "1st Choice Applicants" in hd:   # residency table: res apps, awarded, %, nr apps, awarded, %
+                    e.update({"ra": vals[0], "rd": vals[1], "na": vals[3], "nd": vals[4]})
+                else:                               # choice table: 1st apps, awarded, %, 2nd apps, awarded, %, total, quota
+                    e.update({"a": vals[0], "d": vals[1]})
+    page["histBy"] = hist
     for rows in tables:
         if len(rows) < 3:
             continue
@@ -280,7 +320,7 @@ def id_build_all(datas):
     hids = sorted({x["id"] for r in rows.values() for x in r})
     pages = {}
     def one(h):
-        return h, cached(f"id_hunt_{ID_YEAR}_{h}", lambda: id_hunt_page(h))
+        return h, cached(f"id_hunt_v2_{ID_YEAR}_{h}", lambda: id_hunt_page(h))
     with concurrent.futures.ThreadPoolExecutor(6) as ex:
         for h, p in ex.map(one, hids):
             pages[h] = p
@@ -327,7 +367,14 @@ def id_build_all(datas):
                                         "who": "Youth only" if "Youth" in r["season"] else "Outfitter allocated" if "Outfitter" in r["season"] else None,
                                         "category": r["season"].replace("Controlled Hunt ", "") or None, "permits": perm,
                                         "units": [], "where": re.sub(r"\.+\s*Area [Ss]ize:", ". Area size:", p.get("areaNote") or "") or None, "notes": notes, "url": url, "draw": draw,
-                                        "last": p.get("last")}
+                                        "last": p.get("last"), "hist": (p.get("histBy") or {}).get(k) or None}
+                        hh = h["hist"] or {}
+                        if hh:   # the page's newest season for this hunt number (the page can list sibling hunts first)
+                            ly = max((y for y, e in hh.items() if e.get("h")), default=None)
+                            if ly:
+                                e = hh[ly]
+                                h["last"] = {"year": int(ly), "hunters": e["h"], "harvest": e["k"],
+                                             "success": round(e["k"] / e["h"], 3) if e.get("h") and e.get("k") is not None else None}
                     if [open_, close] not in h["dates"]:
                         h["dates"].append([open_, close])
                     if u not in h["units"]:
@@ -694,6 +741,25 @@ def or_build_all(datas):
                            "who": "Youth" if re.search(r"youth", dr["name"], re.I) else None, "category": "Antlered" if sp == "deer" else None,
                            "permits": dr["tags"], "units": [], "where": "New hunt area: see ODFW's map for its boundary.", "notes": [],
                            "url": OR_LINKS[0]["url"], "draw": dr["draw"], "last": None, **({"points": dr["points"]} if dr.get("points") else {})}
+        # Every season on record for each hunt: harvest from the summaries (2015 on), draws from the reports read
+        ti = 10 if sp == "elk" else 8
+        for r in rows:
+            if r["sec"] != "c":
+                continue
+            tok = r["hunt"].split()
+            if not tok or tok[0] not in hunts:
+                continue
+            e = hunts[tok[0]].setdefault("hist", {}).setdefault(str(r["year"]), {"h": 0, "k": 0, "m": 0})
+            v = r["v"]
+            e["h"] += v[0]; e["k"] += v[4]; e["m"] += v[3]
+            if v[ti] is not None:
+                e["t"] = e.get("t", 0) + v[ti]
+        for year, rep in reps:
+            for code, dr in rep.items():
+                if code in hunts:
+                    d = dr["draw"]
+                    hunts[code].setdefault("hist", {}).setdefault(str(year), {}).update(
+                        {"a": d["apps"], "d": d["drew"], "ra": d["resApps"], "rd": d["resDrew"], "na": d["nrApps"], "nd": d["nrDrew"]})
         add_flags("or", units, hunts)
         out[sp] = {"year": dyear or max(last_y.values()), "harvestYear": max(last_y.values()), "agency": "ODFW", "drawWord": "Controlled hunt", "pointsWord": "preference points",
                    "links": OR_LINKS, "units": units, "hunts": hunts,
