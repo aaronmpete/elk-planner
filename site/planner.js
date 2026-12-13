@@ -1,7 +1,7 @@
 // Elk planner: one front end for every state.
 // The page's <div class="ep" data-state="wa"> names the state; its data comes from data/<state>.json,
 // built by pipeline/build.py. Nothing in this file is specific to one state: labels, weapons,
-// tag rules (draw odds vs. over-the-counter tag areas) and notes all come from the file's config.
+// tag rules (draw odds vs. OTC tag areas) and notes all come from the file's config.
 {
 const root = document.querySelector('.ep');
 const code = root.getAttribute('data-state');
@@ -102,9 +102,9 @@ function start(S) {
   const ZONES = S.zones && S.zones.length > 0;
   const EXTRA = (C.extraCols || []).filter((x) => S.harvest.cols.includes(x.src));
   const ODDS = () => DRAW && EP.res !== 'r';   // draw odds apply (nonresidents in a draw state)
-  const RES = () => DRAW && EP.res === 'r';    // residents buying over the counter in a draw state
+  const RES = () => DRAW && EP.res === 'r';    // residents buying OTC in a draw state
   const cappedFor = (capped, t) => capped === 'Yes' || (capped === 'B tag only' && t === 'B');
-  const resTag = (r, t) => r['draw_' + t] == null ? 'No ' + t + ' tag' : cappedFor(r.capped, t) ? 'OTC, capped' : 'Over the counter';
+  const resTag = (r, t) => r['draw_' + t] == null ? 'No ' + t + ' tag' : cappedFor(r.capped, t) ? 'OTC, capped' : 'OTC';
   const LAST = C.lastYear, FIRST = C.firstYear;
   const W_YEARS = { '1': [LAST], '5': d3.range(LAST - 4, LAST + 1), '10': d3.range(LAST - 9, LAST + 1), '20': d3.range(LAST - 19, LAST + 1) };
   const W_SHORT = { '1': String(LAST), '5': (LAST - 4) + '–' + LAST, '10': (LAST - 9) + '–' + LAST, '20': (LAST - 19) + '–' + LAST };
@@ -138,6 +138,10 @@ function start(S) {
     ok.forEach(([u, v], i) => TROPHY10.set(u, { share: v, rank: i + 1, of: ok.length, top: i < cut }));
   }
   const T10_YEARS = (C.lastYear - 9) + '–' + C.lastYear;
+  // The map ramp runs light-to-dark in light mode and dark-to-light in dark mode, so say which end is better.
+  const SHADE = (() => { try { const cs = getComputedStyle(document.documentElement), L = (v) => { const c = d3.lab(cs.getPropertyValue(v).trim() || '#000'); return c.l; }; return L('--map-5') > L('--map-1') ? 'lighter' : 'darker'; } catch (e) { return 'darker'; } })();
+  // Short label for a state-record-book county: its best rank among the state's counties for P&Y or B&C.
+  const recShort = (x) => [x.py && x.py.rank <= 10 && 'P&Y #' + x.py.rank, x.bc && x.bc.rank <= 10 && 'B&C #' + x.bc.rank].filter(Boolean).join(', ') + ' for ' + x.category;
   const hasNrDraw = S.units.some((u) => u.nrDraw);
   const zoneInfo = new Map(S.zones.map((z) => [z.zone, z]));
   const zoneOfUnit = new Map();
@@ -438,15 +442,19 @@ function start(S) {
 
   const kState = el('div', { class: 'ep-big' }), kStateL = el('p', { class: 'ep-kl' }), kStateS = el('div', { class: 'ep-sub' });
   const kTop = el('div', { class: 'ep-big' }), kTopL = el('p', { class: 'ep-kl' }), kTopS = el('div', { class: 'ep-sub' });
+  // Expandable detail under the statewide and top-unit cards: the years behind the statewide figure, and the top 5.
+  const kStateB = el('div', { class: 'ep-kbody' }), kTopB = el('div', { class: 'ep-kbody' });
+  const kStateD = el('details', { class: 'ep-kdet' }, el('summary', { text: 'See the numbers behind it' }), kStateB);
+  const kTopD = el('details', { class: 'ep-kdet' }, el('summary', { text: 'Show the top 5' }), kTopB);
   const kSel = el('div', { class: 'ep-big' }), kSelS = el('div', { class: 'ep-sub' }), kSelA = el('a', { class: 'ep-open' });
   root.append(el('div', { class: 'ep-kpis' },
-    el('div', { class: 'ep-card' }, kStateL, kState, kStateS),
-    el('div', { class: 'ep-card' }, kTopL, kTop, kTopS),
+    el('div', { class: 'ep-card' }, kStateL, kState, kStateS, kStateD),
+    el('div', { class: 'ep-card' }, kTopL, kTop, kTopS, kTopD),
     el('div', { class: 'ep-card' }, el('p', { class: 'ep-kl', text: 'Selected ' + U }), kSel, kSelS, kSelA)));
 
   const card = (title, cap, body) => el('section', { class: 'ep-card' }, title, el('p', { class: 'ep-cap', text: cap }), body);
   const mapTitle = el('h2'), mapBox = el('div', { class: 'ep-map' });
-  root.append(card(mapTitle, 'Each ' + lu + ' is shaded by the score you\'re sorting by: darker green is better. Gray ' + Us + ' are filtered out or have no data for this weapon. The color scale is set by ' + Us + ' with 25+ hunters a year, so tiny ' + Us + ' with a lucky year don\'t wash out the rest. Orange outlines mark the top 5 (among ' + Us + ' with 25+ hunters a year). Red stripes mark ' + Us + ' under your public-land flag.' + (S.split ? ' The thin dark line marks the ' + C.tagOptions.join(' / ') + (C.areaColumn ? ' split.' : ' tag split.') : '') + ' Point at a ' + lu + ' for its numbers; tap one to chart it.' + (MIG ? ' Blue dots mark ' + Us + ' with USGS-mapped ' + MIG.species + ' winter range or migration corridors; use the migration filter above to show only those.' : ''), mapBox));
+  root.append(card(mapTitle, 'Each ' + lu + ' is shaded by the score you\'re ranking by: ' + SHADE + ' green is better. ' + (SHADE === 'lighter' ? 'Unshaded' : 'Gray') + ' ' + Us + ' are filtered out or have no data for this weapon. The color scale is set by ' + Us + ' with 25+ hunters a year, so tiny ' + Us + ' with a lucky year don\'t wash out the rest. Orange outlines mark the top 5 (among ' + Us + ' with 25+ hunters a year). Red stripes mark ' + Us + ' under your public-land flag.' + (S.split ? ' The thin dark line marks the ' + C.tagOptions.join(' / ') + (C.areaColumn ? ' split.' : ' tag split.') : '') + ' Point at a ' + lu + ' for its numbers; tap one to chart it.' + (MIG ? ' Blue dots mark ' + Us + ' with USGS-mapped ' + MIG.species + ' winter range or migration corridors; use the migration filter under More filters to show only those.' : ''), mapBox));
   const scatBox = el('div', { class: 'ep-chart' });
   const scatTitle = el('h2');
   const scatCap = el('p', { class: 'ep-cap' });
@@ -678,7 +686,7 @@ function start(S) {
         facts.forEach(([f, l], i) => parts.push(el('span', { text: fmt(f, t[f]) }), T(l + (i === facts.length - 1 ? '.' : i === facts.length - 2 ? ' and ' : ', '))));
       }
       if (t.legal) parts.push(T(' Legal ' + SP.plural + ' in ' + C.regYear + ': ' + t.legal + '.'));
-      if (RES()) parts.push(T(t['draw_' + EP.tag] == null ? ' Its zone has no ' + EP.tag + ' tag.' : cappedFor(t.capped, EP.tag) ? ' Its zone is capped for the ' + EP.tag + ' tag, so resident tags can sell out on sale day.' : ' Its ' + EP.tag + ' tag is sold over the counter.'));
+      if (RES()) parts.push(T(t['draw_' + EP.tag] == null ? ' Its zone has no ' + EP.tag + ' tag.' : cappedFor(t.capped, EP.tag) ? ' Its zone is capped for the ' + EP.tag + ' tag, so resident tags can sell out on sale day.' : ' Its ' + EP.tag + ' tag is sold OTC.'));
       if (cowFlag(t.cowShare) && (k === 'success' || k === 'six' || k === 'sixSucc')) parts.push(T(' Heads up: ' + SP.females + ' were ' + pct(t.cowShare) + ' of its harvest.'));
       if (rows[1]) parts.push(T(' Next is ' + uname(rows[1].unit) + (DRAW ? ' (' + rows[1].zone + ')' : '') + ' at ' + (k === 'quiet' ? fmt('density', rows[1].pubDensity) + ' per sq mi' : fmt(k, rows[1][k])) + '.'));
       take.replaceChildren(...parts);
@@ -687,6 +695,26 @@ function start(S) {
     kStateL.textContent = 'Statewide success, ' + M + ', ' + W_SHORT[EP.win];
     kState.textContent = pct(statewide(EP.method, EP.win), '.1%');
     kStateS.textContent = S.statewide && S.statewide.length ? cap(SP.plural) + ' taken ÷ hunters, statewide general-season totals for this weapon' : cap(SP.plural) + ' taken ÷ hunters, every general-season ' + lu + ' for this weapon';
+    {
+      const ys = W_YEARS[EP.win].slice().sort((a, b) => b - a).map((y) => [y, stateYear.get(EP.method + '|' + y)]).filter((x) => x[1]);
+      const agency = S.statewide && S.statewide.length;
+      const big = unitStats.filter((x) => x.win === EP.win && x.method === EP.method && x.hunters > 0).sort((a, b) => b.hunters - a.hunters);
+      const allH = d3.sum(big, (x) => x.hunters);
+      kStateB.replaceChildren(
+        el('table', { class: 'ep-ktable' }, el('thead', {}, el('tr', {}, ...['Year', 'Hunters', cap(SP.plural) + ' taken', 'Success'].map((h, i) => el('th', { class: i ? null : 'l', text: h })))),
+          el('tbody', {}, ...ys.map(([y, v]) => el('tr', {}, el('td', { class: 'l', text: String(y) }), el('td', { text: comma(v.hunters) }), el('td', { text: comma(v.harvest) }), el('td', { text: pct(v.hunters ? v.harvest / v.hunters : null, '.1%') }))),
+            ys.length > 1 ? el('tr', { class: 'ep-ktot' }, el('td', { class: 'l', text: 'All ' + ys.length }), el('td', { text: comma(d3.sum(ys, (x) => x[1].hunters)) }), el('td', { text: comma(d3.sum(ys, (x) => x[1].harvest)) }), el('td', { text: pct(statewide(EP.method, EP.win), '.1%') })) : null)),
+        el('p', { class: 'ep-sub', text: agency ? 'From ' + C.name + '\'s own statewide ' + M + ' totals, which count each hunter once.' : 'Added up from every ' + lu + '\'s general-season ' + M + ' report, so a hunter who hunted two ' + Us + ' counts twice.' }),
+        big.length ? el('p', { class: 'ep-sub' }, 'Busiest ' + Us + ' (' + W_SHORT[EP.win] + ', hunters a year): ', ...big.slice(0, 5).flatMap((x, i) => [i ? ', ' : '', el('a', { href: unitHref(x.unit), text: uname(x.unit) }), ' ' + comma(x.hunters) + (allH ? ' (' + pct(x.hunters / allH) + ')' : '')]), '. Every ' + lu + ' is in the table below.') : null);
+      const top5 = rows.slice(0, 5);
+      kTopB.replaceChildren(top5.length ? el('ol', { class: 'ep-ktop' }, ...top5.map((x) => {
+        const a = el('a', { href: unitHref(x.unit), text: uname(x.unit) });
+        const li = el('li', { class: x.unit === EP.sel ? 'on' : null }, a, el('b', { text: ' ' + (k === 'quiet' ? fmt('density', x.pubDensity) + '/sq mi' : fmt(k, x[k])) }),
+          el('div', { class: 'ep-sub', text: [x.zone && DRAW ? x.zone : x.name, pct(x.success, '.1%') + ' success', comma(x.hunters) + ' hunters/yr', pct(x.publicShare) + ' public'].filter(Boolean).join(' · ') }));
+        return li;
+      })) : el('p', { class: 'ep-sub', text: 'No ' + lu + ' matches these filters.' }),
+      el('p', { class: 'ep-sub', text: 'Ranked by ' + label(k).toLowerCase() + ' among ' + Us + ' with 25+ hunters a year. Tap a name for its page.' }));
+    }
     kTopL.textContent = 'Top ' + U + ': ' + label(k);
     if (t) {
       kTop.textContent = U + ' ' + t.unit + ' · ' + fmt(k, t[k]);
@@ -797,7 +825,7 @@ function start(S) {
           if (fl.length) tip.append('div').attr('class', 'ep-cow').text('⚠ ' + fl.map((f) => f.t).join(' · '));
           if (migOf(u)) tip.append('div').attr('class', 'ep-migtip').text('Migration: ' + migLine(u));
           if (TROPHY10.has(u) && TROPHY10.get(u).top) tip.append('div').text('🏆 Top 10% for ' + SP.trophy + ' ' + SP.males + ', ' + T10_YEARS);
-          if (RECU[u]) tip.append('div').text('📖 ' + RECU[u].map((x) => x.county + ' County: B&C top trophy county for ' + x.category).join('; '));
+          if (RECU[u]) tip.append('div').text('📖 ' + RECU[u].map((x) => x.county + ' County: ' + (x.py || x.bc ? recShort(x) : 'B&C top trophy county for ' + x.category)).join('; '));
           tip.append('div').attr('class', 'ep-tiphint').text('Click for the ' + lu + ' page');
         }
         tipAt(tip, ev, mapBox, 90);
@@ -997,7 +1025,7 @@ function start(S) {
         ctl(C.methodWord || 'Weapon', seg('method', C.weapons.map((w) => [w.key, w.label]), EP.method, C.methodWord || 'Weapon')),
         ctl('Averaging window', seg('win', [['1', LAST + ' only'], ['5', '5 years'], ['10', '10 years'], ['20', '20 years']], EP.win, 'Averaging window'))),
       U_.kpis = el('div', { class: 'ep-kpis' }),
-      el('section', { class: 'ep-card' }, U_.mapTitle = el('h2'), el('p', { class: 'ep-cap', text: window.L ? 'The ' + lu + ' is outlined in orange; neighboring ' + Us + ' in white. Drag to pan, pinch or use + and − to zoom, and click a neighbor to open its page. Use the layer button at the top right to switch to topo or turn on public land by agency (BLM data; state and private land show uncolored). Satellite photos are USGS aerial imagery.' + (MIG ? ' The migration layer (same button) shows USGS-mapped ' + MIG.species + ' winter range, migration corridors and stopovers.' : '') + ' ' + cap(U) + ' lines are simplified, so check exact boundaries in the regulations.' : 'The ' + lu + ' is outlined in orange. Neighboring ' + Us + ' are shaded by success for the same weapon and window, darker green being better. Tap a neighbor to open its page.' }), U_.map = el('div', { class: 'ep-map ep-umap' }), U_.dl = el('p', { class: 'ep-dlrow' })),
+      el('section', { class: 'ep-card' }, U_.mapTitle = el('h2'), el('p', { class: 'ep-cap', text: window.L ? 'The ' + lu + ' is outlined in orange; neighboring ' + Us + ' in white. Drag to pan, pinch or use + and − to zoom, and click a neighbor to open its page. Use the layer button at the top right to switch to topo or turn on public land by agency (BLM data; state and private land show uncolored). Satellite photos are USGS aerial imagery.' + (MIG ? ' The migration layer (same button) shows USGS-mapped ' + MIG.species + ' winter range, migration corridors and stopovers.' : '') + ' ' + cap(U) + ' lines are simplified, so check exact boundaries in the regulations.' : 'The ' + lu + ' is outlined in orange. Neighboring ' + Us + ' are shaded by success for the same weapon and window, ' + SHADE + ' green being better. Tap a neighbor to open its page.' }), U_.map = el('div', { class: 'ep-map ep-umap' }), U_.dl = el('p', { class: 'ep-dlrow' })),
       MIG ? (U_.mig = el('section', { class: 'ep-card ep-migcard' })) : null,
       LAND && LAND.accessYes ? (U_.access = el('section', { class: 'ep-card' })) : null,
       el('section', { class: 'ep-card' }, el('h2', { text: C.methodWord ? 'Residents and nonresidents' : 'Every weapon' }), U_.wcap = el('p', { class: 'ep-cap' }), el('div', { class: 'ep-tablewrap' }, U_.wtable = el('table', { 'aria-label': 'This ' + lu + ' by weapon' }))),
@@ -1081,7 +1109,7 @@ function start(S) {
     if (hasLegal && info.legal) C.weapons.forEach((w) => items.push([w.label + ': legal ' + SP.plural + ' (' + C.regYear + ')', info.legal[w.key] || '—']));
     if (DRAW) {
       const z = zoneInfo.get(info.zone) || {};
-      C.tagOptions.forEach((t) => items.push([t + ' tag', (z.draw && z.draw[t] != null ? 'Nonresident draw odds ' + pct(z.draw[t]) + ' (' + C.drawYear + ')' : 'No ' + t + ' tag in this ' + Z) + (z.draw && z.draw[t] != null ? '. Residents: ' + (cappedFor(z.capped, t) ? 'over the counter, capped (can sell out)' : 'over the counter') : '')]));
+      C.tagOptions.forEach((t) => items.push([t + ' tag', (z.draw && z.draw[t] != null ? 'Nonresident draw odds ' + pct(z.draw[t]) + ' (' + C.drawYear + ')' : 'No ' + t + ' tag in this ' + Z) + (z.draw && z.draw[t] != null ? '. Residents: ' + (cappedFor(z.capped, t) ? 'OTC, capped (can sell out)' : 'OTC') : '')]));
       if (z.nrTags != null) items.push(['Nonresident A tags, ' + C.tagYear, comma(z.nrTags) + ' for the ' + info.zone + ' ' + Z]);
       if (z.units) items.push([cap(Z) + ' ' + Us, z.units.join(', ')]);
     }
@@ -1163,7 +1191,7 @@ function start(S) {
     const hunts = ru.hunts.map((k) => R.hunts[k]).filter(Boolean);
     const drawName = R.drawWord + 's';
     const tabs = el('span', { class: 'ep-seg', role: 'group', 'aria-label': 'Season type' });
-    [['g', 'General seasons' + (R.agency === 'WDFW' ? ' (over the counter)' : '') + (R.noGeneral ? '' : ' · ' + ru.general.length)], ['d', drawName + ' (draw) · ' + hunts.length]].forEach(([v, t]) => {
+    [['g', 'General seasons' + (R.agency === 'WDFW' ? ' (OTC)' : '') + (R.noGeneral ? '' : ' · ' + ru.general.length)], ['d', drawName + ' (draw) · ' + hunts.length]].forEach(([v, t]) => {
       const b = el('button', { type: 'button', class: ruleTab === v ? 'on' : null, 'aria-pressed': String(ruleTab === v), text: t });
       b.addEventListener('click', () => { ruleTab = v; drawRules(); });
       tabs.append(b);
@@ -1191,7 +1219,7 @@ function start(S) {
       else body.append(el('p', { class: 'ep-cap', text: R.agency === 'WDFW'
         ? 'Draw odds are last season\'s permits ÷ applications for the same hunt (' + (R.year - 1) + '). Washington\'s draw is weighted by your points, so your own odds can be well above or below that. Success is the share of permit holders who reported a kill.'
         : R.agency === 'FWP' ? 'Draw odds are applicants who drew in FWP\'s ' + R.year + ' drawing, overall and for nonresidents. Under each hunt: the share who drew at each bonus-point level (residents), from FWP\'s detailed bonus-point statistics.'
-        : R.agency === 'ODFW' ? 'Draw odds are first-choice applicants who drew in ODFW\'s ' + R.year + ' draw, overall and for residents and nonresidents. Odds by preference points are estimates: ODFW gives 75% of tags by points and the rest by random draw. Success is from the ' + R.year + ' season\'s mandatory harvest reports.'
+        : R.agency === 'ODFW' ? 'Draw odds are first-choice applicants who drew in ODFW\'s ' + R.year + ' draw, overall and for residents and nonresidents. Odds by preference points are estimates: ODFW gives 75% of tags by points and the rest by random draw. Success is from the ' + (R.harvestYear || R.year) + ' season\'s mandatory harvest reports.'
         : 'Draw odds are first-choice applicants who drew in the ' + R.year + ' draw, overall and for residents and nonresidents. Success is from the ' + (R.year - 1) + ' season.' }));
       const UPTS = hunts.some((h) => h.last && h.last.p4 != null);
       const HDATES = hunts.some((h) => h.dates && h.dates.length), HSUCC = hunts.some((h) => h.last);
@@ -1300,9 +1328,10 @@ function start(S) {
       trophyList()));
     else if (t10) good.push(el('details', { class: 'ep-flag ep-neutral' }, el('summary', { text: '🏆 ' + cap(SP.trophy) + ' ' + SP.males + ': #' + t10.rank + ' of ' + t10.of + ' ' + Us }),
       el('p', { text: pct(t10.share) + ' of ' + SP.males + ' taken here in ' + T10_YEARS + ' had ' + SP.trophyPts + '. These ' + Us + ' make the top 10%:' }), trophyList()));
-    (RECU[EP.sel] || []).forEach((x) => good.push(el('details', { class: 'ep-flag ep-good' }, el('summary', { text: '📖 Record-book county: ' + x.county }),
-      el('p', { text: x.county + ' County, which covers ' + pct(x.share) + ' of this ' + lu + ', is #' + x.rank + ' on the Boone and Crockett Club\'s Top 125 trophy counties with ' + x.entries + ' ' + x.category + ' in the records (all-time entries, list published 2012).' }),
-      el('p', {}, el('a', { href: x.url, target: '_blank', rel: 'noopener', text: 'B&C list' })))));
+    (RECU[EP.sel] || []).forEach((x) => good.push(el('details', { class: 'ep-flag ep-good' }, el('summary', { text: '📖 Record-book county: ' + x.county + (x.py || x.bc ? ' (' + recShort(x) + ')' : '') }),
+      x.py || x.bc ? el('p', { text: x.county + ' County covers ' + pct(x.share) + ' of this ' + lu + '. ' + C.name + '\'s state record book lists ' + [x.py && x.py.n + ' Pope and Young (archery) ' + x.category + ', #' + x.py.rank + ' among ' + C.name + ' counties, ' + x.py.recent + ' since 2000', x.bc && x.bc.n + ' Boone and Crockett ' + x.category + ', #' + x.bc.rank + ', ' + x.bc.recent + ' since 2000'].filter(Boolean).join('; and ') + ' from this county. The book takes in every B&C and P&Y entry from the state; some entries name no county and aren\'t counted.' })
+        : el('p', { text: x.county + ' County, which covers ' + pct(x.share) + ' of this ' + lu + ', is #' + x.rank + ' on the Boone and Crockett Club\'s Top 125 trophy counties with ' + x.entries + ' ' + x.category + ' in the records (all-time entries, list published 2012).' }),
+      el('p', {}, el('a', { href: x.url, target: '_blank', rel: 'noopener', text: x.py || x.bc ? 'State record book' : 'B&C list' })))));
     U_.flags.replaceChildren(...good, ...fl.map((f) => {
       const d = el('details', { class: 'ep-flag ep-flag-' + f.k }, el('summary', { text: '⚠ ' + f.t }),
         ...f.notes.map((n) => el('p', { text: n })), f.url ? el('p', {}, el('a', { href: f.url, target: '_blank', rel: 'noopener', text: 'Agency details' })) : null);
@@ -1462,7 +1491,7 @@ function start(S) {
   function drawModeBar() {
     if (!REGS || !Object.keys(REGS.hunts || {}).length) { modeBar.replaceChildren(); return; }
     const s = el('span', { class: 'ep-seg ep-modeseg', role: 'group', 'aria-label': 'Hunt type' });
-    [['g', 'General seasons' + (REGS.agency === 'WDFW' ? ' (over the counter)' : '')], ['d', REGS.drawWord + 's (draw)']].forEach(([v, t]) => {
+    [['g', 'General seasons' + (REGS.agency === 'WDFW' ? ' (OTC)' : '')], ['d', REGS.drawWord + 's (draw)']].forEach(([v, t]) => {
       const b = el('button', { type: 'button', class: EP.mode === v ? 'on' : null, 'aria-pressed': String(EP.mode === v), text: t });
       b.addEventListener('click', () => { if (EP.mode !== v) setMode(v); });
       s.append(b);
@@ -1520,7 +1549,7 @@ function start(S) {
       { f: 'odds', t: 'Draw odds', v: (r) => el('b', { text: oneIn(r.odds) }) },
       BYPTS && MY.pts != null && { f: 'mine', t: 'Your odds (' + (MY.res === 'res' ? 'resident' : 'nonresident') + ', ' + MY.pts + ' pts)', v: (r) => r.mineAt ? el('span', {}, el('b', { text: oneIn(r.mine) }), el('div', { class: 'ep-sub', text: (r.mineAt.exact ? '' : 'at ' + r.mineAt.at + ' pts: ') + comma(r.mineAt.drew) + ' of ' + comma(r.mineAt.apps) })) : '—' },
       all.some((r) => r.nr != null) && { f: 'nr', t: 'Nonresident odds', v: (r) => oneIn(r.nr) },
-      { f: 'success', t: 'Success ' + (R.agency === 'ODFW' ? R.year : R.year - 1), v: (r) => r.success != null ? pct(r.success) : '—' },
+      { f: 'success', t: 'Success ' + (R.agency === 'ODFW' ? (R.harvestYear || R.year) : R.year - 1), v: (r) => r.success != null ? pct(r.success) : '—' },
       PTS && { f: 'p4s', t: '4+ pt bucks', v: (r) => ptCell(r.p4, r.p4n, r.bucks) },
       PTS && { f: 'p5s', t: '5+ pt bucks', v: (r) => ptCell(r.p5, r.p5n, r.bucks) },
       { f: 'combo', t: 'Odds × success', v: (r) => r.combo != null ? (r.combo >= 0.001 ? pct(r.combo, '.1%') : '<0.1%') : '—' }
@@ -1543,13 +1572,13 @@ function start(S) {
       el('p', { class: 'ep-note', text: R.agency === 'WDFW'
         ? 'Washington\'s special permits are drawn each spring, and you apply by hunt number. Draw odds here are ' + (R.year - 1) + ' permits ÷ applications for the same hunt, so they show how crowded a hunt is, not your own chance: the draw is weighted by your points. Success is the share of ' + (R.year - 1) + ' permit holders who reported a kill. Odds × success is a rough chance of drawing and then filling the tag.' + (PTS ? ' 4+ pt and 5+ pt bucks are shares of the bucks permit holders reported taking in ' + (R.year - 1) + ', in WDFW\'s harvest-report point classes (1, 2, 3, 4 and 5+ points; 4+ counts the 4 and 5+ classes). Many hunts took only a few bucks, so one buck swings these a lot.' : '')
         : R.agency === 'FWP' ? 'Montana\'s deer and elk permits are drawn in April and B licenses in June; you apply by permit number. Draw odds are the share of applicants who drew in FWP\'s ' + R.year + ' drawing. Enter your bonus points to see the share who drew at your level (where no one applied with exactly your points, the nearest lower level is used). B licenses are antlerless. Permit seasons and legal animals vary: check FWP\'s regulations.'
-        : R.agency === 'ODFW' ? 'Oregon\'s controlled hunts are drawn in June (apply by May 15), and you apply by hunt number. Draw odds are the share of first-choice applicants who drew in ODFW\'s ' + R.year + ' draw. Enter your preference points to see estimated odds at your level: ODFW gives 75% of tags to the applicants with the most points and the other 25% by random draw, which is spread evenly here. Success is from ' + R.year + ' mandatory harvest reports. Odds × success is a rough chance of drawing and then filling the tag.' + (SP.key === 'deer' ? ' From 2026, Eastern Oregon buck hunts use new Deer Hunt Areas, so check ODFW\'s current hunt numbers before you apply.' : '')
+        : R.agency === 'ODFW' ? 'Oregon\'s controlled hunts are drawn in June (apply by May 15), and you apply by hunt number. Draw odds are the share of first-choice applicants who drew in ODFW\'s ' + R.year + ' draw (older years for hunts that weren\'t offered in it). Enter your preference points to see estimated odds at your level: ODFW gives 75% of tags to the applicants with the most points and the other 25% by random draw, which is spread evenly here. Success is from ' + (R.harvestYear || R.year) + ' mandatory harvest reports. Odds × success is a rough chance of drawing and then filling the tag.' + (SP.key === 'deer' ? ' From 2026, Eastern Oregon buck hunts use new Deer Hunt Areas, so check ODFW\'s current hunt numbers before you apply.' : '')
         : 'Idaho\'s controlled hunts are drawn each June; you apply by hunt number. Draw odds are the share of first-choice applicants who drew in the ' + R.year + ' draw (nonresidents shown separately). Success is from the ' + (R.year - 1) + ' season. Odds × success is a rough chance of drawing and then filling the tag.' }),
       el('div', { class: 'ep-kpis' },
         el('div', { class: 'ep-card' }, el('p', { class: 'ep-kl', text: cap(word) + ' shown' }), el('div', { class: 'ep-big', text: comma(rows.length) }), el('div', { class: 'ep-sub', text: comma(d3.sum(rows, (r) => r.permits || 0)) + ' permits in ' + R.year })),
         el('div', { class: 'ep-card' }, el('p', { class: 'ep-kl', text: 'Best odds × success' }), el('div', { class: 'ep-big', text: top ? pct(top.combo, '.1%') : '—' }), el('div', { class: 'ep-sub', text: top ? 'Hunt ' + top.num + ' ' + top.name + ': ' + oneIn(top.odds) + ' odds, ' + pct(top.success) + ' success' : 'No draw results for these hunts' })),
         el('div', { class: 'ep-card' }, el('p', { class: 'ep-kl', text: 'Applications' }), el('div', { class: 'ep-big', text: comma(d3.sum(rows, (r) => r.apps || 0)) }), el('div', { class: 'ep-sub', text: R.agency === 'WDFW' ? 'For these hunts in ' + (R.year - 1) : 'First-choice, ' + R.year + ' draw' }))),
-      el('section', { class: 'ep-card' }, el('h2', { text: 'Map: best draw odds in each ' + lu }), el('p', { class: 'ep-cap', text: 'Each ' + lu + ' is shaded by the best draw odds among the hunts shown that cover it: darker is easier to draw. Gray ' + Us + ' have none of these hunts. Point at a ' + lu + ' for its hunts; tap it to list only those.' }), mapBox2),
+      el('section', { class: 'ep-card' }, el('h2', { text: 'Map: best draw odds in each ' + lu }), el('p', { class: 'ep-cap', text: 'Each ' + lu + ' is shaded by the best draw odds among the hunts shown that cover it: ' + SHADE + ' is easier to draw. ' + (SHADE === 'lighter' ? 'Unshaded' : 'Gray') + ' ' + Us + ' have none of these hunts. Point at a ' + lu + ' for its hunts; tap it to list only those.' }), mapBox2),
       el('section', { class: 'ep-card' }, el('div', { class: 'ep-tablehead' }, el('h2', { text: cap(word) })),
         el('p', { class: 'ep-cap', text: comma(rows.length) + ' hunts' + (rows.length > 400 ? ' (first 400 shown; narrow the filters to see the rest)' : '') + '. Tap a heading to sort. Hunt numbers link to the agency\'s page where it has one.' }),
         el('div', { class: 'ep-tablewrap' }, el('table', { class: 'ep-rtable', 'aria-label': cap(word) }, el('thead', {}, headRow), tableBody))));

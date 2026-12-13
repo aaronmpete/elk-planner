@@ -3,7 +3,7 @@ wildlife management unit boundaries.
 
 Harvest: ODFW's yearly "Estimated Harvest by Zone, Wildlife Management Unit and Hunt" PDFs (from mandatory
 harvest reporting), one per species and weapon. Each lists every controlled hunt and general season by unit.
-The planner shows general seasons (over-the-counter tags); controlled hunts go to the draw view (regs.py).
+The planner shows general seasons (OTC tags); controlled hunts go to the draw view (regs.py).
 Boundaries: ODFW_Admin/WildlifeManagementUnits on nrimp.dfw.state.or.us.
 """
 import collections
@@ -173,10 +173,10 @@ ELK_CONFIG = {
     ],
     "firstYear": FIRST_YEAR, "lastYear": LAST_YEAR,
     "tagMode": "none",
-    "tags": "General seasons over the counter for residents and nonresidents · controlled hunts by draw",
+    "tags": "General seasons OTC for residents and nonresidents · controlled hunts by draw",
     "pubDefault": 0,
     "defaultSel": "16",
-    "intro": ("Oregon's general elk seasons are over the counter for residents and nonresidents: archery statewide, and rifle "
+    "intro": ("Oregon's general elk seasons are OTC for residents and nonresidents: archery statewide, and rifle "
               "Coast, Cascade and Rocky Mountain bull seasons by unit. Much of eastern Oregon is controlled hunts only, "
               "so those units show up dotted on the map: switch to Controlled hunts above to see them."),
     "notes": [
@@ -189,7 +189,7 @@ ELK_CONFIG = {
         ["Year-to-year swings are noise, not bad data.", "ODFW's figures are estimates from mandatory hunter reports. Lean on the 5-year window."],
         ["Gaps", "ODFW's harvest summaries on its website start in 2019. Some seasons moved from general to controlled over those years, so a unit can drop out of a weapon partway through."],
     ],
-    "sources": "ODFW estimated elk harvest by wildlife management unit and hunt, 2019–2025; ODFW wildlife management units; Esri USA Federal Lands.",
+    "sources": "ODFW estimated elk harvest by wildlife management unit and hunt, 2019–2025; ODFW preference point draw reports, 2024–2026; ODFW wildlife management units; Esri USA Federal Lands.",
     "foot": "Check current ODFW regulations before you apply or hunt.",
 }
 DEER_CONFIG = copy.deepcopy(ELK_CONFIG)
@@ -198,7 +198,7 @@ DEER_CONFIG.update({
                 "females": "does", "trophy": "4+", "trophyPts": "4 or more points"},
     "title": "Oregon Deer Planner",
     "defaultSel": "19",
-    "intro": ("Oregon's general buck seasons are over the counter for residents and nonresidents: western Oregon rifle and archery "
+    "intro": ("Oregon's general buck seasons are OTC for residents and nonresidents: western Oregon rifle and archery "
               "by unit. Eastern Oregon buck hunts are controlled hunts by draw, so those units show up dotted on the map: "
               "switch to Controlled hunts above to see them."),
     "notes": [
@@ -211,7 +211,7 @@ DEER_CONFIG.update({
         ["Gaps", "ODFW's harvest summaries on its website start in 2019. Eastern Oregon archery deer moved to controlled hunts in 2021, so eastern units drop out of archery after 2020."],
         ["Eastern Oregon deer hunt areas", "From 2026, ODFW runs Eastern Oregon controlled buck hunts by new Deer Hunt Areas instead of units, so the controlled hunts and draw odds shown here are the last seasons under the old hunts: use them as history, and check ODFW's 2026 hunt list before you apply."],
     ],
-    "sources": "ODFW estimated buck deer harvest by wildlife management unit and hunt, 2019–2025; ODFW wildlife management units; Esri USA Federal Lands.",
+    "sources": "ODFW estimated buck deer harvest by wildlife management unit and hunt, 2019–2025; ODFW preference point draw reports, 2024–2026; ODFW wildlife management units; Esri USA Federal Lands.",
 })
 
 
