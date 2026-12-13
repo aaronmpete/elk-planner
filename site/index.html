@@ -10,28 +10,39 @@
 .home { color: var(--color-fg); padding-top: 28px; }
 .home h1 { font-family: var(--font-cond); font-weight: 700; font-size: clamp(36px, 6vw, 52px); line-height: 1.05; margin: 8px 0 10px; }
 .home .lede { font-size: 17px; max-width: 38em; margin: 0 0 28px; }
-.states { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; }
-.state { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 16px; align-items: center; color: inherit;
-  background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: 18px; min-height: 44px; }
+.states { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 22px; }
+.state { display: flex; flex-direction: column; color: inherit; background: var(--color-panel); border: 1.5px solid var(--color-border-line);
+  border-radius: 14px; overflow: hidden; min-height: 44px; box-shadow: 0 2px 10px rgba(0, 0, 0, .12); transition: transform .15s, box-shadow .15s, border-color .15s; }
 .state:not(.soon) { position: relative; cursor: pointer; }
-.state:hover { border-color: var(--spruce-2); }
+.state:not(.soon):hover { border-color: var(--blaze); transform: translateY(-2px); box-shadow: 0 8px 22px rgba(0, 0, 0, .22); }
 .state:has(.go:focus-visible) { outline: 3px solid var(--blaze); outline-offset: 2px; }
 .state .go { color: inherit; text-decoration: none; }
 .state .go::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
 .state .go:focus-visible { outline: none; }
-.state .chips { position: relative; z-index: 1; }
-.state .open { display: inline-block; margin-top: 10px; font-size: 14px; font-weight: 700; color: var(--blaze); }
+.state .chips { position: relative; z-index: 1; margin: 6px 0 0; }
+.st-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 18px 14px; color: #fff;
+  background: linear-gradient(135deg, var(--spruce) 0%, var(--spruce-2) 100%); border-bottom: 3px solid var(--blaze); }
+.st-head svg { width: 84px; height: 84px; flex: none; display: block; opacity: .95; }
+.st-head .st-shape { fill: rgba(255, 255, 255, .16); stroke: rgba(255, 255, 255, .75); stroke-width: 2; }
+.st-head h2 { color: #fff; }
+.st-head .chips button { color: #fff; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .7); }
+.st-head .chips button.on { background: #fff; color: var(--spruce); box-shadow: none; }
+.st-body { padding: 14px 18px 4px; }
+.st-stats { margin: 10px 0 6px; padding: 10px 12px 8px; border-radius: 10px; background: color-mix(in srgb, var(--spruce-2) 9%, transparent);
+  border: 1px solid color-mix(in srgb, var(--spruce-2) 28%, transparent); }
+.st-kl { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--color-fg-muted); margin: 0 0 6px; }
+.st-foot { margin-top: auto; padding: 11px 18px; border-top: 1px solid var(--color-border-line); }
+.state .open { display: inline-block; font-size: 14px; font-weight: 700; color: var(--blaze); }
 .chips button { font: inherit; font-size: 14px; font-weight: 600; padding: 7px 16px; border-radius: 16px; border: 0; cursor: pointer; background: transparent; color: var(--color-fg); box-shadow: inset 0 0 0 1.5px var(--spruce-2); min-height: 36px; }
 .chips button.on { background: var(--spruce-2); color: #fff; }
 .chips button:focus-visible { outline: 3px solid var(--blaze); outline-offset: 2px; }
-.state svg { width: 120px; height: 120px; display: block; }
-.state h2 { font-family: var(--font-cond); font-weight: 700; font-size: 30px; line-height: 1.05; margin: 0 0 4px; }
-.state .meta { font-size: 13px; color: var(--color-fg-muted); margin: 0 0 10px; }
+.state h2 { font-family: var(--font-cond); font-weight: 700; font-size: 32px; line-height: 1.05; margin: 0; }
+.state .meta { font-size: 13px; color: var(--color-fg-muted); margin: 0 0 4px; }
 .bar { display: grid; grid-template-columns: 7.5em minmax(0, 1fr) 3.2em; gap: 8px; align-items: center; font-size: 13px; margin: 4px 0; }
 .bar span:nth-child(2) { background: color-mix(in srgb, var(--spruce-2) 14%, transparent); border-radius: 4px; }
 .bar i { display: block; height: 8px; border-radius: 4px; background: var(--series-1); }
-.bar span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
-.soon { border-style: dashed; grid-template-columns: 1fr; color: var(--color-fg-muted); font-size: 15px; }
+.bar span:last-child { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.soon { border-style: dashed; box-shadow: none; justify-content: center; padding: 18px; color: var(--color-fg-muted); font-size: 15px; }
 .west { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: 18px 18px 12px; margin: 0 0 16px; position: relative; }
 .west svg { display: block; width: 100%; height: auto; max-height: 660px; margin: 0 auto; }
 .west .key { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; color: var(--color-fg-muted); margin: 6px 2px 0; }
@@ -153,32 +164,39 @@
     const stateCard = (s) => {
         const x = s.species.find((y) => y.key === cardPick[s.code]) || spOf(s) || s.species[0];
         const card = el('div', 'state');
+        // header band: state name, species switch and outline
+        const head = el('div', 'st-head');
         const svg = d3.create('svg').attr('viewBox', '0 0 120 120').attr('aria-hidden', 'true');
         const pj = d3.geoConicConformal().rotate([-d3.geoCentroid(s.outline)[0], 0]).fitExtent([[6, 6], [114, 114]], s.outline);
-        svg.append('path').attr('d', d3.geoPath(pj)(s.outline)).style('fill', 'var(--spruce-2)');
-        card.append(svg.node());
-        const t = el('div');
+        svg.append('path').attr('d', d3.geoPath(pj)(s.outline)).attr('class', 'st-shape');
+        const ht = el('div', 'st-title');
         const go = el('a', 'go'); go.href = x.path; go.setAttribute('aria-label', 'Open the ' + s.name + ' ' + x.name.toLowerCase() + ' planner');
         go.append(el('h2', null, s.name));
-        t.append(go);
+        ht.append(go);
         const chips = el('p', 'chips'); chips.setAttribute('role', 'group'); chips.setAttribute('aria-label', s.name + ' species');
         s.species.forEach((y) => {
           const b = el('button', y.key === x.key ? 'on' : null, y.name); b.type = 'button'; b.setAttribute('aria-pressed', String(y.key === x.key));
           b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); cardPick[s.code] = y.key; const n = stateCard(s); card.replaceWith(n); n.querySelector('.chips .on').focus(); });
           chips.append(b);
         });
-        t.append(chips);
-        t.append(el('p', 'meta', x.units + ' ' + x.unitsWord + ' · ' + x.firstYear + '–' + x.lastYear));
-        t.append(el('p', 'meta tags', tagsOf(x) + '.'));
-        t.append(el('p', 'meta', x.name + ' statewide success, ' + (x.lastYear - 4) + '–' + x.lastYear + ':'));
+        ht.append(chips);
+        head.append(ht, svg.node());
+        // body: facts, then the statewide success panel
+        const body = el('div', 'st-body');
+        body.append(el('p', 'meta', x.units + ' ' + x.unitsWord + ' · ' + x.firstYear + '–' + x.lastYear));
+        body.append(el('p', 'meta tags', tagsOf(x) + '.'));
+        const stats = el('div', 'st-stats');
+        stats.append(el('p', 'st-kl', x.name + ' success, ' + (x.lastYear - 4) + '–' + x.lastYear));
         for (const [w, v] of Object.entries(x.success5)) {
           const row = el('div', 'bar'); const i = el('i'); i.style.width = (v == null ? 0 : 100 * v / maxS) + '%';
           const track = el('span'); track.append(i);
           row.append(el('span', null, w), track, el('span', null, v == null ? '—' : d3.format('.1%')(v)));
-          t.append(row);
+          stats.append(row);
         }
-        t.append(el('span', 'open', 'Open ' + s.name + ' ' + x.name.toLowerCase() + ' planner →'));
-        card.append(t);
+        body.append(stats);
+        const foot = el('div', 'st-foot');
+        foot.append(el('span', 'open', 'Open ' + s.name + ' ' + x.name.toLowerCase() + ' planner →'));
+        card.append(head, body, foot);
         return card;
     };
     drawPicker(); drawMap(); drawCards();
