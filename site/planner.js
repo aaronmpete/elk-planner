@@ -183,10 +183,14 @@ function start(S) {
 
   // ---------- state, kept in the URL hash so a view can be shared ----------
   const EP = { method: C.weapons[0].key, win: '5', tag: DRAW ? C.tagOptions[0] : '', zone: '', max: 0, pub: C.pubDefault, sort: 'fit', dir: 'desc', zsort: 'success', zdir: 'desc', sel: C.defaultSel, res: 'nr', mig: '', mode: 'g', pri: '' };
+  let PICKED = false;
   const HK = { method: 'w', win: 'y', tag: 't', zone: 'z', max: 'm', pub: 'p', sort: 's', dir: 'd', sel: 'u', res: 'r', mig: 'g', mode: 'h', pri: 'k' };
   try {
     const h = new URLSearchParams(location.hash.slice(1));
     for (const [k, s] of Object.entries(HK)) if (h.has(s)) EP[k] = (k === 'max' || k === 'pub') ? +h.get(s) : h.get(s);
+    // On the planner the selected unit follows the #1 ranked unit until someone taps a unit (pk=1 in the link).
+    // Unit pages always take u. Older links carry u without pk: those start on the #1 unit too.
+    PICKED = root.getAttribute('data-view') === 'unit' || (h.get('pk') === '1' && h.has('u'));
     if (!MNAME[EP.method]) EP.method = C.weapons[0].key;
     if (!W_YEARS[EP.win]) EP.win = '5';
     if (EP.zone && !zoneInfo.has(EP.zone)) EP.zone = '';
@@ -201,7 +205,8 @@ function start(S) {
   const saveHash = () => {
     try {
       const h = new URLSearchParams();
-      for (const [k, s] of Object.entries(HK)) if (EP[k] !== '' && EP[k] != null) h.set(s, EP[k]);
+      for (const [k, s] of Object.entries(HK)) if (EP[k] !== '' && EP[k] != null && (k !== 'sel' || PICKED)) h.set(s, EP[k]);
+      if (PICKED && root.getAttribute('data-view') !== 'unit') h.set('pk', '1');
       history.replaceState(null, '', '#' + h.toString());
     } catch (e) { /* sandboxed frames may refuse */ }
   };
@@ -441,11 +446,12 @@ function start(S) {
   const kStateB = el('div', { class: 'ep-kbody' }), kTopB = el('div', { class: 'ep-kbody' });
   const kStateD = el('details', { class: 'ep-kdet' }, el('summary', { text: 'See the numbers behind it' }), kStateB);
   const kTopD = el('details', { class: 'ep-kdet' }, el('summary', { text: 'Show the top 5' }), kTopB);
+  const kSelL = el('p', { class: 'ep-kl' });
   const kSel = el('div', { class: 'ep-big' }), kSelS = el('div', { class: 'ep-sub' }), kSelA = el('a', { class: 'ep-open' });
   root.append(el('div', { class: 'ep-kpis' },
     el('div', { class: 'ep-card' }, kStateL, kState, kStateS, kStateD),
     el('div', { class: 'ep-card' }, kTopL, kTop, kTopS, kTopD),
-    el('div', { class: 'ep-card' }, el('p', { class: 'ep-kl', text: 'Selected ' + U }), kSel, kSelS, kSelA)));
+    el('div', { class: 'ep-card' }, kSelL, kSel, kSelS, kSelA)));
 
   const card = (title, cap, body) => el('section', { class: 'ep-card' }, title, el('p', { class: 'ep-cap', text: cap }), body);
   const mapTitle = el('h2'), mapBox = el('div', { class: 'ep-map' });
@@ -662,6 +668,8 @@ function start(S) {
     }
 
     const k = mapKey(), rows = topRows(), t = rows[0];
+    if (!PICKED && t) EP.sel = t.unit;   // follow the #1 unit until a unit is tapped
+    kSelL.textContent = PICKED ? 'Selected ' + U : 'Selected ' + U + ': the #1 ' + lu + ' (tap any ' + lu + ' to change)';
     const asc = MLABEL[EP.sort] && EP.dir === 'asc';
     const M = MNAME[EP.method];
     const where = DRAW ? ', ' + (RES() ? 'resident ' : 'nonresident ') + EP.tag + ' tag' + (EP.zone ? ' in the ' + EP.zone + ' ' + Z : '')
@@ -1132,18 +1140,18 @@ function start(S) {
     let go = null;
     if (REGS && REGS.units[EP.sel]) {
       // Washington keeps last year's permits ÷ applications on h.last; the other states keep the draw on h.draw
-      const dr = (h) => h.draw && h.draw.odds != null ? h.draw : h.last && h.last.odds != null ? { odds: h.last.odds, year: h.last.year } : null;
-      const all = REGS.units[EP.sel].hunts.map((k) => REGS.hunts[k]).filter((h) => h && dr(h));
+      const dr = (h) => h.draw && h.draw.odds != null ? h.draw : h.last && h.last.odds != null ? { odds: h.last.odds, year: h.last.year, span: h.last.oddsSpan } : null;
+      const all = REGS.units[EP.sel].hunts.map(H_).filter((h) => h && dr(h));
       const byW = C.weapons.some((w) => all.some((h) => h.w === w.key)) ? all.filter((h) => h.w === EP.method) : all;
       const nr = EP.method === 'nr';
       const odds = (h) => { const a = MY.pts != null && h.points ? oddsAt(h, MY.res, MY.pts) : null; return a ? a.odds : nr && dr(h).nrApps ? dr(h).nrDrew / dr(h).nrApps : dr(h).odds; };
       const hs = byW.filter((h) => odds(h) != null).sort((a, b) => odds(b) - odds(a));
       const dw = REGS.drawWord || 'Draw hunt', D1 = dw[0].toLowerCase() + dw.slice(1), D = D1 + 's', Dn = (n) => n + ' ' + (n === 1 ? D1 : D);
       if (hs.length) {
-        const best = hs[0], yr = d3.max(hs, (h) => dr(h).year);
+        const best = hs[0], yr = dr(best).span || d3.max(hs, (h) => dr(h).year);
         lines.push(Dn(hs.length) + (byW !== all ? ' for ' + MNAME[EP.method] : '') + (hs.length === 1 ? ' covers' : ' cover') + ' this ' + lu + ' (' + yr + (REGS.agency === 'WDFW' ? ' permits ÷ applications' : ' draw') + (MY.pts != null ? ', at your ' + MY.pts + ' points' : nr ? ', nonresidents' : '') + '). Easiest: ' + best.num + ' ' + (best.name || '') + ', ' + oneIn(odds(best)) + '.'
           + (hs.length > 1 ? ' Hardest: ' + hs[hs.length - 1].num + ', ' + oneIn(odds(hs[hs.length - 1])) + '.' : ''));
-        if (big == null) { big = odds(best); lbl = 'Best draw odds, ' + yr; }
+        if (big == null) { big = odds(best); lbl = 'Best draw odds, ' + yr + (EP.win !== '1' && dr(best).seasons > 1 ? ' pooled' : ''); }
       } else if (all.length) lines.push(Dn(all.length) + (all.length === 1 ? ' covers' : ' cover') + ' this ' + lu + ', none for ' + MNAME[EP.method] + '.');
       if (all.length) {
         go = el('a', { href: '#', class: 'ep-kgo', text: 'See the ' + D + ' ↓' });
@@ -1189,7 +1197,7 @@ function start(S) {
   // only cover general seasons, so these come up empty; the draw hunts' own last-season results stand in.
   const drawOnly = (u) => { const ru = REGS && !REGS.noGeneral && REGS.units[u]; return !!(ru && !ru.general.length && ru.hunts.length); };
   function drawOnlyStats(u, w) {
-    const hs = REGS.units[u].hunts.map((k) => REGS.hunts[k]).filter(Boolean);
+    const hs = REGS.units[u].hunts.map(H_).filter(Boolean);
     const pick = (list) => list.filter((h) => h.last && h.last.hunters > 0);
     let use = pick(hs.filter((h) => h.w === w)), mine = true;
     if (!use.length) { use = pick(hs); mine = false; }
@@ -1225,7 +1233,7 @@ function start(S) {
     }
     const R = REGS, ru = R.units[EP.sel] || { general: [], hunts: [] };
     if (!ruleTab) ruleTab = R.noGeneral || drawOnly(EP.sel) ? 'd' : 'g';
-    const hunts = ru.hunts.map((k) => R.hunts[k]).filter(Boolean);
+    const hunts = ru.hunts.map(H_).filter(Boolean);
     const drawName = R.drawWord + 's';
     const tabs = el('span', { class: 'ep-seg', role: 'group', 'aria-label': 'Season type' });
     [['g', 'General seasons' + (R.agency === 'WDFW' ? ' (OTC)' : '') + (R.noGeneral ? '' : ' · ' + ru.general.length)], ['d', drawName + ' (draw) · ' + hunts.length]].forEach(([v, t]) => {
@@ -1253,14 +1261,14 @@ function start(S) {
       });
     } else {
       if (!hunts.length) body.append(el('p', { text: 'No ' + drawName.toLowerCase() + ' for ' + SP.plural + ' cover this ' + lu + ' in ' + R.year + '.' }));
-      else body.append(el('p', { class: 'ep-cap', text: R.agency === 'WDFW'
-        ? 'Draw odds are last season\'s permits ÷ applications for the same hunt (' + (R.year - 1) + '). Washington\'s draw is weighted by your points, so your own odds can be well above or below that. Success is the share of permit holders who reported a kill.'
+      else body.append(el('p', { class: 'ep-cap', text: (EP.win === '1' ? 'Latest season shown; pick 5, 10 or 20 years above to pool more. ' : 'Odds and success are pooled over each hunt\'s last ' + EP.win + ' seasons on record (pick the window above); the newest draw\'s point classes are shown where the agency publishes them. ') + (R.agency === 'WDFW'
+        ? 'Draw odds are the ' + WSPAN() + ' permits ÷ applications for the same hunt. Washington\'s draw is weighted by your points, so your own odds can be well above or below that. Success is the share of permit holders who reported a kill.'
         : R.agency === 'FWP' ? 'Draw odds are applicants who drew in FWP\'s ' + R.year + ' drawing, overall and for nonresidents. Under each hunt: the share who drew at each bonus-point level (residents), from FWP\'s detailed bonus-point statistics.'
         : R.agency === 'ODFW' ? 'Draw odds are first-choice applicants who drew in ODFW\'s ' + R.year + ' draw, overall and for residents and nonresidents. Odds by preference points are estimates: ODFW gives 75% of tags by points and the rest by random draw. Success is from the ' + (R.harvestYear || R.year) + ' season\'s mandatory harvest reports.'
-        : 'Draw odds are first-choice applicants who drew in the ' + R.year + ' draw, overall and for residents and nonresidents. Success is from the ' + (R.year - 1) + ' season.' }));
+        : 'Draw odds are first-choice applicants who drew in the ' + R.year + ' draw, overall and for residents and nonresidents. Success is from the ' + (R.year - 1) + ' season.') }));
       const UPTS = hunts.some((h) => h.last && h.last.p4 != null);
       const HDATES = hunts.some((h) => h.dates && h.dates.length), HSUCC = hunts.some((h) => h.last);
-      if (UPTS) body.append(el('p', { class: 'ep-cap', text: '4+ pt and 5+ pt are shares of the bucks taken in ' + (R.year - 1) + ', in WDFW\'s harvest-report point classes (4+ counts the 4 and 5+ classes).' }));
+      if (UPTS) body.append(el('p', { class: 'ep-cap', text: '4+ pt and 5+ pt are shares of the bucks taken over the ' + WSPAN() + ' harvest reports, in WDFW\'s harvest-report point classes (4+ counts the 4 and 5+ classes).' }));
       weaponGroups(hunts, (h) => h.w).forEach(([w, hs]) => {
         body.append(el('h3', { text: WLABEL[w] || cap(hs[0].method || 'Other') }));
         const tb = el('tbody');
@@ -1509,8 +1517,43 @@ function start(S) {
   // ---------- draw-hunt view of the planner: special permits (WA) / controlled hunts (ID) ----------
   const PF = { w: '', sex: '', open: true, unit: '', sort: 'odds', dir: 'desc', q: '', pts: '' };
   const sexOf = (legal) => /antlerless|cow|doe/i.test(legal || '') && !/or antlered|either/i.test(legal || '') ? 'f' : /any elk|any deer|either|or antlered/i.test(legal || '') ? 'a' : 'm';
+  // Hunts with no single weapon: "All Methods" (any legal weapon) fits every weapon; "Short-Range Weapons" and
+  // "Archery or Muzzleloader" fit archery and muzzleloader.
+  const wFits = (h, w) => h.w === w || (!h.w && (/all methods|any/i.test(h.method || '') || (/short-range|archery or muzzleloader/i.test(h.method || '') && (w === 'archery' || w === 'muzzleloader'))));
+  // A hunt's draw and harvest figures over the averaging window picked above (h.hist holds every season on record).
+  // Draw and harvest each use the window's most recent seasons that have them; hunts without history keep their latest.
+  const winCache = new Map();
+  function huntWin(h) {
+    const key = h.num + '|' + EP.win;
+    if (winCache.has(key)) return winCache.get(key);
+    let out = h;
+    if (h.hist) {
+      const n = +EP.win, ys = Object.keys(h.hist).map(Number).sort((a, b) => b - a);
+      const take = (f) => { const have = ys.filter((y) => f(h.hist[y])); if (!have.length) return []; return have.filter((y) => y > have[0] - n); };
+      const dy = take((e) => e.a), hy = take((e) => e.h);
+      const S_ = (yrs, k) => d3.sum(yrs, (y) => h.hist[y][k] || 0);
+      const span = (yrs) => yrs.length ? (yrs.length === 1 ? String(yrs[0]) : yrs[yrs.length - 1] + '–' + yrs[0]) : null;
+      const draw = dy.length ? { year: dy[0], span: span(dy), seasons: dy.length, apps: S_(dy, 'a'), drew: S_(dy, 'd'),
+        odds: S_(dy, 'a') ? Math.min(1, S_(dy, 'd') / S_(dy, 'a')) : null, resApps: S_(dy, 'ra') || null, resDrew: S_(dy, 'rd'), nrApps: S_(dy, 'na') || null, nrDrew: S_(dy, 'nd') } : null;
+      const m = S_(hy, 'm'), tYrs = hy.filter((y) => h.hist[y].t != null), mt = d3.sum(tYrs, (y) => h.hist[y].m || 0);
+      const p4y = hy.filter((y) => h.hist[y].p4 != null), mp = d3.sum(p4y, (y) => h.hist[y].m || 0);
+      const last = hy.length ? { year: hy[0], span: span(hy), seasons: hy.length, hunters: S_(hy, 'h'), harvest: S_(hy, 'k'),
+        success: S_(hy, 'h') ? S_(hy, 'k') / S_(hy, 'h') : null, trophy: mt ? d3.sum(tYrs, (y) => h.hist[y].t) / mt : null,
+        ...(mp ? { bucks: mp, p4n: d3.sum(p4y, (y) => h.hist[y].p4), p5n: d3.sum(p4y, (y) => h.hist[y].p5 || 0) } : {}) } : null;
+      if (last && last.bucks) { last.p4 = last.p4n / last.bucks; last.p5 = last.p5n / last.bucks; }
+      if (REGS.agency === 'WDFW') {   // Washington's odds live with the season's harvest record (permits ÷ applications)
+        out = { ...h, draw: null, last: last || draw ? { ...(last || {}), ...(draw ? { apps: draw.apps, permits: draw.drew, odds: draw.odds, oddsSpan: draw.span } : {}) } : h.last };
+      } else {
+        out = { ...h, draw: draw ? { ...(h.draw || {}), ...draw } : h.draw, last: last || h.last };
+      }
+    }
+    winCache.set(key, out);
+    return out;
+  }
+  const H_ = (k) => REGS.hunts[k] && huntWin(REGS.hunts[k]);
+  const WSPAN = () => EP.win === '1' ? 'latest season\'s' : 'last ' + EP.win + ' seasons\'';
   const huntOdds = (h) => h.draw && h.draw.odds != null ? h.draw.odds : h.last && h.last.odds != null ? h.last.odds : null;
-  const huntRows = () => Object.values(REGS.hunts).map((h) => {
+  const huntRows = () => Object.keys(REGS.hunts).map(H_).map((h) => {
     const odds = huntOdds(h), succ = h.last && h.last.success != null ? h.last.success : null;
     return { h, num: h.num, name: h.name, units: h.units.join(', '), w: h.w, dates: h.dates, legal: h.legal || '', who: h.who || '',
       open: !h.who || /open to all/i.test(h.who), sex: sexOf(h.legal), permits: h.permits, odds,
@@ -1544,10 +1587,11 @@ function start(S) {
     const BYPTS = all.some((r) => r.h.points);
     const ptsIn = el('input', { type: 'number', min: 0, max: 40, step: 1, class: 'dash-select ep-ptsin', value: MY.pts == null ? '' : MY.pts, placeholder: 'e.g. 3', 'aria-label': 'Your bonus points' });
     ptsIn.addEventListener('change', () => { const v = ptsIn.value === '' ? null : Math.max(0, Math.round(+ptsIn.value)); MY.pts = isNaN(v) ? null : v; saveMy(); if (MY.pts != null) { PF.sort = 'mine'; PF.dir = 'desc'; } drawPermits(); });
-    const rows = all.filter((r) => (!PF.w || (PF.w === 'x' ? !r.w : r.w === PF.w)) && (!PF.sex || r.sex === PF.sex || (PF.sex !== 'a' && r.sex === 'a')) && (!PF.open || r.open)
+    const rows = all.filter((r) => (!PF.w || wFits(r.h, PF.w)) && (!PF.sex || r.sex === PF.sex || (PF.sex !== 'a' && r.sex === 'a')) && (!PF.open || r.open)
       && (!PF.pts || (PF.pts === '4' ? r.p4n > 0 : r.p5n > 0)) && (!PF.unit || r.h.units.includes(PF.unit)) && (!PF.q || (r.name + ' ' + r.num + ' ' + r.units).toLowerCase().includes(PF.q.toLowerCase())));
     sortRows(rows, PF.sort, PF.dir);
-    const wOpts = [['', 'All'], ...['archery', 'muzzleloader', 'modern', 'rifle', ''].filter((w) => w && all.some((r) => r.w === w)).map((w) => [w, WLABEL[w]]), ...(all.some((r) => !r.w) ? [['x', 'Other']] : [])];
+    const wOpts = [['', 'All'], ...['archery', 'muzzleloader', 'modern', 'rifle'].filter((w) => all.some((r) => r.w === w)).map((w) => [w, WLABEL[w]])];
+    if (PF.w === 'x') PF.w = '';
     const seg2 = (opts, cur, set, aria) => {
       const s = el('span', { class: 'ep-seg', role: 'group', 'aria-label': aria });
       opts.forEach(([v, t]) => { const b = el('button', { type: 'button', class: v === cur ? 'on' : null, 'aria-pressed': String(v === cur), text: t }); b.addEventListener('click', () => { set(v); drawPermits(); }); s.append(b); });
@@ -1563,10 +1607,11 @@ function start(S) {
     openCb.addEventListener('change', () => { PF.open = openCb.checked; drawPermits(); });
     const controls = el('div', { class: 'ep-controls' },
       ctl('Weapon', seg2(wOpts, PF.w, (v) => { PF.w = v; }, 'Weapon')),
+      ctl('Averaging window', seg2([['1', 'Latest'], ['5', '5 years'], ['10', '10 years'], ['20', '20 years']], EP.win, (v) => { EP.win = v; saveHash(); }, 'Averaging window')),
       ctl(cap(SP.male) + ' or ' + SP.females.replace(/s$/, ''), seg2([['', 'Any'], ['m', cap(SP.males)], ['f', cap(SP.females)]], PF.sex, (v) => { PF.sex = v; }, 'Legal animal')),
       BYPTS ? ctl('You apply as', seg2([['res', 'Resident'], ['nr', 'Nonresident']], MY.res, (v) => { MY.res = v; saveMy(); }, 'Residency')) : null,
       BYPTS ? ctl('Your ' + (R.pointsWord || 'points'), ptsIn) : null,
-      PTS ? ctl('Bucks taken, ' + (R.year - 1) + ' harvest report', seg2([['', 'Any'], ['4', '4+ pt'], ['5', '5+ pt']], PF.pts, (v) => { PF.pts = v; }, 'Point class of bucks taken')) : null,
+      PTS ? ctl('Bucks taken, ' + WSPAN() + ' harvest reports', seg2([['', 'Any'], ['4', '4+ pt'], ['5', '5+ pt']], PF.pts, (v) => { PF.pts = v; }, 'Point class of bucks taken')) : null,
       ctl(cap(U), unitSel), ctl('Search', q),
       el('label', { class: 'ep-check' }, openCb, ' Open to all hunters only (hide master hunter, youth, senior, disabled and other restricted hunts)'));
     // map: each unit shaded by the best draw odds among the hunts shown
@@ -1582,11 +1627,11 @@ function start(S) {
       { f: 'start', t: 'Dates', l: 1, v: (r) => ranges(r.dates) },
       { f: 'legal', t: 'Legal ' + SP.plural, l: 1, v: (r) => r.legal + (r.open ? '' : ' · ' + r.who) },
       { f: 'permits', t: 'Permits ' + R.year, v: (r) => r.permits != null ? comma(r.permits) : '—' },
-      { f: 'apps', t: R.agency === 'WDFW' ? 'Applied ' + (R.year - 1) : 'Applied ' + R.year, v: (r) => r.apps != null ? comma(r.apps) : '—' },
+      { f: 'apps', t: 'Applied' + (EP.win === '1' ? ' (latest)' : ', ' + EP.win + '-yr total'), v: (r) => r.apps != null ? comma(r.apps) : '—' },
       { f: 'odds', t: 'Draw odds', v: (r) => el('b', { text: oneIn(r.odds) }) },
       BYPTS && MY.pts != null && { f: 'mine', t: 'Your odds (' + (MY.res === 'res' ? 'resident' : 'nonresident') + ', ' + MY.pts + ' pts)', v: (r) => r.mineAt ? el('span', {}, el('b', { text: oneIn(r.mine) }), el('div', { class: 'ep-sub', text: (r.mineAt.exact ? '' : 'at ' + r.mineAt.at + ' pts: ') + comma(r.mineAt.drew) + ' of ' + comma(r.mineAt.apps) })) : '—' },
       all.some((r) => r.nr != null) && { f: 'nr', t: 'Nonresident odds', v: (r) => oneIn(r.nr) },
-      { f: 'success', t: 'Success ' + (R.agency === 'ODFW' ? (R.harvestYear || R.year) : R.year - 1), v: (r) => r.success != null ? pct(r.success) : '—' },
+      { f: 'success', t: 'Success' + (EP.win === '1' ? ' (latest)' : ', ' + EP.win + '-yr'), v: (r) => r.success != null ? pct(r.success) : '—' },
       PTS && { f: 'p4s', t: '4+ pt bucks', v: (r) => ptCell(r.p4, r.p4n, r.bucks) },
       PTS && { f: 'p5s', t: '5+ pt bucks', v: (r) => ptCell(r.p5, r.p5n, r.bucks) },
       { f: 'combo', t: 'Odds × success', v: (r) => r.combo != null ? (r.combo >= 0.001 ? pct(r.combo, '.1%') : '<0.1%') : '—' }
@@ -1606,8 +1651,9 @@ function start(S) {
     const top = withOdds.slice().sort((a, b) => (b.combo ?? -1) - (a.combo ?? -1))[0];
     permBox.replaceChildren(
       controls,
+      el('p', { class: 'ep-note', text: EP.win === '1' ? 'Showing each hunt\'s latest season. Pick 5, 10 or 20 years above to average odds, success and buck sizes over more seasons.' : 'Odds, success and buck sizes are pooled over each hunt\'s last ' + EP.win + ' seasons on record (all applicants ÷ all permits, all kills ÷ all hunters), so one odd year counts for less. Hunts with fewer seasons on record use what there is. Odds by points use the latest draw.' }),
       el('p', { class: 'ep-note', text: R.agency === 'WDFW'
-        ? 'Washington\'s special permits are drawn each spring, and you apply by hunt number. Draw odds here are ' + (R.year - 1) + ' permits ÷ applications for the same hunt, so they show how crowded a hunt is, not your own chance: the draw is weighted by your points. Success is the share of ' + (R.year - 1) + ' permit holders who reported a kill. Odds × success is a rough chance of drawing and then filling the tag.' + (PTS ? ' 4+ pt and 5+ pt bucks are shares of the bucks permit holders reported taking in ' + (R.year - 1) + ', in WDFW\'s harvest-report point classes (1, 2, 3, 4 and 5+ points; 4+ counts the 4 and 5+ classes). Many hunts took only a few bucks, so one buck swings these a lot.' : '')
+        ? 'Washington\'s special permits are drawn each spring, and you apply by hunt number. Draw odds here are permits ÷ applications for the same hunt, so they show how crowded a hunt is, not your own chance: the draw is weighted by your points. Success is the share of permit holders who reported a kill. Odds × success is a rough chance of drawing and then filling the tag.' + (PTS ? ' 4+ pt and 5+ pt bucks are shares of the bucks permit holders reported taking in ' + (R.year - 1) + ', in WDFW\'s harvest-report point classes (1, 2, 3, 4 and 5+ points; 4+ counts the 4 and 5+ classes). Many hunts took only a few bucks, so one buck swings these a lot.' : '')
         : R.agency === 'FWP' ? 'Montana\'s deer and elk permits are drawn in April and B licenses in June; you apply by permit number. Draw odds are the share of applicants who drew in FWP\'s ' + R.year + ' drawing. Enter your bonus points to see the share who drew at your level (where no one applied with exactly your points, the nearest lower level is used). B licenses are antlerless. Permit seasons and legal animals vary: check FWP\'s regulations.'
         : R.agency === 'ODFW' ? 'Oregon\'s controlled hunts are drawn in June (apply by May 15), and you apply by hunt number. Draw odds are the share of first-choice applicants who drew in ODFW\'s ' + R.year + ' draw (older years for hunts that weren\'t offered in it). Enter your preference points to see estimated odds at your level: ODFW gives 75% of tags to the applicants with the most points and the other 25% by random draw, which is spread evenly here. Success is from ' + (R.harvestYear || R.year) + ' mandatory harvest reports. Odds × success is a rough chance of drawing and then filling the tag.' + (SP.key === 'deer' ? ' From 2026, Eastern Oregon buck hunts use new Deer Hunt Areas, so check ODFW\'s current hunt numbers before you apply.' : '')
         : 'Idaho\'s controlled hunts are drawn each June; you apply by hunt number. Draw odds are the share of first-choice applicants who drew in the ' + R.year + ' draw (nonresidents shown separately). Success is from the ' + (R.year - 1) + ' season. Odds × success is a rough chance of drawing and then filling the tag.' }),
@@ -1665,7 +1711,7 @@ function start(S) {
     svg.append('text').attr('x', 10).attr('y', ly + 23).text('Harder to draw');
     svg.append('text').attr('x', 10 + lw).attr('y', ly + 23).attr('text-anchor', 'end').text(pct(max) + '+ odds');
   }
-  function select(u) { EP.sel = u; redraw(); }
+  function select(u) { EP.sel = u; PICKED = true; redraw(); }
   if (VIEW === 'unit') buildUnitPage();
   else loadRegs().then((d) => { if (!d || !Object.keys(d.hunts || {}).length) { if (EP.mode === 'd') EP.mode = 'g'; drawModeBar(); return; } drawModeBar(); if (EP.mode === 'd') redraw(); else safe(drawMap); });
   redraw();
