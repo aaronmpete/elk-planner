@@ -201,3 +201,7 @@ doesn't report them and those columns show blanks.
 ## Ranking units
 
 The planner's "Rank units by" menu defaults to **Best match for my priorities**: the hunter picks any of easy draw (nonresidents in draw states), high success, big bulls/bucks, low pressure, public land and migration habitat. Each pick is turned into a 0–100 percentile among the units shown with 25+ hunters a year, and the score is their average (`scoreRows` in `site/planner.js`; picks are kept in the link as `k=`). Low pressure is hunters for the weapon per square mile of public land. Units averaging under 25 hunters a year sort below the rest for every rate.
+
+## Oregon
+
+`pipeline/states/or.py` reads ODFW's yearly "Estimated Harvest by Zone, Wildlife Management Unit and Hunt" PDFs (elk and buck deer; archery, muzzleloader and any legal weapon), 2019 on, from www.dfw.state.or.us (2019–2024) and myodfw.com (2025 on). File names change most years: add each new year to `pdf_url()` and bump `LAST_YEAR`. General seasons feed the planner; controlled-hunt rows are cached for `regs.py`, which adds draw odds and odds by preference points from ODFW's Preference Point Draw Reports (`OR_DRAW`, newest first; read with pdfplumber). ODFW reports the point draw (75% of tags) by point class; the 25% random draw is spread evenly over the applicants left, so odds by points are estimates. Unit boundaries come from ODFW's WildlifeManagementUnits map service (nrimp.dfw.state.or.us). From 2026 Eastern Oregon controlled buck hunts use new Deer Hunt Areas, so older deer hunt numbers won't match.

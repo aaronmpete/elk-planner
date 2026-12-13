@@ -520,6 +520,154 @@ def write(name, data):
     print(f"  wrote {os.path.relpath(path, ROOT)}: {n} unit seasons, {len(data['hunts'])} draw hunts, {os.path.getsize(path) // 1024} KB")
 
 
+# ---------- Oregon (ODFW): controlled hunts from the harvest summaries, odds from the preference point draw reports ----------
+OR_DRAW = [  # newest first; the first one that loads is used
+    (2026, "https://myodfw.com/sites/default/files/2026-07/2026 {s} Preference Point Draw Report.pdf"),
+    (2025, "https://myodfw.com/sites/default/files/2025-09/2025 {s} Preference Point Draw Report.pdf"),
+    (2024, "https://www.dfw.state.or.us/resources/hunting/big_game/controlled_hunts/reports/docs/2024/2024 Preference Point Draw Report {s}.pdf"),
+]
+OR_LINKS = [{"t": "ODFW controlled hunts: how the draw works", "url": "https://myodfw.com/articles/controlled-hunt-navigation"},
+            {"t": "ODFW harvest statistics", "url": "https://myodfw.com/articles/big-game-hunting-harvest-statistics"}]
+OR_CODE = re.compile(r"^(\d{3}[A-Z]?[A-Z0-9]*)$")
+
+
+def or_draw_report(sp):
+    """{hunt code: {tags, draw, points}} from ODFW's newest reachable preference point draw report, and its year."""
+    import urllib.parse
+    import urllib.request
+    import pdfplumber
+    label = "Elk" if sp == "elk" else "Buck Deer"
+    for year, pat in OR_DRAW:
+        url = pat.format(s=label)
+        path = os.path.join(CACHE, "or", f"draw_{year}_{sp}.pdf")
+        try:
+            if not os.path.exists(path):
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                req = urllib.request.Request(urllib.parse.quote(url, safe=":/"), headers={"User-Agent": "elk-planner data build"})
+                with urllib.request.urlopen(req, timeout=180) as r:
+                    data = r.read()
+                if not data.startswith(b"%PDF"):
+                    raise RuntimeError("not a PDF")
+                with open(path, "wb") as f:
+                    f.write(data)
+        except Exception as e:
+            print(f"  note: ODFW {year} {sp} draw report not read: {e}")
+            continue
+        out = {}
+        blocks = []          # point-class rows, split into one list per hunt (points run high to low within a hunt)
+        owner = []           # the hunt code each block belongs to (its summary line sits inside the block)
+        with pdfplumber.open(path) as pdf:
+            for page in pdf.pages:
+                for line in (page.extract_text(x_tolerance=1.5, y_tolerance=2) or "").split("\n"):
+                    t = line.split()
+                    if not t:
+                        continue
+                    nums = []
+                    for x in reversed(t):
+                        if not x.isdigit():
+                            break
+                        nums.insert(0, int(x))
+                    if OR_CODE.match(t[0]) and len(nums) >= 10 and len(t) > len(nums) + 1:
+                        row = nums[-6:] if len(nums) >= 16 else None
+                        sm = nums[-16:-6] if row else nums[-10:]
+                        tags, ra, rd, na, nd, ta, td = sm[:7]
+                        out[t[0]] = {"tags": tags, "draw": {"year": year, "apps": ta, "drew": td, "odds": round(td / ta, 4) if ta else None,
+                                                            "resApps": ra, "resDrew": rd, "nrApps": na, "nrDrew": nd}}
+                        if row and blocks and owner[-1] is None and row[0] < blocks[-1][-1][0]:
+                            blocks[-1].append(row)
+                        elif row:
+                            blocks.append([row]); owner.append(None)
+                        if not blocks or owner[-1] is not None:
+                            blocks.append([]); owner.append(None)
+                        owner[-1] = t[0]
+                        continue
+                    if len(t) == 6 and all(x.isdigit() for x in t):
+                        r = [int(x) for x in t]
+                        if blocks and blocks[-1] and r[0] < blocks[-1][-1][0]:
+                            blocks[-1].append(r)
+                        elif blocks and not blocks[-1]:
+                            blocks[-1].append(r)
+                        else:
+                            blocks.append([r]); owner.append(None)
+        for b, code in zip(blocks, owner):
+            if not code or code not in out:
+                continue
+            # The point rows cover the preference point draw (75% of tags). The rest go to a random draw of everyone
+            # still in, so spread those evenly over the applicants each class had left: an estimate of overall odds.
+            dr = out[code]["draw"]
+            p1 = sum(rd + nd for p, a, ra, rd, na, nd in b)
+            left = dr["apps"] - p1
+            q = max(0.0, min(1.0, (dr["drew"] - p1) / left)) if left > 0 else 0.0
+            est = lambda apps, drew: min(apps, round(drew + (apps - drew) * q))
+            out[code]["points"] = {"res": sorted([[p, ra, est(ra, rd)] for p, a, ra, rd, na, nd in b if ra]),
+                                   "nr": sorted([[p, na, est(na, nd)] for p, a, ra, rd, na, nd in b if na])}
+        if out:
+            print(f"  ODFW {year} {sp} draw report: {len(out)} hunts")
+            return out, year
+    return {}, None
+
+
+def or_build_all(datas):
+    out = {}
+    for sp, d in datas.items():
+        with open(os.path.join(CACHE, f"or_{sp}_hunts.json")) as f:
+            rows = json.load(f)
+        known = {u["unit"] for u in d["units"]}
+        draw, dyear = or_draw_report(sp)
+        last_y = {w: max(r["year"] for r in rows if r["w"] == w) for w in {r["w"] for r in rows}}
+        cur = [r for r in rows if r["year"] == last_y[r["w"]]]
+        units = {u: {"general": [], "hunts": [], "notes": [], "url": None, "flags": []} for u in known}
+        hunts = {}
+        wlabel = {"archery": "Archery", "muzzleloader": "Muzzleloader", "rifle": "Any legal weapon"}
+        for r in cur:
+            u = r["unit"]
+            if u not in units:
+                continue
+            if r["sec"] == "g":
+                if not any(g["tag"] == r["hunt"] and g["w"] == r["w"] for g in units[u]["general"]):
+                    units[u]["general"].append({"w": r["w"], "method": wlabel[r["w"]], "open": None, "close": None, "legal": None, "who": None,
+                                                "notes": [], "where": None, "tag": r["hunt"] + " (general season)", "url": OR_LINKS[1]["url"]})
+                continue
+            tok = r["hunt"].split()
+            if not tok or not OR_CODE.match(tok[0]):
+                continue   # general-tag holders listed inside a controlled area ("Western General Bow Elk w/ 218R")
+            code, name = tok[0], " ".join(tok[1:]) or tok[0]
+            v = r["v"]
+            h = hunts.setdefault(code, {"num": code, "name": name, "w": r["w"], "method": wlabel[r["w"]], "dates": [], "legal": None, "who": None,
+                                        "category": None, "permits": None, "units": [], "where": None, "notes": [], "url": OR_LINKS[0]["url"],
+                                        "draw": None, "last": {"year": r["year"], "hunters": 0, "harvest": 0, "males": 0, "antlerless": 0}})
+            if u not in h["units"]:
+                h["units"].append(u)
+            h["last"]["hunters"] += v[0]
+            h["last"]["harvest"] += v[4]
+            h["last"]["males"] += v[3]
+            h["last"]["antlerless"] += v[2]
+            if code not in units[u]["hunts"]:
+                units[u]["hunts"].append(code)
+        for code, h in hunts.items():
+            L = h["last"]
+            if sp == "elk":
+                h["category"] = "Antlerless" if L["antlerless"] > L["males"] else "Antlered"
+            else:
+                h["category"] = "Antlered"
+            h["legal"] = h["category"]
+            if re.search(r"youth", h["name"], re.I):
+                h["who"] = "Youth"
+            h["last"] = {"year": L["year"], "hunters": L["hunters"], "harvest": L["harvest"],
+                         "success": round(L["harvest"] / L["hunters"], 3) if L["hunters"] else None}
+            dr = draw.get(code)
+            if dr:
+                h["permits"] = dr["tags"]
+                h["draw"] = dr["draw"]
+                if dr.get("points"):
+                    h["points"] = dr["points"]
+        add_flags("or", units, hunts)
+        out[sp] = {"year": dyear or max(last_y.values()), "agency": "ODFW", "drawWord": "Controlled hunt", "pointsWord": "preference points",
+                   "links": OR_LINKS, "units": units, "hunts": hunts,
+                   "note": "Odds by points are estimates: ODFW reports the preference point draw (75% of tags) by point class, and the other 25% go to a random draw of everyone left, spread evenly here."}
+    return out
+
+
 def build(codes=None):
     print("Seasons and rules")
     paths = [p for p in planner_files() if not codes or os.path.basename(p)[:2] in codes]
@@ -539,6 +687,9 @@ def build(codes=None):
             elif st == "mt":
                 for sp, r in mt_build_all(datas).items():
                     write(f"mt-{sp}-regs", r)
+            elif st == "or":
+                for sp, r in or_build_all(datas).items():
+                    write(f"or-{sp}-regs", r)
         except Exception as e:  # agency site down: keep the last files
             print(f"  WARNING: {st} seasons and rules not rebuilt, keeping the existing files:", e)
 

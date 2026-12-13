@@ -99,6 +99,20 @@
       "confirmed": false,
       "after": "Expected from the 2026 period (May 1 – June 5). Draw results come out in early July. Check IDFG.",
       "url": "https://idfg.idaho.gov/ifwis/huntplanner/"
+    },
+    {
+      "state": "or",
+      "species": [
+        "elk",
+        "deer"
+      ],
+      "who": "Residents and nonresidents",
+      "what": "Oregon controlled hunt applications (deer, elk and other big game)",
+      "opens": null,
+      "closes": "2027-05-15",
+      "confirmed": true,
+      "after": "ODFW's deadline is May 15 at 11:59 p.m. Pacific every year; draw results by June 12.",
+      "url": "https://myodfw.com/articles/controlled-hunt-navigation"
     }
   ]
 }
