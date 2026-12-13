@@ -13,7 +13,8 @@ const el = (tag, attrs, ...kids) => {
   for (const c of kids) if (c != null) e.append(c);
   return e;
 };
-const pct = (v, f) => (v == null || isNaN(v)) ? '—' : d3.format(f || '.0%')(v);
+// Under 1%, show a decimal so a sliver of public land reads 0.5%, not 0%.
+const pct = (v, f) => (v == null || isNaN(v)) ? '—' : d3.format(f || (v > 0 && v < 0.0095 ? '.1%' : '.0%'))(v);
 const comma = d3.format(',');
 const slGet = () => { try { const a = JSON.parse(localStorage.getItem(SL_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
 const slSet = (a) => { try { localStorage.setItem(SL_KEY, JSON.stringify(a)); } catch (e) { /* storage may be off */ } };
