@@ -42,7 +42,7 @@ ELK_CONFIG = {
     "tagMode": "area",
     "tagLabel": "Elk tag area",
     "tagOptions": ["Eastside", "Westside"],
-    "pubDefault": 25,
+    "pubDefault": 0,
     "defaultSel": "121",
     "intro": ("Washington's general elk tags are sold over the counter, so there's no draw. You pick one tag: "
               "Eastside or Westside, and archery, muzzleloader or modern firearm. That tag covers every general "

@@ -40,7 +40,7 @@ ELK_CONFIG = {
     ],
     "firstYear": FIRST_YEAR, "lastYear": LAST_YEAR,
     "tagMode": "none",
-    "pubDefault": 25,
+    "pubDefault": 0,
     "defaultSel": "313",
     "intro": ("Montana reports elk harvest by hunting district (HD) for all weapons together, and splits it by residents and "
               "nonresidents rather than by weapon, so pick who you're planning for above. Residents buy a general elk license "
