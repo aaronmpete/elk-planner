@@ -293,12 +293,12 @@ function start(S) {
   // ---------- labels and formats ----------
   const key = (k) => (k === 'draw' || k === 'combo') ? k + '_' + EP.tag : k;
   const MLABEL = { combo: 'Draw odds × success', draw: 'Draw odds', success: 'Success', bullSucc: MALES + ' per hunter', sixSucc: TROPHY_M + ' per hunter', six: '% ' + SP.males + ' ' + SP.trophy + ' points', spike: 'Spikes', cowShare: FEMALES + ' in harvest', publicShare: 'Public land', hunters: 'Hunters per year', elk: cap(SP.plural) + ' per year' };
-  MLABEL.fit = 'Priority match'; MLABEL.quiet = 'Low-pressure score';
+  MLABEL.fit = 'Priority match'; MLABEL.quiet = 'Low-pressure score'; MLABEL.trophy10 = SP.trophy + ' ' + SP.males + ' share, ' + T10_YEARS;
   const label = (k) => MLABEL[k] || MLABEL[k.replace(/_.*/, '')] || k;
   // What the "Rank units by" menu calls each option (plain words; MLABEL stays the short name used in headlines).
   const SLABEL = { fit: 'Best match for my priorities', combo: 'Best chance to fill a tag (draw × success)', draw: 'Easiest draw',
     success: 'Most ' + SP.plural + ' taken per hunter', bullSucc: 'Most ' + SP.males + ' taken per hunter', sixSucc: 'Trophy odds (' + TROPHY_LC + ' per hunter)',
-    quiet: 'Least crowded public land', publicShare: 'Most public land' };
+    quiet: 'Least crowded public land', publicShare: 'Most public land', trophy10: 'Trophy units (' + SP.trophy + ' share of ' + SP.males + ', 10 years)' };
   // "My priorities": each picked factor becomes a 0–100 percentile among units with 25+ hunters a year, and the score is their average.
   const PRI = [
     { k: 'd', t: 'Easy draw', ok: () => ODDS(), v: (r) => r['draw_' + EP.tag] },
@@ -394,7 +394,7 @@ function start(S) {
   const sortSel = el('select', { class: 'dash-select', 'aria-label': 'Rank ' + Us + ' by' });
   const priBox = el('div', { class: 'ep-pri', role: 'group', 'aria-label': 'Your priorities' });
   const fillSort = () => {
-    sortOpts = ODDS() ? ['fit', 'combo', 'success', 'sixSucc', 'draw', 'quiet', 'publicShare'] : DRAW ? ['fit', 'success', 'sixSucc', 'quiet', 'publicShare'] : ['fit', 'success', 'bullSucc', 'sixSucc', 'quiet', 'publicShare'];
+    sortOpts = ODDS() ? ['fit', 'combo', 'success', 'sixSucc', 'trophy10', 'draw', 'quiet', 'publicShare'] : DRAW ? ['fit', 'success', 'sixSucc', 'trophy10', 'quiet', 'publicShare'] : ['fit', 'success', 'bullSucc', 'sixSucc', 'trophy10', 'quiet', 'publicShare'];
     sortSel.replaceChildren(...sortOpts.map((k) => el('option', { value: k, text: SLABEL[k] || label(k) })));
     sortSel.value = sortOpts.includes(EP.sort) ? EP.sort : '';
     if (!sortSel.value) sortSel.selectedIndex = -1;
@@ -670,7 +670,7 @@ function start(S) {
     if (!t) take.replaceChildren(T(lead + ': no ' + lu + (scope.length ? ' ' + scope.join(' and ') : '') + ' has enough data to rank. Loosen a filter to see one.'));
     else {
       const parts = [T(lead + ': ' + (scope.length ? 'of the ' + rows.length + ' ' + (rows.length === 1 ? U : Us) + ' ' + scope.join(' and ') + ', ' : '')),
-        B(uname(t.unit)), T((where_(t) ? ' (' + where_(t) + ')' : '') + ' ' + (asc ? 'has the lowest ' : k === 'fit' ? 'is the best match for ' + priOn().map((x) => x.t.toLowerCase()).join(' + ') + ': ' : k === 'quiet' ? 'is the least crowded: ' : 'ranks first on ' + label(k).toLowerCase() + ': ')), el('b', { class: 'hit', text: k === 'quiet' ? fmt('density', t.pubDensity) + ' hunters per sq mi of public land' : fmt(k, t[k]) }), T('.')];
+        B(uname(t.unit)), T((where_(t) ? ' (' + where_(t) + ')' : '') + ' ' + (asc ? 'has the lowest ' : k === 'fit' ? 'is the best match for ' + priOn().map((x) => x.t.toLowerCase()).join(' + ') + ': ' : k === 'quiet' ? 'is the least crowded: ' : k === 'trophy10' ? 'has the highest share of ' + SP.trophy + ' ' + SP.males + ' (' + T10_YEARS + ', all weapons): ' : 'ranks first on ' + label(k).toLowerCase() + ': ')), el('b', { class: 'hit', text: k === 'quiet' ? fmt('density', t.pubDensity) + ' hunters per sq mi of public land' : fmt(k, t[k]) }), T('.')];
       const facts = [['success', ' success'], ODDS() && ['draw_' + EP.tag, ' ' + EP.tag + '-tag draw odds'], ['sixSucc', ' ' + TROPHY_LC + ' per hunter'], k !== 'quiet' && ['pubDensity', ' hunters per sq mi of public land'], ['publicShare', ' public land']]
         .filter((f) => f && f[0] !== k && t[f[0]] != null);
       if (facts.length) {
@@ -1279,6 +1279,14 @@ function start(S) {
     })).addTo(map);
     if (LM.unit !== EP.sel) { map.fitBounds(LM.unitLayer.getBounds(), { padding: [30, 30] }); LM.unit = EP.sel; }
   }
+  // The top-10% trophy units, ranked, each linking to its page, plus a link to rank the whole planner by trophy share.
+  function trophyList() {
+    const top = [...TROPHY10].filter(([, x]) => x.top).sort((a, b) => a[1].rank - b[1].rank);
+    return el('div', { class: 'ep-t10' },
+      el('ol', { class: 'ep-t10-list' }, ...top.map(([u, x]) => el('li', { class: u === EP.sel ? 'on' : null },
+        u === EP.sel ? el('b', { text: uname(u) }) : el('a', { href: '#' + hashFor(u), text: uname(u) }), el('span', { text: ' ' + pct(x.share) })))),
+      el('p', {}, el('a', { href: '../#w=' + EP.method + '&y=' + EP.win + '&s=trophy10', text: 'Rank every ' + lu + ' by ' + SP.trophy + ' ' + SP.male + ' share →' })));
+  }
   // Flags from the agency's own rules: CWD, closed areas, motor vehicle rules (pipeline/regs.py).
   function drawFlags() {
     if (!U_.flags) return;
@@ -1287,7 +1295,10 @@ function start(S) {
     const good = [];
     const t10 = TROPHY10.get(EP.sel);
     if (t10 && t10.top) good.push(el('details', { class: 'ep-flag ep-good' }, el('summary', { text: '🏆 Top 10% for ' + SP.trophy + ' ' + SP.males }),
-      el('p', { text: '#' + t10.rank + ' of ' + t10.of + ' ' + Us + ': ' + pct(t10.share) + ' of ' + SP.males + ' taken in ' + T10_YEARS + ' had ' + SP.trophyPts + ', all weapons together (' + Us + ' with at least 30 ' + SP.males + ' measured). From ' + C.name + '\'s own harvest reports.' })));
+      el('p', { text: '#' + t10.rank + ' of ' + t10.of + ' ' + Us + ': ' + pct(t10.share) + ' of ' + SP.males + ' taken in ' + T10_YEARS + ' had ' + SP.trophyPts + ', all weapons together (' + Us + ' with at least 30 ' + SP.males + ' measured). From ' + C.name + '\'s own harvest reports.' }),
+      trophyList()));
+    else if (t10) good.push(el('details', { class: 'ep-flag ep-neutral' }, el('summary', { text: '🏆 ' + cap(SP.trophy) + ' ' + SP.males + ': #' + t10.rank + ' of ' + t10.of + ' ' + Us }),
+      el('p', { text: pct(t10.share) + ' of ' + SP.males + ' taken here in ' + T10_YEARS + ' had ' + SP.trophyPts + '. These ' + Us + ' make the top 10%:' }), trophyList()));
     (RECU[EP.sel] || []).forEach((x) => good.push(el('details', { class: 'ep-flag ep-good' }, el('summary', { text: '📖 Record-book county: ' + x.county }),
       el('p', { text: x.county + ' County, which covers ' + pct(x.share) + ' of this ' + lu + ', is #' + x.rank + ' on the Boone and Crockett Club\'s Top 125 trophy counties with ' + x.entries + ' ' + x.category + ' in the records (all-time entries, list published 2012).' }),
       el('p', {}, el('a', { href: x.url, target: '_blank', rel: 'noopener', text: 'B&C list' })))));
