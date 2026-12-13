@@ -40,7 +40,8 @@ const starBtn = (it, small) => {
   b.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); slToggle(it); paint(); });
   return b;
 };
-const slLink = () => el('a', { href: '/compare/', class: 'ep-sllink' }, '★ Shortlist (', el('span', { class: 'ep-slcount', text: String(slGet().length) }), ')');
+const slLink = () => el('span', { class: 'ep-navlinks' }, el('a', { href: '/compare/', class: 'ep-sllink' }, '★ Shortlist (', el('span', { class: 'ep-slcount', text: String(slGet().length) }), ')'),
+  el('a', { href: '/deadlines/', class: 'ep-sllink' }, '📅 Deadlines'));
 window.addEventListener('storage', (e) => { if (e.key === SL_KEY) slSet(slGet()); });
 
 // ---------- downloads ----------

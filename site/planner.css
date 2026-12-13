@@ -262,3 +262,14 @@ td.nowrap, span.nowrap { white-space: nowrap; }
 .band .ep-flag summary { color: #fff; }
 .band .ep-flag.ep-good { background: rgba(140, 220, 160, .14); border-color: rgba(140, 220, 160, .55); }
 .ep-ptsin { width: 7em; }
+
+/* Deadlines page and header links */
+.ep-navlinks { white-space: nowrap; }
+.ep-dl-list { list-style: none; padding: 0; margin: 4px 0 14px; }
+.ep-dl-list li { padding: 12px 0; border-bottom: 1px solid var(--color-border, rgba(0,0,0,.12)); margin: 0; }
+.ep-dl-list li:last-child { border-bottom: 0; }
+.ep-dl-when { font-size: 16px; }
+.ep-dl-what { margin: 3px 0; }
+.ep-dl-st { display: inline-block; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 1px 7px; border-radius: 10px; background: rgba(0,0,0,.07); }
+.ep-dl-open .ep-dl-when b { color: var(--blaze); }
+@media (max-width: 600px) { .ep-navlinks { display: block; margin-top: 4px; } .ep-navlinks .ep-sllink:first-child { margin-left: 0; } }
