@@ -17,7 +17,7 @@ from common import (CACHE, arcgis_query, cached, d3_geometry, federal_lands, har
                     write_state)
 
 WMU = "https://nrimp.dfw.state.or.us/arcgis/rest/services/ODFW_Admin/WildlifeManagementUnits/MapServer/0/query"
-FIRST_YEAR = 2019
+FIRST_YEAR = 2015
 LAST_YEAR = 2025   # bump when ODFW posts the next year's harvest summaries (and add its file names below)
 OLD = "https://www.dfw.state.or.us/resources/hunting/big_game/controlled_hunts/docs/hunts_summary_reports/"
 NEW = "https://myodfw.com/sites/default/files/"
@@ -27,6 +27,19 @@ STD = {("elk", "archery"): "Elk_Archery", ("elk", "muzzleloader"): "Elk_Muzzlelo
 
 def pdf_url(year, sp, w):
     """ODFW's file name for one harvest summary. The naming changes most years."""
+    if year <= 2018:
+        E = sp == "elk"
+        if year == 2018:
+            n = {("elk", "archery"): "Archery Elk", ("elk", "muzzleloader"): "Muzzleloader Elk", ("elk", "rifle"): "Elk Rifle",
+                 ("deer", "archery"): "Archery Deer", ("deer", "muzzleloader"): "Muzzleloader Deer", ("deer", "rifle"): "100 Series Deer"}[(sp, w)]
+            return OLD + f"2018/2018_{n} Harvest.pdf"
+        kind = {"archery": "Archery", "muzzleloader": "Muzzleloader", "rifle": "Rifle"}[w]
+        if year == 2015:
+            if not E and w == "rifle":
+                return OLD + "2015_100_Series_Deer_Est_Harvest.pdf"
+            return OLD + f"2015_{kind}_{'Elk' if E else 'Deer'}_Est_Harvest.pdf"
+        tail = "_100_Series" if (not E and w == "rifle") else ""
+        return OLD + f"{year}_{kind}_{'Elk' if E else 'Deer'}_Harvest_Est{tail}.pdf"
     if year >= 2025:
         return NEW + "2026-04/" + STD[(sp, w)] + "_Harvest_Summary.pdf"
     if year == 2024:
@@ -84,16 +97,33 @@ def reader(names):
     return match
 
 
-def parse(path, n, match):
+def schema(year, sp):
+    """(number of columns before the %, index of the harvest total among them, function to the standard layout).
+    Standard: elk [hunters, days, antlerless, bulls, total, spike, 2pt, 3pt, 4pt, 5pt, 6+pt];
+    deer [hunters, days, antlerless, bucks, total, spike, 2pt, 3pt, 4+pt]. Unknown values are None."""
+    E = sp == "elk"
+    if year >= 2019:
+        return (11 if E else 9), 4, lambda v: v
+    if year == 2018:   # hunters, days, antlerless, males, total (no point classes)
+        return 5, 4, lambda v: v + [None] * (6 if E else 4)
+    if E:              # 2015-2017: hunters, antlerless, bulls, spike, 2, 3, 4, 5, 6+, total (no days)
+        return 10, 9, lambda v: [v[0], None, v[1], v[2], v[9]] + (v[3:9] if any(v[3:9]) or not v[2] else [None] * 6)
+    return 8, 7, lambda v: [v[0], None, v[1], v[2], v[7]] + (v[3:7] if any(v[3:7]) or not v[2] else [None] * 4)
+
+
+def parse(path, n, match, tot_i=4):
     """Rows {sec, zone, unit, hunt, v, pct} from one harvest summary; n = number columns before the % column."""
     from pypdf import PdfReader
-    lines = [l.strip() for p in PdfReader(path).pages for l in p.extract_text().split("\n")]
+    lines = [l.replace("\xa0", " ").strip() for p in PdfReader(path).pages for l in p.extract_text().split("\n")]
     out, sec, unit, zone, pend = [], None, None, "", []
-    tot_i = 4   # "Harvest Total" column in both layouts
     for l in lines:
         if not l:
             continue
         toks = l.split()
+        m = re.match(r"^(Controlled|General)\s+([A-Za-z][A-Za-z ]*?)(\s+[\d,.\s%-]*)?$", l)
+        if m and norm(m.group(2)) in ZONES:   # "General Northwest 35,370 ..." : section and zone on one line
+            sec, unit, pend, zone = ("c" if m.group(1) == "Controlled" else "g"), None, [], norm(m.group(2)).title()
+            continue
         if re.match(r"^Controlled\b", l) and len(toks) <= 2:
             sec, unit, pend = "c", None, []
             continue
@@ -114,7 +144,7 @@ def parse(path, n, match):
             # a tag code or word glued to the hunter count ("w/ 119A83", "Tag4435"): keep the split whose
             # success (harvest / hunters) matches the printed percent
             pc = int(toks[-1][:-1])
-            tot = float(nums[tot_i - 1].replace(",", "")) if nums[tot_i - 1] != "-" else 0
+            tot = float(nums[tot_i - 1].replace(",", "")) if nums[tot_i - 1] != "-" else 0   # nums is one short here
             w = pre[-1]
             for k in range(len(w) - 1, 0, -1):
                 if w[k:].isdigit() and re.search(r"[A-Za-z]", w[:k]) and int(w[k:]) and abs(round(100 * tot / int(w[k:])) - pc) <= 1:
@@ -187,9 +217,9 @@ ELK_CONFIG = {
         ["Rifle", "is ODFW's \"any legal weapon\" general seasons. Oregon has no general muzzleloader elk season."],
         ["Public land", "is the share of each unit that is Forest Service, BLM, Bureau of Reclamation or Fish and Wildlife Service land, from Esri's USA Federal Lands layer."],
         ["Year-to-year swings are noise, not bad data.", "ODFW's figures are estimates from mandatory hunter reports. Lean on the 5-year window."],
-        ["Gaps", "ODFW's harvest summaries on its website start in 2019. Some seasons moved from general to controlled over those years, so a unit can drop out of a weapon partway through."],
+        ["Gaps", "ODFW's harvest summaries on its website go back to 2014; 2015 on are used here (2014 is in a different layout). The 2015–2017 reports give no days hunted, and 2018 gives no antler points, so those years are left out of days per elk and the 6+ and spike shares. Some seasons moved from general to controlled, so a unit can drop out of a weapon partway through."],
     ],
-    "sources": "ODFW estimated elk harvest by wildlife management unit and hunt, 2019–2025; ODFW preference point draw reports, 2024–2026; ODFW wildlife management units; Esri USA Federal Lands.",
+    "sources": "ODFW estimated elk harvest by wildlife management unit and hunt, 2015–2025; ODFW preference point draw reports, 2024–2026; ODFW wildlife management units; Esri USA Federal Lands.",
     "foot": "Check current ODFW regulations before you apply or hunt.",
 }
 DEER_CONFIG = copy.deepcopy(ELK_CONFIG)
@@ -208,10 +238,10 @@ DEER_CONFIG.update({
         ["Rifle", "is ODFW's general \"any legal weapon\" western Oregon buck season. Oregon has no general muzzleloader deer season."],
         ["Public land", "is the share of each unit that is Forest Service, BLM, Bureau of Reclamation or Fish and Wildlife Service land, from Esri's USA Federal Lands layer."],
         ["Year-to-year swings are noise, not bad data.", "ODFW's figures are estimates from mandatory hunter reports. Lean on the 5-year window."],
-        ["Gaps", "ODFW's harvest summaries on its website start in 2019. Eastern Oregon archery deer moved to controlled hunts in 2021, so eastern units drop out of archery after 2020."],
+        ["Gaps", "ODFW's harvest summaries on its website go back to 2014; 2015 on are used here (2014 is in a different layout). The 2015–2017 reports give no days hunted, and 2018 gives no antler points, so those years are left out of days per deer and the 4+ share. Eastern Oregon archery deer moved to controlled hunts in 2021, so eastern units drop out of archery."],
         ["Eastern Oregon deer hunt areas", "From 2026, ODFW runs Eastern Oregon controlled buck hunts by new Deer Hunt Areas instead of units, so the controlled hunts and draw odds shown here are the last seasons under the old hunts: use them as history, and check ODFW's 2026 hunt list before you apply."],
     ],
-    "sources": "ODFW estimated buck deer harvest by wildlife management unit and hunt, 2019–2025; ODFW preference point draw reports, 2024–2026; ODFW wildlife management units; Esri USA Federal Lands.",
+    "sources": "ODFW estimated buck deer harvest by wildlife management unit and hunt, 2015–2025; ODFW preference point draw reports, 2024–2026; ODFW wildlife management units; Esri USA Federal Lands.",
 })
 
 
@@ -231,7 +261,6 @@ def shared():
 def read_all(sp, names):
     """Every parsed row for a species: {(year, weapon): rows}. Years ODFW hasn't posted (or we can't reach) are skipped."""
     match = reader(names)
-    n = 11 if sp == "elk" else 9
     out = {}
     for y in range(FIRST_YEAR, LAST_YEAR + 1):
         for w in ("archery", "muzzleloader", "rifle"):
@@ -240,14 +269,18 @@ def read_all(sp, names):
             except Exception as e:
                 print(f"  note: Oregon {y} {sp} {w} harvest summary not read: {e}")
                 continue
-            out[(y, w)] = parse(path, n, match)
+            n, ti, std = schema(y, sp)
+            rows = parse(path, n, match, ti)
+            for r in rows:
+                r["v"] = std(r["v"])
+            out[(y, w)] = rows
     return out
 
 
 def build_species(sp, S, parsed):
     cfg = copy.deepcopy(ELK_CONFIG if sp == "elk" else DEER_CONFIG)
     print("Oregon", sp)
-    acc = collections.defaultdict(lambda: [0] * 12)
+    acc = collections.defaultdict(lambda: {"v": [0] * 11, "days": True, "pts": [0] * 11, "ptsM": 0})
     zone_of = collections.Counter()
     for (y, w), rows in parsed.items():
         for r in rows:
@@ -255,19 +288,27 @@ def build_species(sp, S, parsed):
             if r["sec"] != "g":
                 continue
             a = acc[(w, r["unit"], y)]
-            for i, v in enumerate(r["v"]):
-                a[i] += v
+            v = r["v"]
+            for i in range(5):
+                if v[i] is None:
+                    a["days"] = False if i == 1 else a["days"]
+                else:
+                    a["v"][i] += v[i]
+            if v[5] is not None:   # point classes reported: count these males toward the trophy and spike shares
+                a["ptsM"] += v[3]
+                for i in range(5, len(v)):
+                    a["pts"][i] += v[i]
     out = []
-    for (w, u, y), v in sorted(acc.items(), key=lambda kv: (kv[0][2], kv[0][0], int(kv[0][1]))):
-        hunters, days, total, males = v[0], v[1], v[4], v[3]
+    for (w, u, y), a in sorted(acc.items(), key=lambda kv: (kv[0][2], kv[0][0], int(kv[0][1]))):
+        v = a["v"]
+        hunters, total, males = v[0], v[4], v[3]
+        days = v[1] if a["days"] else None
         if hunters <= 0:
             continue
-        if sp == "elk":
-            spike, top = v[5], v[10]
-        else:
-            spike, top = v[5], v[8]
-        out.append(harvest_row(w, u, y, total, hunters, males, round(100 * spike / males, 1) if males else None,
-                               round(100 * top / males, 1) if males else None, days))
+        pm = a["ptsM"]
+        spike, top = a["pts"][5], a["pts"][10 if sp == "elk" else 8]
+        out.append(harvest_row(w, u, y, total, hunters, males, round(100 * spike / pm, 1) if pm else None,
+                               round(100 * top / pm, 1) if pm else None, days))
     years = sorted({r[2] for r in out})
     # Seasons that went from general to controlled (eastern archery deer in 2021, some eastern elk): keep a unit's
     # weapon only if it still had a general season in the last three years, so old seasons don't show as current.
@@ -277,7 +318,7 @@ def build_species(sp, S, parsed):
         print(f"  note: {len(dropped)} unit-weapon pairs with no general season since {years[-1] - 2} left out")
     out = [r for r in out if (r[0], r[1]) in recent]
     cfg["lastYear"] = years[-1]
-    cfg["sources"] = cfg["sources"].replace("2019–2025", f"{years[0]}–{years[-1]}")
+    cfg["sources"] = cfg["sources"].replace("2015–2025", f"{years[0]}–{years[-1]}")
     used = {r[0] for r in out}
     cfg["weapons"] = [w for w in cfg["weapons"] if w["key"] in used]
     best_zone = {}
