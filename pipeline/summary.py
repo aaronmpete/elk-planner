@@ -29,7 +29,7 @@ def species_summary(d):
         succ[w["label"]] = round(sum(s["harvest"] for s in ys) / n, 4) if n else None
     sp = C.get("species", {"key": "elk", "name": "Elk"})
     return {"key": sp["key"], "name": sp["name"], "path": "/" + C["state"] + "/" + sp["key"] + "/",
-            "tagMode": C["tagMode"], "units": len(d["units"]), "unitsWord": C["unitsWord"],
+            "tagMode": C["tagMode"], "tags": C.get("tags"), "units": len(d["units"]), "unitsWord": C["unitsWord"],
             "firstYear": C["firstYear"], "lastYear": last, "built": d["built"], "success5": succ}
 
 

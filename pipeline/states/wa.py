@@ -40,6 +40,7 @@ ELK_CONFIG = {
     ],
     "firstYear": FIRST_YEAR, "lastYear": LAST_YEAR, "regYear": REG_YEAR,
     "tagMode": "area",
+    "tags": "Over the counter for residents and nonresidents",
     "tagLabel": "Elk tag area",
     "tagOptions": ["Eastside", "Westside"],
     "pubDefault": 0,
