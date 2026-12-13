@@ -383,11 +383,18 @@ function start(S) {
     ...[['', 'All ' + Us], ['any', 'Any migration habitat'], ['winter', 'Winter range'], ['corridor', 'Migration corridor']].map(([v, t]) => el('option', { value: v, text: t })));
   migSel.value = EP.mig;
   migSel.addEventListener('change', () => { EP.mig = migSel.value; redraw(); });
+  // Zone, crowding and migration filters sit in a collapsed "More filters" box; it opens on its own when one is in use.
+  const moreSum = el('summary', {});
+  const moreBox = el('details', { class: 'ep-more', open: !!(EP.zone || EP.max || EP.mig) }, moreSum,
+    el('div', { class: 'ep-more-body' }, ZONES ? ctl(cap(Z), zoneSel) : null, ctl('Max. hunters per year', maxSel), MIG ? ctl(cap(MIG.species) + ' migration (USGS)', migSel) : null));
+  const moreCount = () => { const n = [EP.zone, EP.max, EP.mig].filter(Boolean).length; moreSum.textContent = 'More filters' + (n ? ' (' + n + ' on)' : ''); };
+  moreCount();
+  [zoneSel, maxSel, migSel].forEach((x) => x.addEventListener('change', moreCount));
   root.append(el('div', { class: 'ep-controls' },
     ctl(C.methodWord || 'Weapon', seg('method', C.weapons.map((w) => [w.key, w.label]), EP.method, C.methodWord || 'Weapon')),
     ctl('Averaging window', seg('win', [['1', LAST + ' only'], ['5', '5 years'], ['10', '10 years'], ['20', '20 years']], EP.win, 'Averaging window')),
     NOTAG ? null : C.residency ? el('div', { class: 'ep-stack' }, tagLbl = ctl(C.tagLabel, seg('tag', tagOpts, EP.tag, C.tagLabel)), resSwitch()) : ctl(C.tagLabel, seg('tag', tagOpts, EP.tag, C.tagLabel)),
-    ZONES ? ctl(cap(Z), zoneSel) : null, ctl('Max. hunters per year', maxSel), pubLbl, MIG ? ctl(cap(MIG.species) + ' migration (USGS)', migSel) : null, ctl('Sort ' + Us + ' by', sortSel)));
+    pubLbl, ctl('Sort ' + Us + ' by', sortSel), moreBox));
   const intro = el('p', { class: 'ep-note', text: C.intro });
   root.append(intro);
 
@@ -597,6 +604,7 @@ function start(S) {
     const zs = S.zones.filter((z) => DRAW || !EP.tag || z.area === EP.tag).slice().sort((a, b) => a.num != null ? a.num - b.num : String(a.zone).localeCompare(String(b.zone)));
     zoneSel.replaceChildren(el('option', { value: '', text: 'All ' + Zs }), ...zs.map((z) => el('option', { value: z.zone, text: DRAW ? z.zone + ' (' + cap(Us) + ' ' + z.units.join(', ') + ')' : z.zone })));
     zoneSel.value = EP.zone;
+    moreCount(); if (EP.zone) moreBox.open = true;
 
     const k = mapKey(), rows = topRows(), t = rows[0];
     const asc = MLABEL[EP.sort] && EP.dir === 'asc';
