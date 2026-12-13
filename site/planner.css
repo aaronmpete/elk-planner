@@ -273,3 +273,9 @@ td.nowrap, span.nowrap { white-space: nowrap; }
 .ep-dl-st { display: inline-block; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 1px 7px; border-radius: 10px; background: rgba(0,0,0,.07); }
 .ep-dl-open .ep-dl-when b { color: var(--blaze); }
 @media (max-width: 600px) { .ep-navlinks { display: block; margin-top: 4px; } .ep-navlinks .ep-sllink:first-child { margin-left: 0; } }
+
+/* "More filters" box in the planner controls */
+.ep-more { grid-column: 1 / -1; flex-basis: 100%; border-top: 1px solid var(--color-border-line, rgba(0,0,0,.12)); padding-top: 10px; }
+.ep-more > summary { cursor: pointer; font-weight: 600; font-size: 15px; padding: 6px 0; list-style-position: inside; }
+.ep-more-body { display: flex; flex-wrap: wrap; gap: 14px 18px; margin-top: 8px; }
+.ep-more-body > label { min-width: 200px; flex: 1 1 200px; }
