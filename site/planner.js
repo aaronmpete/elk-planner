@@ -89,7 +89,9 @@ const loadMig = () => fetch(migUrl).then((r) => r.ok ? r.json() : null).catch(()
 const landUrl = '/data/land-' + code.slice(0, 2) + '.json';
 const loadLand = () => fetch(landUrl).then((r) => r.ok ? r.json() : null).catch(() => null);
 const loadRec = () => fetch('/data/records-' + code.slice(0, 2) + '.json').then((r) => r.ok ? r.json() : null).catch(() => null);
-Promise.all([load(), loadMig(), loadLand(), loadRec()]).then(([S, M, LND, REC]) => { S.mig = M; S.land = LND; S.rec = REC; start(S); }).catch((e) => {
+// Wildfire history by unit (pipeline/fire.py). Optional, like the others.
+const loadFire = () => fetch('/data/fire-' + code.slice(0, 2) + '.json').then((r) => r.ok ? r.json() : null).catch(() => null);
+Promise.all([load(), loadMig(), loadLand(), loadRec(), loadFire()]).then(([S, M, LND, REC, FI]) => { S.mig = M; S.land = LND; S.rec = REC; S.fire = FI; start(S); }).catch((e) => {
   console.error(e);
   if (status) { status.textContent = 'Couldn’t load the harvest data. Reload the page to try again.'; status.classList.add('ep-err'); }
 });
@@ -124,6 +126,10 @@ function start(S) {
   // Record-book counties (pipeline/records.py) and the top 10% of units for trophy share over 10 seasons,
   // all weapons pooled, among units with at least 30 antlered animals measured.
   const RECU = (S.rec && S.rec.species && S.rec.species[(C.species || {}).key || 'elk']) || {};
+  const FIRE = S.fire && S.fire.units ? S.fire : null;
+  const fireOf = (u) => FIRE ? FIRE.units[u] || { fresh: 0, forage: 0, older: 0, burned10: 0, fires: [], nFires: 0 } : null;
+  const FB = FIRE ? FIRE.bands : null;   // {fresh: [from, to], forage: [...], older: [...]}
+  const fspan = (k) => FB[k][0] + '–' + FB[k][1];
   const TROPHY10 = new Map();
   {
     const last = C.lastYear, by = new Map();
@@ -315,6 +321,7 @@ function start(S) {
     { k: 't', t: 'Big ' + SP.males, ok: () => true, v: (r) => r.sixSucc },
     { k: 'q', t: 'Low pressure', ok: () => true, v: (r) => r.pubDensity == null ? null : -r.pubDensity },
     { k: 'p', t: 'Public land', ok: () => true, v: (r) => r.publicShare },
+    { k: 'b', t: 'Recent burns', ok: () => !!FIRE, v: (r) => fireOf(r.unit).forage },
   ];
   const priDefault = () => ODDS() ? 'dst' : 'stq';
   const priOn = () => { const p = PRI.filter((x) => x.ok() && (EP.pri || priDefault()).includes(x.k)); return p.length ? p : PRI.filter((x) => x.ok() && priDefault().includes(x.k)); };
@@ -828,6 +835,7 @@ function start(S) {
           if (fl.length) tip.append('div').attr('class', 'ep-cow').text('⚠ ' + fl.map((f) => f.t).join(' · '));
           if (migOf(u)) tip.append('div').attr('class', 'ep-migtip').text('Migration: ' + migLine(u));
           if (TROPHY10.has(u) && TROPHY10.get(u).top) tip.append('div').text('🏆 Top 10% for ' + SP.trophy + ' ' + SP.males + ', ' + T10_YEARS);
+          if (FIRE && fireOf(u).forage >= 0.05) tip.append('div').text('🔥 ' + pct(fireOf(u).forage) + ' burned ' + fspan('forage') + ' (the forage years)');
           if (RECU[u]) tip.append('div').text('📖 ' + RECU[u].map((x) => x.county + ' County: ' + (x.py || x.bc ? recShort(x) : 'B&C top trophy county for ' + x.category)).join('; '));
           tip.append('div').attr('class', 'ep-tiphint').text('Click for the ' + lu + ' page');
         }
@@ -1028,8 +1036,9 @@ function start(S) {
         ctl(C.methodWord || 'Weapon', seg('method', C.weapons.map((w) => [w.key, w.label]), EP.method, C.methodWord || 'Weapon')),
         ctl('Averaging window', seg('win', [['1', LAST + ' only'], ['5', '5 years'], ['10', '10 years'], ['20', '20 years']], EP.win, 'Averaging window'))),
       U_.kpis = el('div', { class: 'ep-kpis' }),
-      el('section', { class: 'ep-card' }, U_.mapTitle = el('h2'), el('p', { class: 'ep-cap', text: window.L ? 'The ' + lu + ' is outlined in orange; neighboring ' + Us + ' in white. Drag to pan, pinch or use + and − to zoom, and click a neighbor to open its page. Use the layer button at the top right to switch to topo or turn on public land by agency (BLM data; state and private land show uncolored). Satellite photos are USGS aerial imagery.' + (MIG ? ' The migration layer (same button) shows USGS-mapped ' + MIG.species + ' winter range, migration corridors and stopovers.' : '') + ' ' + cap(U) + ' lines are simplified, so check exact boundaries in the regulations.' : 'The ' + lu + ' is outlined in orange. Neighboring ' + Us + ' are shaded by success for the same weapon and window, ' + SHADE + ' green being better. Tap a neighbor to open its page.' }), U_.map = el('div', { class: 'ep-map ep-umap' }), U_.dl = el('p', { class: 'ep-dlrow' })),
+      el('section', { class: 'ep-card' }, U_.mapTitle = el('h2'), el('p', { class: 'ep-cap', text: window.L ? 'The ' + lu + ' is outlined in orange; neighboring ' + Us + ' in white. Drag to pan, pinch or use + and − to zoom, and click a neighbor to open its page. Use the layer button at the top right to switch to topo or turn on public land by agency (BLM data; state and private land show uncolored). Satellite photos are USGS aerial imagery.' + (MIG ? ' The migration layer (same button) shows USGS-mapped ' + MIG.species + ' winter range, migration corridors and stopovers.' : '') + (FIRE ? ' The wildfire layer shows fires since ' + FIRE.first + ', colored by age.' : '') + ' ' + cap(U) + ' lines are simplified, so check exact boundaries in the regulations.' : 'The ' + lu + ' is outlined in orange. Neighboring ' + Us + ' are shaded by success for the same weapon and window, ' + SHADE + ' green being better. Tap a neighbor to open its page.' }), U_.map = el('div', { class: 'ep-map ep-umap' }), U_.dl = el('p', { class: 'ep-dlrow' })),
       MIG ? (U_.mig = el('section', { class: 'ep-card ep-migcard' })) : null,
+      FIRE ? (U_.fire = el('section', { class: 'ep-card' })) : null,
       LAND && LAND.accessYes ? (U_.access = el('section', { class: 'ep-card' })) : null,
       el('section', { class: 'ep-card' }, el('h2', { text: C.methodWord ? 'Residents and nonresidents' : 'Every weapon' }), U_.wcap = el('p', { class: 'ep-cap' }), el('div', { class: 'ep-tablewrap' }, U_.wtable = el('table', { 'aria-label': 'This ' + lu + ' by weapon' }))),
       el('section', { class: 'ep-card' }, trendTitle, el('p', { class: 'ep-cap', text: 'Single seasons for one ' + lu + ' are built from a handful of hunters and animals, so they jump around. The bold line pools three seasons; the faint dots are single seasons. Point anywhere on the chart for that year\'s counts.' }), trendBox),
@@ -1089,6 +1098,7 @@ function start(S) {
     // zoomed map with neighbors
     drawUnitMap();
     if (MIG) drawMigration();
+    if (FIRE) drawFire();
 
     // every weapon, this window
     U_.wcap.textContent = 'Each weapon\'s general season in this ' + lu + ', ' + (EP.win === '1' ? LAST : W_SHORT[EP.win] + ' average') + '. Rank is among ' + Us + ' with 25+ hunters a year for that weapon.';
@@ -1397,6 +1407,7 @@ function start(S) {
       LF.control.scale({ imperial: true, metric: false }).addTo(map);
       LM = { map, layer: null, unitLayer: null, unit: null };
       if (MIG) addMigLayer(LF, map, ctl);
+      if (FIRE) addFireLayer(LF, map, ctl);
     }
     const map = LM.map;
     if (LM.layer) map.removeLayer(LM.layer);
@@ -1464,6 +1475,50 @@ function start(S) {
         : el('p', { text: 'No Access Yes! properties open for big game overlap this unit.' }),
       el('p', { class: 'ep-cap' }, 'Private land that IDFG has opened to public hunting. Check each property\'s rules and dates before you go: ',
         el('a', { href: 'https://idfg.idaho.gov/ifwis/huntplanner/accessyesguide.aspx', target: '_blank', rel: 'noopener', text: 'IDFG Access Yes! guide' }), '.'));
+  }
+  // Wildfire section: how much of the unit burned, by age, and the biggest fires (NIFC perimeters).
+  const FIRE_COL = { fresh: '#E53935', forage: '#FB8C00', older: '#A1887F' };
+  const FIRE_NAME = { fresh: 'Fresh burns', forage: 'Forage years', older: 'Older burns' };
+  const fireBand = (y) => !FB ? null : y >= FB.fresh[0] ? 'fresh' : y >= FB.forage[0] ? 'forage' : 'older';
+  function drawFire() {
+    const f = fireOf(EP.sel);
+    const total = f.fresh + f.forage + f.older;
+    const bar = el('div', { class: 'ep-firebar', role: 'img', 'aria-label': 'Share of the ' + lu + ' burned by age' },
+      ...['fresh', 'forage', 'older'].map((k) => { const i = el('i'); i.style.width = (100 * f[k]) + '%'; i.style.background = FIRE_COL[k]; return i; }));
+    const key = el('div', { class: 'ep-firekey' }, ...['fresh', 'forage', 'older'].map((k) => el('span', {}, el('i', { style: 'background:' + FIRE_COL[k] }), FIRE_NAME[k] + ' (' + fspan(k) + '): ' + pct(f[k]))));
+    const lead = !total ? 'No fires of 100 acres or more have burned in this ' + lu + ' since ' + FIRE.first + '.'
+      : pct(total) + ' of this ' + lu + ' has burned since ' + FIRE.first + ': ' + pct(f.forage) + ' in the forage years (' + fspan('forage') + ')' + (f.fresh ? ', ' + pct(f.fresh) + ' in fresh burns (' + fspan('fresh') + ')' : '') + '.';
+    U_.fire.replaceChildren(el('h2', { text: 'Wildfire history' }),
+      el('p', { class: 'ep-take', text: lead }), total ? bar : null, total ? key : null,
+      f.fires.length ? el('div', { class: 'ep-tablewrap' }, el('table', { 'aria-label': 'Largest fires in this ' + lu },
+        el('thead', {}, el('tr', {}, ...['Fire', 'Year', 'Acres in this ' + lu].map((t, i) => el('th', { class: i ? null : 'l', text: t })))),
+        el('tbody', {}, ...f.fires.map(([n, y, a]) => el('tr', {}, el('td', { class: 'l' }, el('i', { class: 'ep-firedot', style: 'background:' + FIRE_COL[fireBand(y)] }), n), el('td', { text: String(y) }), el('td', { text: comma(a) })))))) : null,
+      f.nFires > f.fires.length ? el('p', { class: 'ep-sub', text: 'The ' + f.fires.length + ' largest of ' + f.nFires + ' fires that reached this ' + lu + '.' }) : null,
+      el('p', { class: 'ep-cap', text: 'Each acre counts once, in its most recent burn. Fresh burns are often still bare, closed or full of deadfall. Three to ten years after a fire, grass and shrubs usually come back strong, and elk and deer tend to use burns heavily; after that, regrowing trees slowly close it in. Burn severity varies a lot inside a perimeter. Fires of 100 acres or more, from the ' + FIRE.source + '. Turn on the wildfire layer on the map above to see where they burned.' }));
+  }
+  // The fire perimeters for the satellite map, loaded once when a unit page opens.
+  let fireMapP = null;
+  const fireMap = () => fireMapP || (fireMapP = fetch('/data/fire-' + code.slice(0, 2) + '-map.json').then((r) => r.ok ? r.json() : null).catch(() => null));
+  function addFireLayer(LF, map, ctl) {
+    fireMap().then((gj) => {
+      if (!gj || !gj.features || !LM || LM.map !== map) return;
+      map.createPane('ep-fire').style.zIndex = 345;
+      const lay = LF.geoJSON(gj, {
+        pane: 'ep-fire',
+        style: (f) => { const c = FIRE_COL[fireBand(f.properties.y)]; return { color: c, weight: 1, opacity: 0.9, fillColor: c, fillOpacity: 0.28 }; },
+        onEachFeature: (f, layer) => layer.bindTooltip(f.properties.n + ' fire, ' + f.properties.y, { sticky: true })
+      });
+      const legend = LF.control({ position: 'bottomright' });
+      legend.onAdd = () => {
+        const d = LF.DomUtil.create('div', 'ep-miglegend');
+        d.innerHTML = '<b>Wildfires (NIFC)</b>' + ['fresh', 'forage', 'older'].map((k) => '<span><i style="background:' + FIRE_COL[k] + '"></i>' + FIRE_NAME[k] + ' ' + fspan(k) + '</span>').join('');
+        return d;
+      };
+      ctl.addOverlay(lay, 'Wildfires since ' + FIRE.first + ' (1,000+ acres)');
+      map.on('overlayadd', (e) => { if (e.layer === lay) legend.addTo(map); });
+      map.on('overlayremove', (e) => { if (e.layer === lay) legend.remove(); });
+      if (fireOf(EP.sel).fresh + fireOf(EP.sel).forage >= 0.05) lay.addTo(map);   // on by default where recent burns matter
+    });
   }
   // Migration section: USGS-mapped herds that use this unit.
   function drawMigration() {

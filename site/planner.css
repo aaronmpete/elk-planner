@@ -317,3 +317,9 @@ td.nowrap, span.nowrap { white-space: nowrap; }
 .ep-kbody .ep-ktable th, .ep-kbody .ep-ktable td { padding: 4px 4px; }
 .ep-kbody .ep-tablewrap { overflow-x: auto; }
 .ep-kbody .ep-ktable td.l { white-space: normal; }
+
+/* Wildfire section */
+.ep-firebar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: color-mix(in srgb, var(--spruce-2) 14%, transparent); margin: 8px 0 6px; }
+.ep-firebar i { display: block; height: 100%; }
+.ep-firekey { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; margin-bottom: 10px; }
+.ep-firekey i, .ep-firedot { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
