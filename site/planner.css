@@ -312,3 +312,8 @@ td.nowrap, span.nowrap { white-space: nowrap; }
 .ep-ktable th { position: static; top: auto; background: none; font-weight: 600; }
 
 .ep-kgo { display: inline-block; margin-top: 8px; font-weight: 600; font-size: 14px; color: var(--blaze); }
+
+.ep-kbody .ep-ktable { font-size: 13px; }
+.ep-kbody .ep-ktable th, .ep-kbody .ep-ktable td { padding: 4px 4px; }
+.ep-kbody .ep-tablewrap { overflow-x: auto; }
+.ep-kbody .ep-ktable td.l { white-space: normal; }
