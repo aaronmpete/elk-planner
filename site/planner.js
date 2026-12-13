@@ -1080,6 +1080,7 @@ function start(S) {
       card(TROPHY_M + ' per hunter', r ? pct(r.sixSucc, '.1%') : '—', r ? rankText(rankOf(r, 'sixSucc')) : '—'),
       card('Hunters per year', r ? comma(r.hunters) : '—', r ? (r.density != null ? d3.format(r.density < 1 ? '.2f' : '.1f')(r.density) + ' per sq mi' + (info.publicShare ? ' (' + d3.format(r.density / info.publicShare < 1 ? '.2f' : '.1f')(r.density / info.publicShare) + ' per sq mi of public land)' : '') + '. ' : '') + (r.elk >= 100 ? comma(Math.round(r.elk)) : fmt('elk', r.elk)) + ' ' + SP.plural + ' taken a year' + (r.daysPer != null ? ', ' + fmt('daysPer', r.daysPer) + ' days per ' + SP.singular : '') : '—'),
       card('Public land', pct(info.publicShare), (info.stateShare != null ? pct(info.fedShare) + ' federal, ' + pct(info.stateShare) + ' state (' + pct(info.trustShare) + ' trust land, ' + pct(info.wildShare) + ' ' + AG.fw + ').' : 'Federal land open to hunting.') + (pubFlag(info.publicShare) ? ' Under your ' + EP.pub + '% flag.' : '')));
+    safe(() => unitCardDetails(r, info));
     if (!REGS) loadRegs().then((d) => { if (d && VIEW === 'unit') safe(drawUnit); });
     // flags and Access Yes!
     drawFlags();
@@ -1121,6 +1122,67 @@ function start(S) {
     EXTRA.forEach((x) => { if (r && r[x.f] != null) items.push([x.t, pct(r[x.f]) + ' of ' + SP.plural + ' taken, ' + W_SHORT[EP.win]]); });
     U_.items = items;
     drawRules();
+  }
+
+  // Unit page: every top card opens to the numbers behind it (year by year, hunt by hunt, land by owner).
+  const KOPEN = new Set();
+  function kdet(key, label, ...body) {
+    const d = el('details', { class: 'ep-kdet', open: KOPEN.has(key) || null }, el('summary', { text: label }), el('div', { class: 'ep-kbody' }, ...body));
+    d.addEventListener('toggle', () => { if (d.open) KOPEN.add(key); else KOPEN.delete(key); });
+    return d;
+  }
+  const ktable = (head, rows, foot) => el('div', { class: 'ep-tablewrap' }, el('table', { class: 'ep-ktable' },
+    el('thead', {}, el('tr', {}, ...head.map((h, i) => el('th', { class: i ? null : 'l', text: h })))),
+    el('tbody', {}, ...rows.map((r) => el('tr', {}, ...r.map((c, i) => el('td', { class: i ? null : 'l', text: c == null ? '—' : String(c) })))),
+      foot ? el('tr', { class: 'ep-ktot' }, ...foot.map((c, i) => el('td', { class: i ? null : 'l', text: c == null ? '—' : String(c) }))) : null)));
+  function unitCardDetails(r, info) {
+    const cards = [...U_.kpis.children];
+    const yrs = W_YEARS[EP.win].slice().sort((a, b) => b - a);
+    const rows = harvest.filter((x) => x.unit === EP.sel && x.method === EP.method && yrs.includes(x.year)).sort((a, b) => b.year - a.year);
+    const sw = (y) => { const v = stateYear.get(EP.method + '|' + y); return v && v.hunters ? v.harvest / v.hunters : null; };
+    const none = el('p', { class: 'ep-sub', text: 'No ' + MNAME[EP.method] + ' reports for this ' + lu + ' in ' + W_SHORT[EP.win] + '.' });
+    const tot = (k) => d3.sum(rows, (x) => x[k] || 0);
+    // 1. success
+    if (cards[0] && !cards[0].classList.contains('ep-drawonly')) cards[0].append(kdet('succ', 'Year by year', rows.length ? ktable(['Year', 'Hunters', cap(SP.plural) + ' taken', 'Success', 'Statewide'],
+      rows.map((x) => [x.year, comma(x.hunters), comma(x.harvest), pct(x.hunters ? x.harvest / x.hunters : null, '.1%'), pct(sw(x.year), '.1%')]),
+      rows.length > 1 ? ['All ' + rows.length, comma(tot('hunters')), comma(tot('harvest')), pct(tot('hunters') ? tot('harvest') / tot('hunters') : null, '.1%'), pct(statewide(EP.method, EP.win), '.1%')] : null) : none,
+      el('p', { class: 'ep-sub', text: 'From ' + C.name + '\'s general-season ' + MNAME[EP.method] + ' harvest reports. Units with fewer than 25 hunters a year aren\'t ranked, since a few hunters swing the numbers.' })));
+    else if (cards[0] && REGS && REGS.units[EP.sel]) {
+      const hs = REGS.units[EP.sel].hunts.map(H_).filter((h) => h && h.last && h.last.hunters);
+      cards[0].append(kdet('donly', 'Hunt by hunt', hs.length ? ktable(['Hunt', 'Weapon', 'Hunters', 'Taken', 'Success'],
+        hs.map((h) => [h.num + ' ' + (h.name || ''), WLABEL[h.w] || h.method || '', comma(h.last.hunters), comma(h.last.harvest), pct(h.last.success)])) : none));
+    }
+    // 2. draw odds: every draw hunt covering the unit
+    if (cards[1] && REGS && REGS.units[EP.sel]) {
+      const dr = (h) => h.draw && h.draw.odds != null ? { odds: h.draw.odds, apps: h.draw.apps, drew: h.draw.drew, span: h.draw.span || h.draw.year }
+        : h.last && h.last.odds != null ? { odds: h.last.odds, apps: h.last.apps, drew: h.last.permits, span: h.last.oddsSpan || h.last.year } : null;
+      const hs = REGS.units[EP.sel].hunts.map(H_).filter((h) => h && dr(h)).sort((a, b) => dr(b).odds - dr(a).odds);
+      if (hs.length) cards[1].append(kdet('odds', 'Every ' + ((w) => w[0].toLowerCase() + w.slice(1))(REGS.drawWord || 'Draw hunt') + ' here', ktable(['Hunt', 'Odds', 'Applied', 'Success'],
+        hs.map((h) => [h.num + ' ' + (h.name || '') + ' · ' + (WLABEL[h.w] || h.method || 'any weapon').toLowerCase(), oneIn(dr(h).odds), comma(dr(h).apps), h.last && h.last.success != null ? pct(h.last.success) : '—'])),
+        el('p', { class: 'ep-sub', text: 'Pooled over ' + (EP.win === '1' ? 'each hunt\'s latest season' : 'each hunt\'s last ' + EP.win + ' seasons on record') + '. Applied is the total applications for those seasons. Tap See the ' + ((w) => w[0].toLowerCase() + w.slice(1))(REGS.drawWord || 'Draw hunt') + 's for dates, rules and odds by points.' })));
+    }
+    // 3. trophy
+    const six = rows.filter((x) => x.sixPct != null && x.antlered);
+    if (cards[2]) cards[2].append(kdet('six', 'Year by year', six.length ? ktable(['Year', cap(SP.males), TROPHY_M, 'Share', 'Per hunter'],
+      six.map((x) => { const n = Math.round(x.antlered * x.sixPct / 100); return [x.year, comma(x.antlered), comma(n), pct(x.sixPct / 100), pct(x.hunters ? n / x.hunters : null, '.1%')]; }),
+      six.length > 1 ? (() => { const n = d3.sum(six, (x) => x.antlered * x.sixPct / 100), m = d3.sum(six, (x) => x.antlered); return ['All ' + six.length, comma(m), comma(Math.round(n)), pct(m ? n / m : null), pct(r ? r.sixSucc : null, '.1%')]; })() : null)
+      : el('p', { class: 'ep-sub', text: 'No antler-point counts for this ' + lu + ' and weapon in ' + W_SHORT[EP.win] + '.' }),
+      el('p', { class: 'ep-sub', text: TROPHY_M + ' per hunter needs at least 10 ' + SP.males + ' counted over the window, so thin years leave it blank.' + (TROPHY10.has(EP.sel) ? ' Over ' + T10_YEARS + ', all weapons: ' + pct(TROPHY10.get(EP.sel).share) + ' of ' + SP.males + ', #' + TROPHY10.get(EP.sel).rank + ' of ' + TROPHY10.get(EP.sel).of + ' ' + Us + '.' : '') })));
+    // 4. hunters
+    const DAYS = rows.some((x) => x.days != null);
+    if (cards[3]) cards[3].append(kdet('hunt', 'Year by year', rows.length ? ktable(['Year', 'Hunters', ...(DAYS ? ['Days'] : []), cap(SP.plural) + ' taken', ...(DAYS ? ['Days per ' + SP.singular] : [])],
+      rows.map((x) => [x.year, comma(x.hunters), ...(DAYS ? [x.days != null ? comma(x.days) : '—'] : []), comma(x.harvest), ...(DAYS ? [x.days != null && x.harvest ? d3.format('.1f')(x.days / x.harvest) : '—'] : [])])) : none,
+      info.areaKm2 ? el('p', { class: 'ep-sub', text: 'The ' + lu + ' covers ' + comma(Math.round(info.areaKm2 * 0.386102)) + ' sq mi' + (info.publicShare ? ', ' + comma(Math.round(info.areaKm2 * 0.386102 * info.publicShare)) + ' of them public' : '') + '.' }) : null));
+    // 5. public land
+    if (cards[4] && info.areaKm2) {
+      const sq = (v) => v == null ? '—' : comma(Math.round(info.areaKm2 * 0.386102 * v)) + ' sq mi';
+      const ac = (v) => v == null ? '—' : comma(Math.round(info.areaKm2 * 247.105 * v));
+      const L = [['Federal', info.fedShare ?? info.publicShare]];
+      if (info.stateShare != null) L.push(['State trust', info.trustShare], [AG.fw, info.wildShare]);
+      L.push(['All public', info.publicShare], ['Private, other', info.publicShare != null ? Math.max(0, 1 - info.publicShare) : null]);
+      cards[4].append(kdet('land', 'Who owns it', ktable(['Owner', 'Share', 'Sq mi', 'Acres'], L.map(([t, v]) => [t, pct(v), sq(v).replace(' sq mi', ''), ac(v)])),
+        el('p', { class: 'ep-sub', text: 'Federal is Forest Service, BLM, Bureau of Reclamation and Fish and Wildlife Service land.' + (info.stateShare != null ? ' State trust is ' + AG.trust + '.' : '') + ' All public counts overlaps once. Measured from the ' + lu + ' outline. Some public parcels have no legal access: turn on Public land by agency on the map below to see them.' })));
+    }
   }
 
   // Unit page: a draw-odds card next to success and hunters. General-tag draws (Idaho nonresidents) and the
