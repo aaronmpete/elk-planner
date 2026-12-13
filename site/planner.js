@@ -178,8 +178,8 @@ function start(S) {
   };
 
   // ---------- state, kept in the URL hash so a view can be shared ----------
-  const EP = { method: C.weapons[0].key, win: '5', tag: DRAW ? C.tagOptions[0] : '', zone: '', max: 0, pub: C.pubDefault, sort: DRAW ? 'combo' : 'success', dir: 'desc', zsort: 'success', zdir: 'desc', sel: C.defaultSel, res: 'nr', mig: '', mode: 'g' };
-  const HK = { method: 'w', win: 'y', tag: 't', zone: 'z', max: 'm', pub: 'p', sort: 's', dir: 'd', sel: 'u', res: 'r', mig: 'g', mode: 'h' };
+  const EP = { method: C.weapons[0].key, win: '5', tag: DRAW ? C.tagOptions[0] : '', zone: '', max: 0, pub: C.pubDefault, sort: 'fit', dir: 'desc', zsort: 'success', zdir: 'desc', sel: C.defaultSel, res: 'nr', mig: '', mode: 'g', pri: '' };
+  const HK = { method: 'w', win: 'y', tag: 't', zone: 'z', max: 'm', pub: 'p', sort: 's', dir: 'd', sel: 'u', res: 'r', mig: 'g', mode: 'h', pri: 'k' };
   try {
     const h = new URLSearchParams(location.hash.slice(1));
     for (const [k, s] of Object.entries(HK)) if (h.has(s)) EP[k] = (k === 'max' || k === 'pub') ? +h.get(s) : h.get(s);
@@ -188,7 +188,8 @@ function start(S) {
     if (EP.zone && !zoneInfo.has(EP.zone)) EP.zone = '';
     if (!C.residency || EP.res !== 'r') EP.res = 'nr';
     if (EP.res === 'r' && (EP.sort === 'combo' || EP.sort === 'draw')) EP.sort = 'success';
-    if (EP.sort === 'six' || (!DRAW && EP.sort === 'publicShare')) EP.sort = DRAW ? 'combo' : 'success';
+    if (EP.sort === 'six') EP.sort = DRAW ? 'combo' : 'success';
+    if (EP.sort === 'hunters' && EP.dir !== 'asc') EP.sort = 'quiet';
     if (EP.zsort === 'six') EP.zsort = 'success';
     if (!MIG || !['any', 'winter', 'corridor'].includes(EP.mig)) EP.mig = '';
     if (EP.mode !== 'd') EP.mode = 'g';
@@ -246,6 +247,7 @@ function start(S) {
           nrReg: info.nrDraw && info.nrDraw.regular ? info.nrDraw.regular.odds : null, nrWt: info.nrDraw && info.nrDraw.whitetail ? info.nrDraw.whitetail.odds : null,
           hunters: Math.round(P.N / ys.length), elk: Math.round(P.H / ys.length * 10) / 10,
           density: info.areaKm2 ? P.N / ys.length / (info.areaKm2 * 0.386102) : null,
+          pubDensity: info.areaKm2 && info.publicShare >= 0.01 ? P.N / ys.length / (info.areaKm2 * 0.386102 * info.publicShare) : null,
           success: P.success, bullSucc: P.bullSucc, six: P.six, sixSucc: P.sixSucc, spike: P.spike, cowShare: P.cowShare, daysPer: P.daysPer,
           ...Object.fromEntries(EXTRA.map((x) => { const w = ys.filter((r) => r[x.src] != null && r.harvest > 0), h = d3.sum(w, (r) => r.harvest); return [x.f, h >= 10 ? d3.sum(w, (r) => r.harvest * r[x.src]) / h / 100 : null]; })),
           ...drawFields(z)
@@ -291,9 +293,37 @@ function start(S) {
   // ---------- labels and formats ----------
   const key = (k) => (k === 'draw' || k === 'combo') ? k + '_' + EP.tag : k;
   const MLABEL = { combo: 'Draw odds × success', draw: 'Draw odds', success: 'Success', bullSucc: MALES + ' per hunter', sixSucc: TROPHY_M + ' per hunter', six: '% ' + SP.males + ' ' + SP.trophy + ' points', spike: 'Spikes', cowShare: FEMALES + ' in harvest', publicShare: 'Public land', hunters: 'Hunters per year', elk: cap(SP.plural) + ' per year' };
+  MLABEL.fit = 'Priority match'; MLABEL.quiet = 'Low-pressure score';
   const label = (k) => MLABEL[k] || MLABEL[k.replace(/_.*/, '')] || k;
-  const mapKey = () => MLABEL[EP.sort] ? key(EP.sort) : (ODDS() ? key('combo') : 'success');
-  const fmt = (k, v) => v == null || isNaN(v) ? '—' : k === 'hunters' ? comma(Math.round(v)) : (k === 'elk' || k === 'daysPer') ? d3.format('.1f')(v)
+  // What the "Rank units by" menu calls each option (plain words; MLABEL stays the short name used in headlines).
+  const SLABEL = { fit: 'Best match for my priorities', combo: 'Best chance to fill a tag (draw × success)', draw: 'Easiest draw',
+    success: 'Most ' + SP.plural + ' taken per hunter', bullSucc: 'Most ' + SP.males + ' taken per hunter', sixSucc: 'Trophy odds (' + TROPHY_LC + ' per hunter)',
+    quiet: 'Least crowded public land', publicShare: 'Most public land' };
+  // "My priorities": each picked factor becomes a 0–100 percentile among units with 25+ hunters a year, and the score is their average.
+  const PRI = [
+    { k: 'd', t: 'Easy draw', ok: () => ODDS(), v: (r) => r['draw_' + EP.tag] },
+    { k: 's', t: 'High success', ok: () => true, v: (r) => r.success },
+    { k: 't', t: 'Big ' + SP.males, ok: () => true, v: (r) => r.sixSucc },
+    { k: 'q', t: 'Low pressure', ok: () => true, v: (r) => r.pubDensity == null ? null : -r.pubDensity },
+    { k: 'p', t: 'Public land', ok: () => true, v: (r) => r.publicShare },
+    { k: 'm', t: 'Migration habitat', ok: () => !!MIG, v: (r) => r.mig },
+  ];
+  const priDefault = () => ODDS() ? 'dst' : 'stq';
+  const priOn = () => { const p = PRI.filter((x) => x.ok() && (EP.pri || priDefault()).includes(x.k)); return p.length ? p : PRI.filter((x) => x.ok() && priDefault().includes(x.k)); };
+  const RELIABLE = 25;   // hunters a year; below this a few lucky hunters can top any rate
+  function scoreRows(rows) {
+    const solid = rows.filter((r) => r.hunters >= RELIABLE);
+    const rank = (vals) => { const s = vals.filter((v) => v != null).sort((a, b) => a - b); return (v) => v == null || !s.length ? null : (d3.bisectLeft(s, v) + d3.bisectRight(s, v)) / 2 / s.length; };
+    const q = rank(solid.map((r) => r.pubDensity == null ? null : -r.pubDensity));
+    const on = priOn().map((x) => ({ x, f: rank(solid.map(x.v)) }));
+    rows.forEach((r) => {
+      r.quiet = q(r.pubDensity == null ? null : -r.pubDensity);
+      const ps = on.map(({ x, f }) => f(x.v(r))).filter((v) => v != null);
+      r.fit = ps.length && ps.length * 2 >= on.length ? d3.mean(ps) : null;
+    });
+  }
+  const mapKey = () => MLABEL[EP.sort] ? key(EP.sort) : 'fit';
+  const fmt = (k, v) => v == null || isNaN(v) ? '—' : (k === 'fit' || k === 'quiet') ? Math.round(v * 100) + '/100' : k === 'hunters' ? comma(Math.round(v)) : (k === 'elk' || k === 'daysPer' || k === 'density' || k === 'pubDensity') ? d3.format(v < 1 ? '.2f' : '.1f')(v)
     : d3.format(/^(success|sixSucc|bullSucc|combo)/.test(k) ? '.1%' : '.0%')(v);
   const pubFlag = (v) => v != null && Math.round(v * 100) < EP.pub;
   const cowFlag = (v) => v != null && Math.round(v * 100) >= 10;
@@ -305,12 +335,20 @@ function start(S) {
     const c = (typeof x === 'number' && typeof y === 'number') ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true });
     return dir === 'asc' ? c : -c;
   });
-  const shown = () => sortRows(unitStats.filter((r) => r.win === EP.win && r.method === EP.method
-    && (DRAW || !EP.tag || r.area === EP.tag) && (!EP.zone || r.zone === EP.zone) && (!EP.max || r.hunters <= EP.max) && migPass(r.unit)), key(EP.sort), EP.dir);
+  const RATES = /^(fit|quiet|combo|success|bullSucc|sixSucc|six)/;
+  const shown = () => {
+    unitStats.forEach((r) => { r.fit = r.quiet = null; });
+    const rows = unitStats.filter((r) => r.win === EP.win && r.method === EP.method
+      && (DRAW || !EP.tag || r.area === EP.tag) && (!EP.zone || r.zone === EP.zone) && (!EP.max || r.hunters <= EP.max) && migPass(r.unit));
+    scoreRows(rows);
+    const k = key(EP.sort), out = sortRows(rows, k, EP.dir);
+    // Rates from a handful of hunters swing wildly, so tiny units go below the rest when ranking best-first.
+    return RATES.test(k) && EP.dir !== 'asc' ? [...out.filter((r) => r.hunters >= RELIABLE), ...out.filter((r) => r.hunters < RELIABLE)] : out;
+  };
   const selRow = () => unitStats.find((r) => r.unit === EP.sel && r.win === EP.win && r.method === EP.method) || null;
   const topRows = () => {
     const k = mapKey(), dir = (MLABEL[EP.sort] ? EP.dir : 'desc') === 'asc' ? 1 : -1;
-    return shown().filter((r) => r[k] != null && r.hunters >= 25 && !pubFlag(r.publicShare)).sort((a, b) => dir * (a[k] - b[k]));
+    return shown().filter((r) => r[k] != null && r.hunters >= RELIABLE && !pubFlag(r.publicShare)).sort((a, b) => dir * (a[k] - b[k]));
   };
 
   // ---------- page skeleton ----------
@@ -353,10 +391,11 @@ function start(S) {
   const pubSel = el('input', { type: 'range', class: 'ep-range', min: 0, max: 100, step: 5, value: EP.pub, 'aria-label': 'Flag ' + Us + ' with less public land than this percent' });
   pubSel.addEventListener('input', () => { EP.pub = +pubSel.value; redraw(); });
   let sortOpts = [];
-  const sortSel = el('select', { class: 'dash-select', 'aria-label': 'Sort ' + Us + ' by' });
+  const sortSel = el('select', { class: 'dash-select', 'aria-label': 'Rank ' + Us + ' by' });
+  const priBox = el('div', { class: 'ep-pri', role: 'group', 'aria-label': 'Your priorities' });
   const fillSort = () => {
-    sortOpts = ODDS() ? ['combo', 'sixSucc', 'success', 'draw', 'hunters'] : DRAW ? ['success', 'sixSucc', 'hunters'] : ['success', 'bullSucc', 'sixSucc', 'hunters'];
-    sortSel.replaceChildren(...sortOpts.map((k) => el('option', { value: k, text: label(k) })));
+    sortOpts = ODDS() ? ['fit', 'combo', 'success', 'sixSucc', 'draw', 'quiet', 'publicShare'] : DRAW ? ['fit', 'success', 'sixSucc', 'quiet', 'publicShare'] : ['fit', 'success', 'bullSucc', 'sixSucc', 'quiet', 'publicShare'];
+    sortSel.replaceChildren(...sortOpts.map((k) => el('option', { value: k, text: SLABEL[k] || label(k) })));
     sortSel.value = sortOpts.includes(EP.sort) ? EP.sort : '';
     if (!sortSel.value) sortSel.selectedIndex = -1;
   };
@@ -372,8 +411,7 @@ function start(S) {
     b.addEventListener('click', () => {
       EP.res = EP.res === 'r' ? 'nr' : 'r';
       b.setAttribute('aria-checked', String(EP.res === 'r'));
-      if (EP.res === 'r' && (EP.sort === 'combo' || EP.sort === 'draw')) { EP.sort = 'success'; EP.dir = 'desc'; }
-      if (EP.res === 'nr' && EP.sort === 'success' && !b.dataset.touched) { EP.sort = 'combo'; }
+      if (EP.res === 'r' && (EP.sort === 'combo' || EP.sort === 'draw')) { EP.sort = 'fit'; EP.dir = 'desc'; }
       redraw();
     });
     return b;
@@ -394,7 +432,7 @@ function start(S) {
     ctl(C.methodWord || 'Weapon', seg('method', C.weapons.map((w) => [w.key, w.label]), EP.method, C.methodWord || 'Weapon')),
     ctl('Averaging window', seg('win', [['1', LAST + ' only'], ['5', '5 years'], ['10', '10 years'], ['20', '20 years']], EP.win, 'Averaging window')),
     NOTAG ? null : C.residency ? el('div', { class: 'ep-stack' }, tagLbl = ctl(C.tagLabel, seg('tag', tagOpts, EP.tag, C.tagLabel)), resSwitch()) : ctl(C.tagLabel, seg('tag', tagOpts, EP.tag, C.tagLabel)),
-    pubLbl, ctl('Sort ' + Us + ' by', sortSel), moreBox));
+    el('div', { class: 'ep-rankby' }, ctl('Rank ' + Us + ' by', sortSel), priBox), pubLbl, moreBox));
   const intro = el('p', { class: 'ep-note', text: C.intro });
   root.append(intro);
 
@@ -451,6 +489,8 @@ function start(S) {
     hasNames && { f: 'name', t: 'Name', l: L, v: (r) => r.name },
     !DRAW && !NOTAG && { f: 'area', t: C.areaColumn || 'Tag', l: L, v: (r) => r.area },
     hasLegal && { f: 'legal', t: 'Legal ' + SP.plural + ' (' + C.regYear + ')', l: L, v: (r) => r.legal || '—' },
+    EP.sort === 'fit' && { f: 'fit', t: 'Priority match', v: (r) => fmt('fit', r.fit) },
+    EP.sort === 'quiet' && { f: 'pubDensity', t: 'Hunters per sq mi of public land', v: (r) => fmt('pubDensity', r.pubDensity) },
     ODDS() && { f: 'combo', t: 'Draw × success (' + EP.tag + ')', v: (r) => pct(r['combo_' + EP.tag], '.1%') },
     { f: 'success', t: 'Success', v: (r) => pct(r.success, '.1%') },
     !DRAW && { f: 'bullSucc', t: MALES + ' per hunter', v: (r) => pct(r.bullSucc, '.1%') },
@@ -605,6 +645,18 @@ function start(S) {
     zoneSel.replaceChildren(el('option', { value: '', text: 'All ' + Zs }), ...zs.map((z) => el('option', { value: z.zone, text: DRAW ? z.zone + ' (' + cap(Us) + ' ' + z.units.join(', ') + ')' : z.zone })));
     zoneSel.value = EP.zone;
     moreCount(); if (EP.zone) moreBox.open = true;
+    priBox.hidden = EP.sort !== 'fit';
+    if (EP.sort === 'fit') {
+      const on = new Set(priOn().map((x) => x.k));
+      priBox.replaceChildren(el('span', { class: 'ep-pri-l', text: 'What matters to you (pick any):' }), ...PRI.filter((x) => x.ok()).map((x) => {
+        const b = el('button', { type: 'button', class: on.has(x.k) ? 'on' : null, 'aria-pressed': String(on.has(x.k)), text: (on.has(x.k) ? '✓ ' : '') + x.t });
+        b.addEventListener('click', () => {
+          const n = new Set(on); if (n.has(x.k)) { if (n.size > 1) n.delete(x.k); } else n.add(x.k);
+          EP.pri = PRI.filter((y) => n.has(y.k)).map((y) => y.k).join(''); if (EP.pri === priDefault()) EP.pri = ''; redraw();
+        });
+        return b;
+      }));
+    }
 
     const k = mapKey(), rows = topRows(), t = rows[0];
     const asc = MLABEL[EP.sort] && EP.dir === 'asc';
@@ -618,8 +670,8 @@ function start(S) {
     if (!t) take.replaceChildren(T(lead + ': no ' + lu + (scope.length ? ' ' + scope.join(' and ') : '') + ' has enough data to rank. Loosen a filter to see one.'));
     else {
       const parts = [T(lead + ': ' + (scope.length ? 'of the ' + rows.length + ' ' + (rows.length === 1 ? U : Us) + ' ' + scope.join(' and ') + ', ' : '')),
-        B(uname(t.unit)), T((where_(t) ? ' (' + where_(t) + ')' : '') + ' ' + (asc ? 'has the lowest ' : 'ranks first on ') + label(k).toLowerCase() + ': '), el('b', { class: 'hit', text: fmt(k, t[k]) }), T('.')];
-      const facts = [['success', ' success'], ODDS() && ['draw_' + EP.tag, ' ' + EP.tag + '-tag draw odds'], ['sixSucc', ' ' + TROPHY_LC + ' per hunter'], ['publicShare', ' public land']]
+        B(uname(t.unit)), T((where_(t) ? ' (' + where_(t) + ')' : '') + ' ' + (asc ? 'has the lowest ' : k === 'fit' ? 'is the best match for ' + priOn().map((x) => x.t.toLowerCase()).join(' + ') + ': ' : k === 'quiet' ? 'is the least crowded: ' : 'ranks first on ' + label(k).toLowerCase() + ': ')), el('b', { class: 'hit', text: k === 'quiet' ? fmt('density', t.pubDensity) + ' hunters per sq mi of public land' : fmt(k, t[k]) }), T('.')];
+      const facts = [['success', ' success'], ODDS() && ['draw_' + EP.tag, ' ' + EP.tag + '-tag draw odds'], ['sixSucc', ' ' + TROPHY_LC + ' per hunter'], k !== 'quiet' && ['pubDensity', ' hunters per sq mi of public land'], ['publicShare', ' public land']]
         .filter((f) => f && f[0] !== k && t[f[0]] != null);
       if (facts.length) {
         parts.push(T(' It also has '));
@@ -628,7 +680,7 @@ function start(S) {
       if (t.legal) parts.push(T(' Legal ' + SP.plural + ' in ' + C.regYear + ': ' + t.legal + '.'));
       if (RES()) parts.push(T(t['draw_' + EP.tag] == null ? ' Its zone has no ' + EP.tag + ' tag.' : cappedFor(t.capped, EP.tag) ? ' Its zone is capped for the ' + EP.tag + ' tag, so resident tags can sell out on sale day.' : ' Its ' + EP.tag + ' tag is sold over the counter.'));
       if (cowFlag(t.cowShare) && (k === 'success' || k === 'six' || k === 'sixSucc')) parts.push(T(' Heads up: ' + SP.females + ' were ' + pct(t.cowShare) + ' of its harvest.'));
-      if (rows[1]) parts.push(T(' Next is ' + uname(rows[1].unit) + (DRAW ? ' (' + rows[1].zone + ')' : '') + ' at ' + fmt(k, rows[1][k]) + '.'));
+      if (rows[1]) parts.push(T(' Next is ' + uname(rows[1].unit) + (DRAW ? ' (' + rows[1].zone + ')' : '') + ' at ' + (k === 'quiet' ? fmt('density', rows[1].pubDensity) + ' per sq mi' : fmt(k, rows[1][k])) + '.'));
       take.replaceChildren(...parts);
     }
 
@@ -649,7 +701,7 @@ function start(S) {
     } else { kSel.textContent = U + ' ' + EP.sel + ': no ' + M + ' data'; kSelS.textContent = '—'; }
 
     const n = shown().length;
-    unitCount.textContent = n + ' ' + (n === 1 ? U : Us) + ' shown for ' + M + ', ' + W_SHORT[EP.win] + (EP.tag && !DRAW ? ', ' + EP.tag : '') + (EP.zone ? ', in ' + EP.zone : '') + (EP.max ? ', with no more than ' + comma(EP.max) + ' hunters a year.' : '.') + ' ' + cap(Us) + ' with few hunters can swing a lot, so check Hunters/yr before trusting a high score.';
+    unitCount.textContent = n + ' ' + (n === 1 ? U : Us) + ' shown for ' + M + ', ' + W_SHORT[EP.win] + (EP.tag && !DRAW ? ', ' + EP.tag : '') + (EP.zone ? ', in ' + EP.zone : '') + (EP.max ? ', with no more than ' + comma(EP.max) + ' hunters a year.' : '.') + ' ' + cap(Us) + ' averaging under ' + RELIABLE + ' hunters a year sort to the bottom, since a few lucky hunters can make their numbers look great.' + (EP.sort === 'fit' ? ' Priority match: each thing you picked is scored 0–100 against the other ' + Us + ' (100 = best), and the scores are averaged.' : '') + (EP.sort === 'quiet' || EP.pri.includes('q') || (!EP.pri && !ODDS()) ? ' Low pressure counts hunters for this weapon per square mile of public land.' : '');
     intro.textContent = RES() ? C.residentIntro : C.intro;
     if (tagLbl) tagLbl.querySelector('.ep-lbl').textContent = RES() ? 'Tag' : C.tagLabel;
     fillSort();
