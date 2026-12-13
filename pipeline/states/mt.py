@@ -40,6 +40,7 @@ ELK_CONFIG = {
     ],
     "firstYear": FIRST_YEAR, "lastYear": LAST_YEAR,
     "tagMode": "none",
+    "tags": "Residents buy over the counter · nonresidents draw",
     "pubDefault": 0,
     "defaultSel": "313",
     "intro": ("Montana reports elk harvest by hunting district (HD) for all weapons together, and splits it by residents and "
