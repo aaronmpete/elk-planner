@@ -747,6 +747,7 @@ function start(S) {
     const k = mapKey(), rows = shown();
     const by = new Map(rows.map((r) => [r.unit, r]));
     const all = new Map(unitStats.filter((r) => r.win === EP.win && r.method === EP.method).map((r) => [r.unit, r]));
+    const feats0 = S.geo.features;
     const vals = rows.filter((r) => r.hunters >= 25).map((r) => r[k]).filter((v) => v != null);
     const max = d3.max(vals) || d3.max(rows, (r) => r[k]) || 1;
     const css = getComputedStyle(document.documentElement);
@@ -761,7 +762,10 @@ function start(S) {
     proj.fitWidth(W - 12, S.geo);
     let mh = d3.geoPath(proj).bounds(S.geo)[1][1];
     if (mh > 820) { proj.fitExtent([[6, 6], [W - 6, 826]], S.geo); mh = 826; }
-    const H = Math.ceil(mh) + 52;
+    // Key rows above the color bar: migration dots and draw-only units, one row each.
+    const keyRows = (MIG && feats0.some((f) => { const m = migOf(f.properties.unit); return m && (m.winter > 0 || m.corridor > 0); }) ? 1 : 0)
+      + (feats0.some((f) => !all.has(f.properties.unit) && drawOnly(f.properties.unit)) ? 1 : 0);
+    const H = Math.ceil(mh) + 52 + keyRows * 22;
     const path = d3.geoPath(proj);
     mapBox.replaceChildren();
     const svg = d3.select(mapBox).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H).attr('role', 'img')
@@ -829,13 +833,16 @@ function start(S) {
     svg.append('rect').attr('x', lx).attr('y', ly).attr('width', lw).attr('height', 10).attr('rx', 2).style('fill', `url(#${gid})`);
     svg.append('rect').attr('x', lx + lw + 14).attr('y', ly - 1).attr('width', 18).attr('height', 12).attr('rx', 2).style('fill', 'none').style('stroke', 'var(--blaze)').style('stroke-width', 3);
     svg.append('text').attr('x', lx + lw + 38).attr('y', ly + 9).text('Top 5');
-    if (MIG && W >= 480) {
-      svg.append('circle').attr('cx', lx + lw + 98).attr('cy', ly + 5).attr('r', 4).style('fill', 'var(--mig)').style('stroke', '#fff');
-      svg.append('text').attr('x', lx + lw + 108).attr('y', ly + 9).text('Migration habitat');
-    }
+
     const nDraw = feats.filter((f) => !all.has(f.properties.unit) && drawOnly(f.properties.unit)).length;
+    let ky = ly - 22;
+    if (MIG && keyRows - (nDraw ? 1 : 0) > 0) {
+      svg.append('circle').attr('cx', lx + 9).attr('cy', ky + 6).attr('r', 4).style('fill', 'var(--mig)').style('stroke', '#fff');
+      svg.append('text').attr('x', lx + 24).attr('y', ky + 10).text(W >= 520 ? cap(MIG.species) + ' migration habitat (USGS winter range or corridors)' : cap(MIG.species) + ' migration habitat (USGS)');
+      ky -= 22;
+    }
     if (nDraw) {
-      const dy = ly - 22;
+      const dy = ky;
       svg.append('rect').attr('x', lx).attr('y', dy).attr('width', 18).attr('height', 12).attr('rx', 2).style('fill', `url(#${did})`).style('stroke', 'var(--color-border, #999)');
       svg.append('text').attr('x', lx + 24).attr('y', dy + 10).text('No general season: ' + (REGS.drawWord || 'draw hunt').toLowerCase() + 's only');
     }
