@@ -414,3 +414,8 @@ td.nowrap, span.nowrap { white-space: nowrap; }
 .ep section.ep-card.ep-shut > .ep-tablehead > :not(h2) { display: none; }
 .ep section.ep-card.ep-shut > h2, .ep section.ep-card.ep-shut > .ep-tablehead > h2 { margin-bottom: 0; }
 .ep section.ep-card.ep-shut > .ep-tablehead { margin-bottom: 0; }
+
+/* Snow on the ground (unit pages) */
+.ep-snowchart { position: relative; margin: 6px 0 4px; }
+.ep-snowchart svg { display: block; max-width: 100%; height: auto; }
+.ep-snowchart .ep-tip { min-width: 200px; }

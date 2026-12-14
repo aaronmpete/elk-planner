@@ -231,6 +231,18 @@ Older years: WGFD took its pre-2020 reports offline, but the Internet Archive ke
 
 `pipeline/fire.py` reads the National Interagency Fire Center's fire perimeters: the Interagency Fire Perimeter History through 2019 and the WFIGS interagency perimeters from 2020 (wildfires only), fires of 100+ acres since 25 years back. Records for the same fire and year are merged. For each unit it writes the share burned in three age bands counted back from the current year (fresh 0–2 years, forage 3–10, older 11–25; each acre counted once in its most recent burn) and the largest fires, to `site/data/fire-<st>.json`; `fire-<st>-map.json` holds simplified perimeters of 1,000+ acre fires for the unit maps. The planner adds a "Recent burns" priority (forage-band share), a 🔥 tooltip line, a Wildfire history section on unit pages and a wildfire layer on unit maps. Burn severity (MTBS) isn't used yet.
 
+## Snow on the ground
+
+`pipeline/snow.py` uses NOAA's SNODAS snow model (NSIDC data set G02158, daily, about 1 km, fall 2003 on).
+For every unit it works out, week by week from September 1 to December 31, the share of the unit with
+6 inches or more of snow and the average depth: a typical year (median), a low-snow year (20th percentile)
+and a big-snow year (80th). Where seasons have dates (Idaho, Washington), each general season and draw hunt
+gets the same figures for its own dates. Output: `site/data/snow-<state>-<species>.json`.
+
+Each day's grid is about 15 MB, so the regular build keeps the existing snow files. To rebuild (once a year,
+after December), run `SNOW=1 python pipeline/build.py` or `python pipeline/snow.py`; it fetches every second
+day it doesn't already have into `pipeline/.cache/snodas` (set `SNODAS_DIR` to keep them elsewhere).
+
 ## Accounts
 
 Free accounts (sign in with Google or an emailed one-time link) keep a hunter's shortlist, points (per planner) and planner settings in sync across devices, and can email deadline reminders.
