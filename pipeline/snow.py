@@ -334,13 +334,13 @@ def seasons(cells, daily, regs):
     return hunts, gen
 
 
-# Colours for the map layer: share of seasons with 6+ in of snow on the ground that week (RGBA).
-MAP_CLASSES = [(0.25, (205, 228, 250, 150)), (0.5, (125, 180, 235, 170)), (0.75, (45, 120, 210, 185))]
+# Colours for the map layer: typical snow depth that week, in inches (RGBA).
+MAP_CLASSES = [(1, (215, 233, 250, 150)), (6, (150, 196, 240, 165)), (12, (70, 140, 220, 180)), (24, (25, 80, 175, 195))]
 
 
 def snow_map(last, years):
-    """One transparent PNG per week for the whole West: how often each ~1 km square has 6+ in of snow that week
-    (1 in 4 seasons, half of seasons, 3 in 4). Rows are resampled to Web Mercator so Leaflet lays them on true."""
+    """One transparent PNG per week for the whole West: the typical snow depth in each ~1 km square that week
+    (the median of every season's weekly average). Rows are resampled to Web Mercator so Leaflet lays them on true."""
     from PIL import Image
     out_dir = os.path.join(SITE_DATA, "snowmap")
     os.makedirs(out_dir, exist_ok=True)
@@ -354,28 +354,31 @@ def snow_map(last, years):
     for d in days(last):
         by_week.setdefault(week_of(d), {}).setdefault(d.year, []).append(d)
     for w in range(WEEKS):
-        snowy = np.zeros(nh * nw, dtype=np.int16)
-        seen = np.zeros(nh * nw, dtype=np.int16)
-        for yr, ds in by_week.get(w, {}).items():
-            hit = np.zeros(nh * nw, dtype=np.int16)
-            ok = np.zeros(nh * nw, dtype=np.int16)
+        stack = []
+        for yr, ds in sorted(by_week.get(w, {}).items()):
+            tot = np.zeros(nh * nw, dtype=np.float32)
+            n = np.zeros(nh * nw, dtype=np.int16)
             for d in ds:
                 pth = os.path.join(DIR, f"{d:%Y%m%d}.npz")
                 if not os.path.exists(pth):
                     continue
                 a = np.load(pth)["d"].ravel()
                 good = (a >= 0) & (a < 30000)
-                ok += good
-                hit += good & (a >= DEEP)
-            has = ok > 0
-            seen += has
-            snowy += has & (2 * hit >= ok) & (ok > 0)   # snowy that week: 6+ in on at least half the days sampled
-        share = np.where(seen >= 5, snowy / np.maximum(seen, 1), 0).reshape(nh, nw)[src]
+                tot[good] += a[good]
+                n += good
+            stack.append(np.where(n > 0, tot / np.maximum(n, 1), np.nan).astype(np.float32))
+        if len(stack) >= 5:
+            arr = np.stack(stack)
+            ok = np.isfinite(arr).sum(0) >= 5
+            depth = np.where(ok, np.nanmedian(arr, axis=0), 0) / 25.4
+        else:
+            depth = np.zeros(nh * nw)
+        depth = np.nan_to_num(depth).reshape(nh, nw)[src]
         img = np.zeros((nh, nw, 4), dtype=np.uint8)
         for lo, rgba in MAP_CLASSES:
-            img[share >= lo] = rgba
+            img[depth >= lo] = rgba
         Image.fromarray(img, "RGBA").save(os.path.join(out_dir, f"w{w:02d}.png"))
-    meta = {"bounds": [[S, W], [N, E]], "weeks": WEEKS, "start": "09-01", "years": [years[0], years[-1]],
+    meta = {"bounds": [[S, W], [N, E]], "weeks": WEEKS, "start": "09-01", "years": [years[0], years[-1]], "measure": "depth",
             "classes": [[lo, "rgba(%d,%d,%d,%.2f)" % (r, g, b, al / 255)] for lo, (r, g, b, al) in MAP_CLASSES]}
     with open(os.path.join(out_dir, "meta.json"), "w") as f:
         json.dump(meta, f)
