@@ -1145,7 +1145,7 @@ function start(S) {
         ctl(C.methodWord || 'Weapon', seg('method', C.weapons.map((w) => [w.key, w.label]), EP.method, C.methodWord || 'Weapon')),
         ctl('Averaging window', seg('win', WINOPTS, EP.win, 'Averaging window'))),
       U_.kpis = el('div', { class: 'ep-kpis' }),
-      el('section', { class: 'ep-card' }, U_.mapTitle = el('h2'), el('p', { class: 'ep-cap', text: window.L ? 'The ' + lu + ' is outlined in orange; neighboring ' + Us + ' in white. Drag to pan, pinch or use + and − to zoom, and click a neighbor to open its page. Use the layer button at the top right to switch to topo or turn on public land by agency (BLM data; state and private land show uncolored). Satellite photos are USGS aerial imagery.' + (MIG ? ' The migration layer (same button) shows ' + MIGBY() + '-mapped ' + MIG.species + ' winter range, migration corridors and stopovers.' : '') + (FIRE ? ' The wildfire layer shows fires since ' + FIRE.first + ', colored by age.' : '') + ' ' + cap(U) + ' lines are simplified, so check exact boundaries in the regulations.' : 'The ' + lu + ' is outlined in orange. Neighboring ' + Us + ' are shaded by success for the same weapon and window, ' + SHADE + ' green being better. Tap a neighbor to open its page.' }), U_.map = el('div', { class: 'ep-map ep-umap' }), U_.dl = el('p', { class: 'ep-dlrow' })),
+      el('section', { class: 'ep-card' }, U_.mapTitle = el('h2'), el('p', { class: 'ep-cap', text: window.L ? 'The ' + lu + ' is outlined in orange; neighboring ' + Us + ' in white. Drag to pan, pinch or use + and − to zoom, and click a neighbor to open its page. Use the layer button at the top right to switch to topo or turn on public land by agency (BLM data; state and private land show uncolored). Satellite photos are USGS aerial imagery.' + (MIG ? ' The migration layer (same button) shows ' + MIGBY() + '-mapped ' + MIG.species + ' winter range, migration corridors and stopovers.' : '') + (FIRE ? ' The wildfire layer shows fires since ' + FIRE.first + ', colored by age.' : '') + (SNOW ? ' The snow layer shows where 6+ inches of snow usually lies in a given week; slide to change the week.' : '') + ' ' + cap(U) + ' lines are simplified, so check exact boundaries in the regulations.' : 'The ' + lu + ' is outlined in orange. Neighboring ' + Us + ' are shaded by success for the same weapon and window, ' + SHADE + ' green being better. Tap a neighbor to open its page.' }), U_.map = el('div', { class: 'ep-map ep-umap' }), U_.dl = el('p', { class: 'ep-dlrow' })),
       MIG ? (U_.mig = el('section', { class: 'ep-card ep-migcard' })) : null,
       FIRE ? (U_.fire = el('section', { class: 'ep-card' })) : null,
       SNOW ? (U_.snow = el('section', { class: 'ep-card' })) : null,
@@ -1537,6 +1537,7 @@ function start(S) {
       LM = { map, layer: null, unitLayer: null, unit: null };
       if (MIG) addMigLayer(LF, map, ctl);
       if (FIRE) addFireLayer(LF, map, ctl);
+      if (SNOW) addSnowLayer(LF, map, ctl);
     }
     const map = LM.map;
     if (LM.layer) map.removeLayer(LM.layer);
@@ -1620,7 +1621,7 @@ function start(S) {
     const dl = (rs) => rs.map(([o, c]) => { const a = new Date(o + 'T12:00'), b = new Date(c + 'T12:00'); return snowFmt(a) + '–' + (a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear() ? b.getDate() : snowFmt(b)); }).join(', ');
     const first = (t, arr) => (arr || s.s).findIndex((v) => v != null && v >= t);
     const B = s.b || null;
-    if (!snowMode || (snowMode === 'b' && !B)) snowMode = B ? 'b' : 's';
+    if (!snowMode || (snowMode === 'b' && !B)) snowMode = 's';
     let lead;
     if (g) {
       lead = cap(MNAME[EP.method]) + ' general season (' + dl(g.dates) + '): in a typical year ' + g.s + '% of this ' + lu + ' has 6 inches or more of snow on the ground, ' + g.sl + '% in a low-snow year and ' + g.sh + '% in a big-snow year. Average depth across the ' + lu + ': ' + g.d + ' in (' + g.dh + ' in in a big-snow year).' + (B && g.hs != null ? ' In the upper third of the ' + lu + ' (above ' + ftf(B.ft[2][0]) + '), it\'s ' + g.hs + '% (' + g.hsh + '% in a big-snow year).' : '') + (g.part ? ' Only the days from September through December are counted.' : '');
@@ -1631,7 +1632,7 @@ function start(S) {
       if (B) { const hh = first(50, B.s[2]); lead += hh >= 0 ? ' The upper third (above ' + ftf(B.ft[2][0]) + ') is usually half under snow by the week of ' + snowFmt(snowDay(7 * hh)) + '.' : ' Even the upper third (above ' + ftf(B.ft[2][0]) + ') usually stays mostly clear through December.'; }
       if (!SNOW_SEASON) lead += ' Lay your hunt dates over the chart below.';
     }
-    const modes = el('div', { class: 'ep-seg', role: 'group', 'aria-label': 'Snow measure' }, ...[...(B ? [['b', 'By elevation']] : []), ['s', '6+ in snow'], ['d', 'Average depth']].map(([k, t]) => {
+    const modes = el('div', { class: 'ep-seg', role: 'group', 'aria-label': 'Snow measure' }, ...[['s', '6+ in snow'], ...(B ? [['b', 'By elevation']] : []), ['d', 'Average depth']].map(([k, t]) => {
       const b = el('button', { type: 'button', 'aria-pressed': String(snowMode === k), class: snowMode === k ? 'on' : null, text: t });
       b.addEventListener('click', () => { snowMode = k; drawSnow(); });
       return b;
@@ -1727,6 +1728,39 @@ function start(S) {
       map.on('overlayadd', (e) => { if (e.layer === lay) legend.addTo(map); });
       map.on('overlayremove', (e) => { if (e.layer === lay) legend.remove(); });
       if (fireOf(EP.sel).fresh + fireOf(EP.sel).forage >= 0.05) lay.addTo(map);   // on by default where recent burns matter
+    });
+  }
+  // Snow layer for the satellite map: where 6+ in of snow usually is, week by week, with a slider.
+  let snowMetaP = null, snowWeek = null;
+  const snowMeta = () => snowMetaP || (snowMetaP = fetch('/data/snowmap/meta.json').then((r) => r.ok ? r.json() : null).catch(() => null));
+  const snowWeekOf = (g) => {   // the middle of this weapon's first general season, inside Sep–Dec
+    const off = (d) => Math.round((new Date(2001, +d.slice(5, 7) - 1, +d.slice(8, 10)) - new Date(2001, 8, 1)) / 864e5);
+    const [o, c] = g.dates[0];
+    const a = Math.max(0, off(o)), b = c.slice(0, 4) !== o.slice(0, 4) ? 121 : Math.min(121, off(c));
+    return b < a ? SNOW_WK : Math.min(17, Math.floor((a + b) / 2 / 7));
+  };
+  function addSnowLayer(LF, map, ctl) {
+    snowMeta().then((m) => {
+      if (!m || !LM || LM.map !== map) return;
+      if (!map.getPane('ep-snow')) map.createPane('ep-snow').style.zIndex = 340;
+      if (snowWeek == null) { const g = snowGen(EP.sel, EP.method); snowWeek = g ? snowWeekOf(g) : SNOW_WK; }
+      const img = (w) => '/data/snowmap/w' + String(w).padStart(2, '0') + '.png?v=' + SNOW.built;
+      const lay = LF.imageOverlay(img(snowWeek), m.bounds, { pane: 'ep-snow', interactive: false });
+      const box = LF.control({ position: 'bottomleft' });
+      box.onAdd = () => {
+        const d = LF.DomUtil.create('div', 'ep-miglegend ep-snowctl');
+        const lab = el('div', { class: 'ep-snowwk', text: 'Week of ' + snowWkLabel(snowWeek) });
+        const r = el('input', { type: 'range', min: 0, max: m.weeks - 1, step: 1, value: snowWeek, 'aria-label': 'Week' });
+        r.addEventListener('input', () => { snowWeek = +r.value; lab.textContent = 'Week of ' + snowWkLabel(snowWeek); lay.setUrl(img(snowWeek)); });
+        d.append(el('b', { text: '6+ in of snow on the ground' }), lab, r,
+          ...[['1 in 4 seasons', 0], ['Half of seasons', 1], ['3 in 4 seasons', 2]].map(([t, i]) => el('span', {}, el('i', { style: 'opacity:1;background:' + m.classes[i][1].replace('rgba', 'rgb').replace(/,\s*[\d.]+\)$/, ')') }), t)),
+          el('div', { class: 'ep-sub', text: 'NOAA SNODAS, ' + m.years[0] + '–' + m.years[1] }));
+        LF.DomEvent.disableClickPropagation(d); LF.DomEvent.disableScrollPropagation(d);
+        return d;
+      };
+      ctl.addOverlay(lay, 'Typical snow by week (6+ in)');
+      map.on('overlayadd', (e) => { if (e.layer === lay) box.addTo(map); });
+      map.on('overlayremove', (e) => { if (e.layer === lay) box.remove(); });
     });
   }
   // Migration section: USGS-mapped herds that use this unit.

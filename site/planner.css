@@ -419,3 +419,7 @@ td.nowrap, span.nowrap { white-space: nowrap; }
 .ep-snowchart { position: relative; margin: 6px 0 4px; }
 .ep-snowchart svg { display: block; max-width: 100%; height: auto; }
 .ep-snowchart .ep-tip { min-width: 200px; }
+.ep-snowctl { min-width: 190px; }
+.ep-snowctl input[type=range] { width: 100%; margin: 4px 0 6px; accent-color: #2D78D2; }
+.ep-snowwk { font-weight: 600; margin-top: 2px; }
+.ep-snowctl .ep-sub { margin-top: 4px; font-size: 11px; color: rgba(255,255,255,.75); }
