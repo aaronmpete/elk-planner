@@ -23,6 +23,7 @@ PAGE = """<!DOCTYPE html>
 </div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="/nav.js?v={v}"></script>
 <script src="/account.js?v={v}"></script>
 <script src="/planner.js?v={v}"></script>
 </body>
@@ -67,7 +68,7 @@ def build():
         s = f.read()
     import re
     s = re.sub(r"planner\.(css|js)\?v=\d+", lambda m: f"planner.{m.group(1)}?v={v}", s)
-    s = re.sub(r"account\.js\?v=\d+", f"account.js?v={v}", s)
+    s = re.sub(r"(account|nav)\.js\?v=\d+", lambda m: f"{m.group(1)}.js?v={v}", s)
     s = re.sub(r"data/(west|states)\.json\?v=\d+", lambda m: f"data/{m.group(1)}.json?v={v}", s)
     with open(idx, "w") as f:
         f.write(s)
@@ -77,7 +78,7 @@ def build():
             continue
         with open(cmp) as f:
             c = f.read()
-        c = re.sub(r"(planner\.css|compare\.js|deadlines\.js|account\.js|account/account\.js)\?v=\d+", lambda m: f"{m.group(1)}?v={v}", c)
+        c = re.sub(r"(planner\.css|compare\.js|deadlines\.js|account\.js|account/account\.js|nav\.js)\?v=\d+", lambda m: f"{m.group(1)}?v={v}", c)
         with open(cmp, "w") as f:
             f.write(c)
     print("  wrote pages:", made)
