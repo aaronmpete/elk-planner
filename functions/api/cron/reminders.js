@@ -4,7 +4,7 @@
 import { json, sendEmail } from '../_lib.js';
 
 const DAY = 864e5;
-const NAMES = { id: 'Idaho', mt: 'Montana', or: 'Oregon', wa: 'Washington' };
+const NAMES = { id: 'Idaho', mt: 'Montana', or: 'Oregon', wa: 'Washington', wy: 'Wyoming' };
 
 export async function onRequestPost({ request, env }) {
   if (!env.CRON_SECRET || request.headers.get('X-Cron-Secret') !== env.CRON_SECRET) return json({ error: 'forbidden' }, 403);

@@ -19,7 +19,7 @@ from shapely.geometry import mapping, shape
 from shapely.ops import transform, unary_union
 
 from common import SITE_DATA, arcgis_query, cached
-from land import BBOX, unit_shapes
+from land import BBOX, PER_SPECIES, unit_shapes
 
 FIRES = "https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/InterAgencyFirePerimeterHistory_All_Years_View/FeatureServer/0/query"
 # The history layer is complete through 2019; later fires come from NIFC's WFIGS interagency perimeters.
@@ -31,6 +31,20 @@ MIN_ACRES = 100      # smaller fires barely register at unit scale
 MAP_ACRES = 1000     # fires drawn on the unit maps
 KM2_ACRES = 247.105
 BANDS = [("fresh", 0, 2), ("forage", 3, 10), ("older", 11, 25)]
+
+
+def safe_union(gs):
+    """unary_union that survives the odd invalid perimeter: repair, then snap to a 1 m grid as a last resort."""
+    try:
+        return unary_union(gs)
+    except Exception:
+        pass
+    fixed = [make_valid(g).buffer(0) for g in gs]
+    try:
+        return unary_union(fixed)
+    except Exception:
+        import shapely
+        return shapely.union_all(fixed, grid_size=1.0)
 
 
 def poly(g):
@@ -66,9 +80,10 @@ def fires(st):
     return cached(f"{st}_fires_{FIRST}_{SPLIT}", old) + cached(f"{st}_fires_recent_{SPLIT}_{datetime.date.today().isoformat()[:7]}", new)
 
 
-def build_state(st, data):
+def build_state(st, data, key_=None):
+    key_ = key_ or st
     to_m = pyproj.Transformer.from_crs(4326, 5070, always_xy=True).transform
-    units = [(u, poly(g)) for u, g in unit_shapes(st, data)]
+    units = [(u, poly(make_valid(g).buffer(0))) for u, g in unit_shapes(key_, data)]
     raw = fires(st)
     # The history keeps several records for some fires (agencies, re-mapping): merge by name and year.
     by_fire = collections.defaultdict(list)
@@ -87,14 +102,14 @@ def build_state(st, data):
         by_fire[(name, int(p["FIRE_YEAR_INT"]))].append(gg)
     fires_m = []
     for (name, yr), gs in by_fire.items():
-        g = poly(unary_union(gs).buffer(0))
+        g = poly(safe_union(gs).buffer(0))
         if not g.is_empty:
-            fires_m.append((name, yr, g, transform(to_m, g)))
+            fires_m.append((name, yr, g, poly(make_valid(transform(to_m, g)).buffer(0))))
     print(f"  {st}: {len(raw)} fire records, {len(fires_m)} fires since {FIRST}")
     by_year = collections.defaultdict(list)
     for name, yr, g, gm in fires_m:
         by_year[yr].append(gm)
-    year_union = {y: poly(unary_union(gs).buffer(0)) for y, gs in by_year.items()}
+    year_union = {y: poly(safe_union(gs).buffer(0)) for y, gs in by_year.items()}
     out = {}
     for u, ug in units:
         if ug.is_empty or not ug.area:
@@ -131,28 +146,29 @@ def build_state(st, data):
            "bands": {k: [NOW - b, NOW - a] for k, a, b in BANDS},
            "source": "National Interagency Fire Center: Interagency Fire Perimeter History (to 2019) and WFIGS interagency fire perimeters (2020 on)",
            "units": out}
-    path = os.path.join(SITE_DATA, f"fire-{st}.json")
+    path = os.path.join(SITE_DATA, f"fire-{key_}.json")
     with open(path, "w") as f:
         json.dump(doc, f, separators=(",", ":"))
-    mpath = os.path.join(SITE_DATA, f"fire-{st}-map.json")   # only unit pages load the perimeters
+    mpath = os.path.join(SITE_DATA, f"fire-{key_}-map.json")   # only unit pages load the perimeters
     with open(mpath, "w") as f:
         json.dump({"type": "FeatureCollection", "year": NOW, "features": feats}, f, separators=(",", ":"))
-    print(f"  wrote fire-{st}.json ({len(out)} units with burns, {os.path.getsize(path) // 1024} KB) and the map ({len(feats)} fires, {os.path.getsize(mpath) // 1024} KB)")
+    print(f"  wrote fire-{key_}.json ({len(out)} units with burns, {os.path.getsize(path) // 1024} KB) and the map ({len(feats)} fires, {os.path.getsize(mpath) // 1024} KB)")
 
 
 def build(codes):
     states = sorted({c.split("-")[0] for c in codes})
     for st in states:
-        path = os.path.join(SITE_DATA, f"{st}-elk.json")
-        if not os.path.exists(path):
-            continue
-        with open(path) as f:
-            data = json.load(f)
-        try:
-            build_state(st, data)
-        except Exception as e:
-            print(f"  note: wildfire history for {st} not built: {e}")
+        for sp in (("elk", "deer") if st in PER_SPECIES else ("elk",)):
+            path = os.path.join(SITE_DATA, f"{st}-{sp}.json")
+            if not os.path.exists(path):
+                continue
+            with open(path) as f:
+                data = json.load(f)
+            try:
+                build_state(st, data, f"{st}-{sp}" if st in PER_SPECIES else st)
+            except Exception as e:
+                print(f"  note: wildfire history for {st} {sp} not built: {e}")
 
 
 if __name__ == "__main__":
-    build(["id", "mt", "or", "wa"])
+    build(["id", "mt", "or", "wa", "wy"])
