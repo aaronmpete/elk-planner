@@ -38,6 +38,11 @@ if __name__ == "__main__":
         print("  WARNING: wildfire history not rebuilt, keeping the existing files:", e)
     import regs
     regs.build(codes)   # keeps the last files for a state whose agency can't be reached
+    import snow
+    try:
+        snow.build(codes)   # snow on the ground (SNODAS); only rebuilt with SNOW=1, since it downloads ~1,400 daily grids
+    except Exception as e:  # NSIDC down: keep the snow files from the last build
+        print("  WARNING: snow not rebuilt, keeping the existing files:", e)
     import pages
     import summary
     summary.build()
