@@ -462,7 +462,7 @@ function start(S) {
 
   const card = (title, cap, body) => el('section', { class: 'ep-card' }, title, el('p', { class: 'ep-cap', text: cap }), body);
   const mapTitle = el('h2'), mapBox = el('div', { class: 'ep-map' });
-  root.append(card(mapTitle, 'Each ' + lu + ' is shaded by the score you\'re ranking by: ' + SHADE + ' green is better. ' + (SHADE === 'lighter' ? 'Unshaded' : 'Gray') + ' ' + Us + ' are filtered out or have no data for this weapon. The color scale is set by ' + Us + ' with 25+ hunters a year, so tiny ' + Us + ' with a lucky year don\'t wash out the rest. Orange outlines mark the top 5 (among ' + Us + ' with 25+ hunters a year). Red stripes mark ' + Us + ' under your public-land flag.' + (S.split ? ' The thin dark line marks the ' + C.tagOptions.join(' / ') + (C.areaColumn ? ' split.' : ' tag split.') : '') + ' Point at a ' + lu + ' for its numbers; tap one to chart it.' + (MIG ? ' Blue dots mark ' + Us + ' with USGS-mapped ' + MIG.species + ' winter range or migration corridors. Open a ' + lu + ' page to see the herds and the migration layer.' : ''), mapBox));
+  root.append(card(mapTitle, 'Each ' + lu + ' is shaded by the score you\'re ranking by: ' + SHADE + ' green is better. ' + (SHADE === 'lighter' ? 'Unshaded' : 'Gray') + ' ' + Us + ' are filtered out or have no data for this weapon. The color scale is set by ' + Us + ' with 25+ hunters a year, so tiny ' + Us + ' with a lucky year don\'t wash out the rest. Orange outlines mark the top 5 (among ' + Us + ' with 25+ hunters a year). Red stripes mark ' + Us + ' under your public-land flag.' + (S.split ? ' The thin dark line marks the ' + C.tagOptions.join(' / ') + (C.areaColumn ? ' split.' : ' tag split.') : '') + ' ' + cap(U) + ' numbers are labeled where they fit; the smallest ' + Us + ' may go unlabeled. Point at a ' + lu + ' for its numbers; tap one to open its page.' + (MIG ? ' Blue dots mark ' + Us + ' with USGS-mapped ' + MIG.species + ' winter range or migration corridors. Open a ' + lu + ' page to see the herds and the migration layer.' : ''), mapBox));
   const scatBox = el('div', { class: 'ep-chart' });
   const scatTitle = el('h2');
   const scatCap = el('p', { class: 'ep-cap' });
@@ -854,16 +854,29 @@ function start(S) {
     svg.append('g').selectAll('path').data(feats.filter((f) => f.properties.unit === EP.sel)).join('path')
       .attr('d', path).style('fill', 'none').style('stroke', 'var(--color-fg)').style('stroke-width', 2.5).style('stroke-dasharray', '5 3').style('pointer-events', 'none');
     if (MIG) svg.append('g').selectAll('circle').data(feats.filter((f) => { const m = migOf(f.properties.unit); return m && (m.winter > 0 || m.corridor > 0) && by.has(f.properties.unit); })).join('circle')
-      .attr('transform', (f) => { const c = path.centroid(f); return isNaN(c[0]) ? 'translate(-99,-99)' : `translate(${c[0]},${c[1] + (W >= 420 ? 9 : 0)})`; })
+      .attr('transform', (f) => { const c = path.centroid(f); return isNaN(c[0]) ? 'translate(-99,-99)' : `translate(${c[0]},${c[1] + 9})`; })
       .attr('r', W >= 700 ? 3.5 : 2.5).style('fill', 'var(--mig)').style('stroke', '#fff').style('stroke-width', 1).style('pointer-events', 'none');
-    if (W >= 420) {
-      svg.append('g').selectAll('text').data(feats.filter((f) => path.area(f) > (W >= 700 ? 120 : 220))).join('text')
-        .attr('transform', (f) => { const c = path.centroid(f); return isNaN(c[0]) ? 'translate(-99,-99)' : `translate(${c[0]},${c[1]})`; })
+    // Unit numbers on the map, on phones too: top 5 and the selected unit first, then biggest first,
+    // skipping any label that would overlap one already placed.
+    {
+      const fs = W >= 700 ? 10 : W >= 420 ? 9 : 8;
+      const order = feats.map((f) => ({ f, u: f.properties.unit, c: path.centroid(f), a: path.area(f) })).filter((x) => !isNaN(x.c[0]))
+        .sort((a, b) => (top.includes(b.u) - top.includes(a.u)) || ((b.u === EP.sel) - (a.u === EP.sel)) || b.a - a.a);
+      const placed = [];
+      const keep = order.filter((x) => {
+        const w = x.u.length * fs * 0.62 + 3, h = fs + 2, r = [x.c[0] - w / 2, x.c[1] - h / 2, x.c[0] + w / 2, x.c[1] + h / 2];
+        if (!top.includes(x.u) && x.a < w * h * 1.2) return false;   // unit too small for its number
+        if (placed.some((q) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1])) return false;
+        placed.push(r);
+        return true;
+      });
+      svg.append('g').attr('class', 'ep-unitlabels').selectAll('text').data(keep).join('text')
+        .attr('transform', (x) => `translate(${x.c[0]},${x.c[1]})`)
         .attr('text-anchor', 'middle').attr('dy', '0.35em')
-        .style('font-size', W >= 700 ? '10px' : '8px').style('font-weight', (f) => top.includes(f.properties.unit) ? 700 : 500)
-        .style('fill', (f) => { const r = by.get(f.properties.unit); return r && darkFill(r[k]) ? '#fff' : 'var(--color-fg)'; })
+        .style('font-size', fs + 'px').style('font-weight', (x) => top.includes(x.u) || x.u === EP.sel ? 700 : 600)
+        .style('fill', 'var(--color-fg)').style('stroke', 'var(--color-panel)').style('stroke-width', 2.4).style('stroke-linejoin', 'round').style('paint-order', 'stroke')
         .style('pointer-events', 'none')
-        .text((f) => f.properties.unit);
+        .text((x) => x.u);
     }
     const lw = Math.min(260, W - 110), lx = 10, ly = H - 30;
     const gid = 'ep-grad-' + code;
