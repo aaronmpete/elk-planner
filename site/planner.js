@@ -139,11 +139,12 @@ function start(S) {
   // Snow on the ground (NOAA SNODAS): weekly from Sep 1, per unit; per general season and draw hunt where dates are known.
   // Seasonal ranges mapped by the state agency: share of each unit by class (fall, winter, crucial winter, yearlong).
   const RANGE = S.range && S.range.units && Object.keys(S.range.units).length ? S.range : null;
-  const RANGE_COL = { fall: '#9CCC65', dist: '#AED581', winter: '#BA68C8', crucial: '#7B1FA2', year: '#FFB74D' };
+  const RANGE_COL = { fall: '#9CCC65', dist: '#AED581', winter: '#BA68C8', crucial: '#7B1FA2', year: '#FFB74D', conc: '#BA68C8', calving: '#F48FB1', migr: '#4DD0E1' };
+  const RANGE_WIN = RANGE && RANGE.classes.includes('conc') ? 'Concentration area' : 'Winter range';
   const RANGE_FALL = RANGE && RANGE.classes.includes('fall') ? 'Fall range' : RANGE && RANGE.classes.includes('dist') ? 'General range' : null;
   const rangeOf = (u) => (RANGE && RANGE.units[u]) || {};
   const rFall = (u) => !RANGE_FALL ? null : rangeOf(u).dist != null || RANGE.classes.includes('dist') ? (rangeOf(u).dist || 0) : (rangeOf(u).fall || 0) + (rangeOf(u).year || 0);
-  const rWin = (u) => RANGE ? (rangeOf(u).winter || 0) + (rangeOf(u).crucial || 0) + (rangeOf(u).year || 0) : null;
+  const rWin = (u) => RANGE ? (rangeOf(u).winter || 0) + (rangeOf(u).crucial || 0) + (rangeOf(u).year || 0) + (rangeOf(u).conc || 0) : null;
   const SNOW = S.snow && S.snow.units && Object.keys(S.snow.units).length ? S.snow : null;
   const SNOW_SEASON = !!(SNOW && Object.keys(SNOW.general || {}).length);
   const SNOW_WK = 9;   // the week of Nov 3–9
@@ -615,7 +616,7 @@ function start(S) {
     hasNrDraw && { f: 'nrReg', t: 'NR draw, regular deer (' + C.nrDrawYear + ')', v: (r) => r.nrReg == null ? 'No tag' : pct(r.nrReg) },
     hasNrDraw && { f: 'nrWt', t: 'NR draw, whitetail (' + C.nrDrawYear + ')', v: (r) => r.nrWt == null ? 'No tag' : pct(r.nrWt) },
     RANGE_FALL && { f: 'rFall', t: RANGE_FALL, v: (r) => pct(r.rFall) },
-    RANGE && { f: 'rWin', t: 'Winter range', v: (r) => pct(r.rWin) },
+    RANGE && { f: 'rWin', t: RANGE_WIN, v: (r) => pct(r.rWin) },
     SNOW && { f: 'snow', t: SNOW_SEASON ? '6+ in snow in season' : '6+ in snow, ' + snowWkLabel(SNOW_WK), v: (r) => r.snow == null ? '—' : r.snow + '%' },
     MIG && { f: 'mig', t: 'Winter range or corridor', v: (r) => migOf(r.unit) ? migPct(r.mig) || '—' : '—' },
     ...(DRAW ? C.tagOptions.map((t) => ODDS() ? ({ f: 'draw_' + t, t: 'Draw odds (' + t + ')', v: (r) => r['draw_' + t] == null ? 'No ' + t + ' tag' : pct(r['draw_' + t]) }) : ({ f: 'draw_' + t, t: t + ' tag (resident)', l: L, v: (r) => resTag(r, t) })) : []),
@@ -1756,6 +1757,7 @@ function start(S) {
     const f = rFall(EP.sel), w = rWin(EP.sel);
     const lead = !tot ? RANGE.agency + ' maps no ' + SP.singular + ' seasonal range in this ' + lu + '.'
       : RANGE_FALL === 'General range' ? pct(f) + ' of this ' + lu + ' is general ' + SP.singular + ' range' + (w ? ', and ' + pct(w) + ' is winter range' : '') + '.' + (tot < 0.98 ? ' The rest (' + pct(Math.max(0, 1 - tot)) + ') isn\'t mapped as ' + SP.singular + ' range.' : '')
+      : RANGE_WIN === 'Concentration area' ? cls.map((c) => pct(r[c]) + ' ' + RANGE.names[c].toLowerCase()).join(', ').replace(/^(.)/, (m) => m.toUpperCase()) + ' (share of this ' + lu + ', as WDFW maps them).'
       : !RANGE_FALL ? pct(w) + ' of this ' + lu + ' is mapped ' + SP.singular + ' winter range.'
       : pct(f) + ' of this ' + lu + ' is ' + SP.singular + ' range in the fall (spring–fall or yearlong range) and ' + pct(w) + ' is winter range' + (r.crucial ? ', including ' + pct(r.crucial) + ' crucial winter range' : '') + '.' + (r.year ? ' Yearlong range (' + pct(r.year) + ') counts toward both.' : '') + (tot < 0.98 ? ' The rest (' + pct(Math.max(0, 1 - tot)) + ') isn\'t mapped as ' + SP.singular + ' range.' : '');
     U_.range.replaceChildren(...[el('h2', { text: 'Seasonal range' }), el('p', { class: 'ep-take', text: lead }), tot ? bar : null, tot ? key : null,

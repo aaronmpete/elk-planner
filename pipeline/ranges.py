@@ -32,8 +32,10 @@ WGFD = "https://services6.arcgis.com/cWzdqIyxbijuhPLw/ArcGIS/rest/services/{}/Fe
 WY_CLASS = {"SSF": "fall", "WIN": "winter", "WYL": "winter", "SWR": "winter",
             "CRUWIN": "crucial", "CRUWYL": "crucial", "CRUSWR": "crucial", "YRL": "year"}
 NAMES = {"fall": "Spring–fall range", "winter": "Winter range", "crucial": "Crucial winter range", "year": "Yearlong range",
-         "dist": "General range"}
-ORDER = ("fall", "dist", "winter", "crucial", "year")
+         "dist": "General range", "conc": "Concentration area", "calving": "Calving area", "migr": "Migration area"}
+ORDER = ("fall", "dist", "winter", "crucial", "year", "conc", "calving", "migr")
+WA_PHS = "https://geodataservices.wdfw.wa.gov/arcgis/rest/services/PHSOnTheWeb/PHSOnTheWebPublic/MapServer/2/query"
+WA_CLASS = {"Regular Concentration": "conc", "Breeding Area": "calving", "Migration": "migr"}
 MT_FWP = "https://fwp-gis.mt.gov/arcgis/rest/services/wild/bigGameDistribution/MapServer/{}/query"
 ODFW = "https://nrimp.dfw.state.or.us/arcgis/rest/services/Compass/ODFW_WinterRanges_DeerElk_EasternOR/MapServer/{}/query"
 
@@ -58,6 +60,18 @@ def ags(name, url, layers):
     return get
 
 
+def phs(name, where):
+    """WDFW Priority Habitats and Species (public view) polygons for one species group."""
+    def get():
+        feats = cached(name, lambda: arcgis_query(WA_PHS, where=where, out_fields="PriorityArea_Desc", f="geojson", outSR=4326,
+                                                  maxAllowableOffset=0.0005, geometryPrecision=5))
+        return [(WA_CLASS.get((f["properties"] or {}).get("PriorityArea_Desc")), f["geometry"]) for f in feats]
+    return get
+
+
+WA_NOTE = ("WDFW maps where {sp} regularly concentrate (most of these are winter range; some are year-round herd areas), "
+           "calving areas and migration areas, from field observations and studies. Many units have none mapped, which "
+           "doesn't mean there are no {sp}.")
 MT_NOTE = ("General range is where FWP finds {sp} predictably for part or all of the year; winter range is where they "
            "concentrate in winter, commonly December through April (it is also part of the general range).")
 OR_NOTE = ("ODFW maps winter range, where {sp} normally are from December through April, for eastern Oregon only "
@@ -74,6 +88,10 @@ SOURCES = {
                "source": "FWP elk distribution and winter range", "note": MT_NOTE.format(sp="elk")},
     "mt-deer": {"get": ags("mt_range_md", MT_FWP, [("winter", 21), ("dist", 22)]), "agency": "Montana Fish, Wildlife & Parks", "short": "FWP",
                 "source": "FWP mule deer distribution and winter range", "note": MT_NOTE.format(sp="mule deer")},
+    "wa-elk": {"get": phs("wa_range_elk", "Occurrence_Name like '%elk%'"), "agency": "Washington Department of Fish and Wildlife", "short": "WDFW",
+               "source": "WDFW Priority Habitats and Species, public view", "note": WA_NOTE.format(sp="elk")},
+    "wa-deer": {"get": phs("wa_range_deer", "Occurrence_Name like '%deer%'"), "agency": "Washington Department of Fish and Wildlife", "short": "WDFW",
+                "source": "WDFW Priority Habitats and Species, public view", "note": WA_NOTE.format(sp="deer")},
     "or-elk": {"get": ags("or_range_elk", ODFW, [("winter", 0)]), "agency": "Oregon Department of Fish and Wildlife", "short": "ODFW",
                "source": "ODFW elk winter range, eastern Oregon (2009, updated 2012)", "note": OR_NOTE.format(sp="elk")},
     "or-deer": {"get": ags("or_range_deer", ODFW, [("winter", 1)]), "agency": "Oregon Department of Fish and Wildlife", "short": "ODFW",
@@ -105,7 +123,7 @@ def build_one(planner, data, src):
         if sh:
             out[u] = sh
     feats = []
-    for c in ("year", "fall", "dist", "winter", "crucial"):
+    for c in ("year", "fall", "dist", "winter", "crucial", "conc", "migr", "calving"):
         if c in merged:
             g = merged[c]
             if c == "dist":   # winter range sits inside the general range: draw only the rest

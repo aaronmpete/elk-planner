@@ -239,8 +239,10 @@ outlines built from surveys, collar studies and biologists' judgement (no indivi
 - Wyoming (WGFD seasonal ranges): spring–fall, winter, crucial winter and yearlong range, elk and mule deer.
 - Montana (FWP big game distribution): general range and winter range, elk and mule deer.
 - Oregon (ODFW): winter range for eastern Oregon only, elk and deer.
-- Idaho's statewide seasonal-range maps need an IDFG login, and Washington publishes none statewide, so those
-  two states have no seasonal range yet (the USGS migration layer still covers their mapped herds).
+- Washington (WDFW Priority Habitats and Species, public view): concentration areas (mostly winter range),
+  calving areas and migration areas, elk and deer. Patchy: many GMUs have none mapped.
+- Idaho's statewide seasonal-range maps need an IDFG login, so Idaho has no seasonal range yet (the USGS
+  migration layer still covers its mapped herds).
 
 Each unit gets its share of each class (`site/data/range-<state>-<species>.json`), shown as the Fall/General
 range and Winter range columns and a Seasonal range card; the outlines (`range-<state>-<species>-map.json`)
