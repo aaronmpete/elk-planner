@@ -143,12 +143,13 @@ function start(S) {
     for (const a of S.harvest.rows) {
       const r = Object.fromEntries(S.harvest.cols.map((c, i) => [c, a[i]]));
       if (r.year <= last - 10 || r.sixPct == null || !r.antlered) continue;
+      if (C.weapons.some((w) => w.key === 'all') && r.method !== 'all') continue;   // residents + nonresidents repeat the 'all' rows
       const x = by.get(r.unit) || { n: 0, t: 0 };
       x.n += r.antlered; x.t += r.antlered * r.sixPct / 100; by.set(r.unit, x);
     }
     const ok = [...by].filter(([, x]) => x.n >= 30).map(([u, x]) => [u, x.t / x.n]).sort((a, b) => b[1] - a[1]);
     const cut = Math.max(1, Math.round(ok.length * 0.1));
-    ok.forEach(([u, v], i) => TROPHY10.set(u, { share: v, rank: i + 1, of: ok.length, top: i < cut }));
+    ok.forEach(([u, v], i) => TROPHY10.set(u, { share: v, rank: i + 1, of: ok.length, top: i < cut, n: by.get(u).n }));
   }
   const T10_YEARS = (C.lastYear - 9) + '–' + C.lastYear;
   // The map ramp runs light-to-dark in light mode and dark-to-light in dark mode, so say which end is better.
@@ -248,7 +249,7 @@ function start(S) {
     const dy = ys.filter((r) => r.days != null && r.harvest > 0);
     const antN = d3.sum(withAnt, (r) => r.hunters);
     return {
-      H, N,
+      H, N, sixN: hx,
       success: N ? H / N : null,
       bullSucc: antN ? d3.sum(withAnt, (r) => r.antlered) / antN : null,
       six: hx >= minBulls ? d3.sum(sx, (r) => r.antlered * r.sixPct) / hx / 100 : null,
@@ -284,7 +285,7 @@ function start(S) {
           hunters: Math.round(P.N / ys.length), elk: Math.round(P.H / ys.length * 10) / 10,
           density: info.areaKm2 ? P.N / ys.length / (info.areaKm2 * 0.386102) : null,
           pubDensity: info.areaKm2 && info.publicShare >= 0.01 ? P.N / ys.length / (info.areaKm2 * 0.386102 * info.publicShare) : null,
-          success: P.success, bullSucc: P.bullSucc, six: P.six, sixSucc: P.sixSucc, spike: P.spike, cowShare: P.cowShare, daysPer: P.daysPer,
+          success: P.success, bullSucc: P.bullSucc, six: P.six, sixSucc: P.sixSucc, sixN: P.sixN, spike: P.spike, cowShare: P.cowShare, daysPer: P.daysPer,
           ...Object.fromEntries(EXTRA.map((x) => { const w = ys.filter((r) => r[x.src] != null && r.harvest > 0), h = d3.sum(w, (r) => r.harvest); return [x.f, h >= 10 ? d3.sum(w, (r) => r.harvest * r[x.src]) / h / 100 : null]; })),
           ...drawFields(z)
         };
@@ -308,7 +309,7 @@ function start(S) {
         const nY = new Set(ys.map((r) => r.year)).size || 1;
         zoneStats.push({
           zone: z.zone, num: z.num, method: w.key, win, units: z.units.join(', '), area: z.area || '', capped: z.capped || '', nrTags: z.nrTags,
-          publicShare: zPublic, success: P.success, bullSucc: P.bullSucc, six: P.six, sixSucc: P.sixSucc, cowShare: P.cowShare, daysPer: P.daysPer,
+          publicShare: zPublic, success: P.success, bullSucc: P.bullSucc, six: P.six, sixSucc: P.sixSucc, sixN: P.sixN, cowShare: P.cowShare, daysPer: P.daysPer,
           hunters: Math.round(P.N / nY), ...drawFields(z)
         });
       }
@@ -363,6 +364,16 @@ function start(S) {
     : d3.format(/^(success|sixSucc|bullSucc|combo)/.test(k) ? '.1%' : '.0%')(v);
   const pubFlag = (v) => v != null && Math.round(v * 100) < EP.pub;
   const cowFlag = (v) => v != null && Math.round(v * 100) >= 10;
+  // Trophy figures worth a second look: a share built on a handful of animals, or big bulls coming off mostly private ground.
+  const TROPHY_MIN_N = 25, TROPHY_PRIVATE = 0.25;
+  const trophyWarn = (r, tenYear) => {
+    const n = tenYear ? (TROPHY10.get(r.unit) || {}).n : r.sixN, out = [];
+    const v = tenYear ? r.trophy10 : r.sixSucc;
+    if (v == null || !v) return out;
+    if (n != null && n < TROPHY_MIN_N) out.push('Small sample: only ' + comma(Math.round(n)) + ' ' + SP.males + ' measured' + (tenYear ? ' in ' + T10_YEARS : ' in this window') + ', so one or two big ' + SP.males + ' swing this a lot.');
+    if (r.publicShare != null && r.publicShare < TROPHY_PRIVATE) out.push('Mostly private: only ' + pct(r.publicShare) + ' public land, so big ' + SP.males + ' here may come largely from private ground (outfitters, landowner tags).');
+    return out;
+  };
   const sortRows = (rows, k, dir) => rows.sort((a, b) => {
     const x = a[k], y = b[k];
     if (x == null && y == null) return 0;
@@ -576,9 +587,9 @@ function start(S) {
     ODDS() && { f: 'combo', t: 'Draw × success (' + EP.tag + ')', v: (r) => pct(r['combo_' + EP.tag], '.1%') },
     { f: 'success', t: 'Success', v: (r) => pct(r.success, '.1%') },
     !DRAW && { f: 'bullSucc', t: MALES + ' per hunter', v: (r) => pct(r.bullSucc, '.1%') },
-    HAS6 && { f: 'sixSucc', t: TROPHY_M + ' per hunter', v: (r) => pct(r.sixSucc, '.1%') },
+    HAS6 && { f: 'sixSucc', t: TROPHY_M + ' per hunter', v: (r) => pct(r.sixSucc, '.1%'), tw: false },
     { f: 'cowShare', t: FEMALES + ' in harvest', flag: 'cow' },
-    HAS6 && { f: 'trophy10', t: SP.trophy + ' ' + SP.males + ', 10 yr', v: (r) => r.trophy10 == null ? '—' : (TROPHY10.get(r.unit).top ? '🏆 ' : '') + pct(r.trophy10) + (RECU[r.unit] ? ' 📖' : '') },
+    HAS6 && { tw: true, f: 'trophy10', t: SP.trophy + ' ' + SP.males + ', 10 yr', v: (r) => r.trophy10 == null ? '—' : (TROPHY10.get(r.unit).top ? '🏆 ' : '') + pct(r.trophy10) + (RECU[r.unit] ? ' 📖' : '') },
     { f: 'publicShare', t: 'Public land', flag: 'pub' },
     LAND && { f: 'fedShare', t: 'Federal land', v: (r) => pct(r.fedShare) },
     LAND && { f: 'stateShare', t: 'State land', v: (r) => pct(r.stateShare) },
@@ -601,7 +612,7 @@ function start(S) {
     { f: 'success', t: 'Success', v: (r) => pct(r.success, '.1%') },
     ...(DRAW ? C.tagOptions.map((t) => ODDS() ? ({ f: 'draw_' + t, t: 'Draw odds (' + t + ')', v: (r) => r['draw_' + t] == null ? 'No ' + t + ' tag' : pct(r['draw_' + t]) }) : ({ f: 'draw_' + t, t: t + ' tag (resident)', l: L, v: (r) => resTag(r, t) })) : []),
     !DRAW && { f: 'bullSucc', t: MALES + ' per hunter', v: (r) => pct(r.bullSucc, '.1%') },
-    HAS6 && { f: 'sixSucc', t: TROPHY_M + ' per hunter', v: (r) => pct(r.sixSucc, '.1%') },
+    HAS6 && { f: 'sixSucc', t: TROPHY_M + ' per hunter', v: (r) => pct(r.sixSucc, '.1%'), tw: false },
     { f: 'cowShare', t: FEMALES + ' in harvest', flag: 'cow' },
     { f: 'publicShare', t: 'Public land', flag: 'pub' },
     hasDays && { f: 'daysPer', t: 'Days per ' + SP.singular, v: (r) => fmt('daysPer', r.daysPer) },
@@ -611,6 +622,11 @@ function start(S) {
     !DRAW && { f: 'area', t: C.areaColumn || 'Tag', l: L, v: (r) => r.area }
   ].filter(Boolean);
   const ASC_FIRST = ['unit', 'name', 'area', 'legal', 'zone', 'units', 'capped', 'daysPer', 'density'];
+  const trophyCell = (c, r) => {
+    const w = trophyWarn(r, c.tw), td = el('td', { text: (w.length ? '⚑ ' : '') + c.v(r) });
+    if (w.length) { td.className = 'ep-tw'; td.title = w.join(' '); }
+    return td;
+  };
   const flagCell = (kind, v) => {
     const on = kind === 'pub' ? pubFlag(v) : cowFlag(v);
     const c = el('td', { text: (on ? '⚑ ' : '') + pct(v) });
@@ -764,6 +780,7 @@ function start(S) {
       if (t.legal) parts.push(T(' Legal ' + SP.plural + ' in ' + C.regYear + ': ' + t.legal + '.'));
       if (RES()) parts.push(T(t['draw_' + EP.tag] == null ? ' Its zone has no ' + EP.tag + ' tag.' : cappedFor(t.capped, EP.tag) ? ' Its zone is capped for the ' + EP.tag + ' tag, so resident tags can sell out on sale day.' : ' Its ' + EP.tag + ' tag is sold OTC.'));
       if (cowFlag(t.cowShare) && (k === 'success' || k === 'six' || k === 'sixSucc')) parts.push(T(' Heads up: ' + SP.females + ' were ' + pct(t.cowShare) + ' of its harvest.'));
+      if (k === 'sixSucc' || k === 'trophy10' || (k === 'fit' && priOn().some((x) => x.k === 't'))) trophyWarn(t, k === 'trophy10').forEach((w) => parts.push(T(' ⚑ ' + w)));
       if (rows[1]) parts.push(T(' Next is ' + uname(rows[1].unit) + (DRAW ? ' (' + rows[1].zone + ')' : '') + ' at ' + (k === 'quiet' ? fmt('density', rows[1].pubDensity) + ' per sq mi' : fmt(k, rows[1][k])) + '.'));
       take.replaceChildren(...parts);
     }
@@ -821,7 +838,7 @@ function start(S) {
       const tr = el('tr', { class: r.unit === EP.sel ? 'sel' : null });
       uc.forEach((c, i) => {
         if (i === 0) { const a = el('a', { href: unitHref(r.unit), class: 'ep-unitlink', text: c.v(r), title: 'Open the ' + lu + ' page' }); a.addEventListener('click', (e) => e.stopPropagation()); return tr.append(el('td', { class: 'l nowrap' }, starBtn(unitItem(r.unit), true), a)); }
-        tr.append(c.flag ? flagCell(c.flag, r[c.f]) : el('td', { class: c.l ? 'l' : null, text: c.v(r) }));
+        tr.append(c.flag ? flagCell(c.flag, r[c.f]) : c.tw != null ? trophyCell(c, r) : el('td', { class: c.l ? 'l' : null, text: c.v(r) }));
       });
       tr.addEventListener('click', () => select(r.unit));
       return tr;
@@ -831,7 +848,7 @@ function start(S) {
       EP.zsort === 'units' ? 'zone' : EP.zsort, EP.zdir);
     zBody.replaceChildren(...zr.map((r) => {
       const tr = el('tr', { class: r.zone === EP.zone ? 'sel' : null });
-      zc.forEach((c) => tr.append(c.flag ? flagCell(c.flag, r[c.f]) : el('td', { class: c.l ? 'l' : null, text: c.v(r) })));
+      zc.forEach((c) => tr.append(c.flag ? flagCell(c.flag, r[c.f]) : c.tw === false ? trophyCell(c, r) : el('td', { class: c.l ? 'l' : null, text: c.v(r) })));
       tr.addEventListener('click', () => { EP.zone = EP.zone === r.zone ? '' : r.zone; redraw(); });
       return tr;
     }));
@@ -1167,7 +1184,7 @@ function start(S) {
       !r && drawOnly(EP.sel) ? (() => { const x = drawOnlyStats(EP.sel, EP.method); const c = card((REGS.drawWord || 'Draw hunt') + 's only' + (x.used ? ', ' + x.year : ''), x.used ? pct(x.success, '.1%') : '—', drawOnlyLine(EP.sel) + ' See the ' + (REGS.drawWord || 'draw hunt').toLowerCase() + 's below.'); c.classList.add('ep-drawonly'); return c; })()
         : card('Success, ' + M + ', ' + W_SHORT[EP.win], r ? pct(r.success, '.1%') : '—', r ? rankText(rankOf(r, 'success')) + (st != null ? '. Statewide ' + pct(st, '.1%') + '.' : '') : 'No ' + M + ' reports in this window.'),
       oddsCard(info),
-      HAS6 ? card(TROPHY_M + ' per hunter', r ? pct(r.sixSucc, '.1%') : '—', r ? rankText(rankOf(r, 'sixSucc')) : '—') : card(MALES + ' per hunter', r ? pct(r.bullSucc, '.1%') : '—', r ? rankText(rankOf(r, 'bullSucc')) : '—'),
+      HAS6 ? card((r && trophyWarn(r).length ? '⚑ ' : '') + TROPHY_M + ' per hunter', r ? pct(r.sixSucc, '.1%') : '—', r ? rankText(rankOf(r, 'sixSucc')) + (r.sixN != null ? ' From ' + comma(Math.round(r.sixN)) + ' ' + SP.males + ' measured.' : '') + trophyWarn(r).map((w) => ' ⚑ ' + w).join('') : '—') : card(MALES + ' per hunter', r ? pct(r.bullSucc, '.1%') : '—', r ? rankText(rankOf(r, 'bullSucc')) : '—'),
       card('Hunters per year', r ? comma(r.hunters) : '—', r ? (r.density != null ? d3.format(r.density < 1 ? '.2f' : '.1f')(r.density) + ' per sq mi' + (info.publicShare ? ' (' + d3.format(r.density / info.publicShare < 1 ? '.2f' : '.1f')(r.density / info.publicShare) + ' per sq mi of public land)' : '') + '. ' : '') + (r.elk >= 100 ? comma(Math.round(r.elk)) : fmt('elk', r.elk)) + ' ' + SP.plural + ' taken a year' + (r.daysPer != null ? ', ' + fmt('daysPer', r.daysPer) + ' days per ' + SP.singular : '') : '—'),
       card('Public land', pct(info.publicShare), (info.stateShare != null ? pct(info.fedShare) + ' federal, ' + pct(info.stateShare) + ' state (' + pct(info.trustShare) + ' trust land, ' + pct(info.wildShare) + ' ' + AG.fw + ').' : 'Federal land open to hunting.') + (pubFlag(info.publicShare) ? ' Under your ' + EP.pub + '% flag.' : '')));
     safe(() => unitCardDetails(r, info));
@@ -1500,9 +1517,8 @@ function start(S) {
       };
       const land = LF.tileLayer('https://gis.blm.gov/arcgis/rest/services/lands/BLM_Natl_SMA_Cached_without_PriUnk/MapServer/tile/{z}/{y}/{x}',
         { maxNativeZoom: 14, maxZoom: 18, opacity: 0.45, attribution: 'Land: BLM Surface Management Agency' });
-      const map = LF.map(mapEl, { scrollWheelZoom: false, zoomSnap: 0.5, layers: [base['Satellite']] });
-      map.on('click focus', () => map.scrollWheelZoom.enable());
-      map.on('mouseout', () => map.scrollWheelZoom.disable());
+      // Scroll zooms the map as soon as the pointer is on it (no click needed first). The page scrolls again once the pointer leaves.
+      const map = LF.map(mapEl, { scrollWheelZoom: true, zoomSnap: 0.5, wheelPxPerZoomLevel: 90, layers: [base['Satellite']] });
       const ctl = LF.control.layers(base, { 'Public land by agency (BLM)': land }, { collapsed: window.innerWidth < 700 }).addTo(map);
       LF.control.scale({ imperial: true, metric: false }).addTo(map);
       LM = { map, layer: null, unitLayer: null, unit: null };
@@ -1547,7 +1563,8 @@ function start(S) {
     const good = [];
     const t10 = TROPHY10.get(EP.sel);
     if (t10 && t10.top) good.push(el('details', { class: 'ep-flag ep-good' }, el('summary', { text: '🏆 Top 10% for ' + SP.trophy + ' ' + SP.males }),
-      el('p', { text: '#' + t10.rank + ' of ' + t10.of + ' ' + Us + ': ' + pct(t10.share) + ' of ' + SP.males + ' taken in ' + T10_YEARS + ' had ' + SP.trophyPts + ', all weapons together (' + Us + ' with at least 30 ' + SP.males + ' measured). From ' + C.name + '\'s own harvest reports.' }),
+      el('p', { text: '#' + t10.rank + ' of ' + t10.of + ' ' + Us + ': ' + pct(t10.share) + ' of ' + comma(Math.round(t10.n)) + ' ' + SP.males + ' taken in ' + T10_YEARS + ' had ' + SP.trophyPts + ', all weapons together (' + Us + ' with at least 30 ' + SP.males + ' measured). From ' + C.name + '\'s own harvest reports.' }),
+      ...trophyWarn({ unit: EP.sel, trophy10: t10.share, publicShare: (unitInfo.get(EP.sel) || {}).publicShare }, true).map((w) => el('p', { class: 'ep-twnote', text: '⚑ ' + w })),
       trophyList()));
     else if (t10) good.push(el('details', { class: 'ep-flag ep-neutral' }, el('summary', { text: '🏆 ' + cap(SP.trophy) + ' ' + SP.males + ': #' + t10.rank + ' of ' + t10.of + ' ' + Us }),
       el('p', { text: pct(t10.share) + ' of ' + SP.males + ' taken here in ' + T10_YEARS + ' had ' + SP.trophyPts + '. These ' + Us + ' make the top 10%:' }), trophyList()));

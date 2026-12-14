@@ -400,3 +400,7 @@ td.nowrap, span.nowrap { white-space: nowrap; }
 .ep-fold[open] > summary { margin-bottom: 10px; }
 .ep-fold .ep-tablehead { align-items: flex-start; }
 .ep-fold .ep-tablehead .ep-cap { margin: 0; flex: 1; }
+
+/* Trophy figures with a small sample or mostly private land */
+.ep td.ep-tw { color: var(--color-bad); font-weight: 600; cursor: help; }
+.ep-twnote { color: var(--color-bad); }
