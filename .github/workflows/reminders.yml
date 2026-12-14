@@ -1,0 +1,17 @@
+name: Deadline reminder emails
+# Once a day, ask the site to email signed-up hunters whose application deadlines are 7 days or 1 day out.
+# Needs the repository secret CRON_SECRET, set to the same value as CRON_SECRET in the Cloudflare Pages project.
+on:
+  schedule:
+    - cron: "17 15 * * *"   # 7:17 a.m. Pacific in winter, 8:17 in summer
+  workflow_dispatch:
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send due reminders
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then echo "CRON_SECRET isn't set yet; skipping."; exit 0; fi
+          curl -fsS -X POST https://biggameplanner.com/api/cron/reminders -H "X-Cron-Secret: $CRON_SECRET"

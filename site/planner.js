@@ -190,9 +190,14 @@ function start(S) {
   // ---------- state, kept in the URL hash so a view can be shared ----------
   const EP = { method: C.weapons[0].key, win: '5', tag: DRAW ? C.tagOptions[0] : '', zone: '', max: 0, pub: C.pubDefault, sort: 'fit', dir: 'desc', zsort: 'success', zdir: 'desc', sel: C.defaultSel, res: 'nr', mig: '', mode: 'g', pri: '' };
   let PICKED = false;
+  const SAVE_KEYS = ['method', 'win', 'tag', 'res', 'pri', 'pub', 'sort', 'dir'];   // planner settings remembered per planner
   const HK = { method: 'w', win: 'y', tag: 't', zone: 'z', max: 'm', pub: 'p', sort: 's', dir: 'd', sel: 'u', res: 'r', mig: 'g', mode: 'h', pri: 'k' };
   try {
     const h = new URLSearchParams(location.hash.slice(1));
+    // No settings in the link: start from this hunter's saved settings for this planner (synced with their account).
+    if (![...h.keys()].some((k) => ['w', 'y', 'r', 'k', 's'].includes(k))) {
+      try { const saved = (JSON.parse(localStorage.getItem('bgp-settings') || '{}') || {})[code]; if (saved) for (const k of SAVE_KEYS) if (saved[k] != null) EP[k] = saved[k]; } catch (e) { /* storage off */ }
+    }
     for (const [k, s] of Object.entries(HK)) if (h.has(s)) EP[k] = (k === 'max' || k === 'pub') ? +h.get(s) : h.get(s);
     // On the planner the selected unit follows the #1 ranked unit until someone taps a unit (pk=1 in the link).
     // Unit pages always take u. Older links carry u without pk: those start on the #1 unit too.
@@ -215,6 +220,13 @@ function start(S) {
       if (PICKED && root.getAttribute('data-view') !== 'unit') h.set('pk', '1');
       history.replaceState(null, '', '#' + h.toString());
     } catch (e) { /* sandboxed frames may refuse */ }
+    if (root.getAttribute('data-view') !== 'unit') {
+      try {
+        const all = JSON.parse(localStorage.getItem('bgp-settings') || '{}') || {};
+        const mine = Object.fromEntries(SAVE_KEYS.map((k) => [k, EP[k]]));
+        if (JSON.stringify(all[code]) !== JSON.stringify(mine)) { all[code] = mine; localStorage.setItem('bgp-settings', JSON.stringify(all)); }
+      } catch (e) { /* storage off */ }
+    }
   };
 
   // ---------- figures ----------
@@ -1265,9 +1277,27 @@ function start(S) {
   const whoText = (w) => !w || /open to all/i.test(w) ? 'All hunters' : w;
   const oneIn = (p) => p == null ? '—' : p <= 0 ? 'None drawn' : p >= 0.995 ? 'Everyone drew' : p >= 0.1 ? pct(p) : '1 in ' + comma(Math.round(1 / p));
   // Odds at a given number of bonus/preference points, where the agency publishes them (Montana).
+  // Points are kept per planner (each state and species has its own points), in bgp-points.by[code].
   const MY = { res: 'res', pts: null };
-  try { const v = JSON.parse(localStorage.getItem('bgp-points') || 'null'); if (v && (v.res === 'res' || v.res === 'nr')) Object.assign(MY, v); } catch (e) { /* storage may be off */ }
-  const saveMy = () => { try { localStorage.setItem('bgp-points', JSON.stringify(MY)); } catch (e) { /* storage may be off */ } };
+  const loadMy = () => {
+    try {
+      const v = JSON.parse(localStorage.getItem('bgp-points') || 'null');
+      if (v && (v.res === 'res' || v.res === 'nr')) MY.res = v.res;
+      MY.pts = v && v.by && v.by[code] != null ? v.by[code] : v && !v.by && v.pts != null ? v.pts : null;   // older saves had one number
+    } catch (e) { /* storage may be off */ }
+  };
+  loadMy();
+  const saveMy = () => {
+    try {
+      const v = JSON.parse(localStorage.getItem('bgp-points') || 'null') || {};
+      v.res = MY.res; v.by = v.by || {};
+      if (MY.pts == null) delete v.by[code]; else v.by[code] = MY.pts;
+      delete v.pts;
+      localStorage.setItem('bgp-points', JSON.stringify(v));
+    } catch (e) { /* storage may be off */ }
+  };
+  // Signed in on another device: account.js merges the saved points and shortlist, then this redraws.
+  window.addEventListener('bgp-synced', () => { loadMy(); try { document.querySelectorAll('.ep-slcount').forEach((e) => { e.textContent = String(slGet().length); }); redraw(); } catch (e) { /* page not ready */ } });
   const oddsAt = (h, res, pts) => {
     const rows = h.points && h.points[res];
     if (!rows || !rows.length || pts == null) return null;

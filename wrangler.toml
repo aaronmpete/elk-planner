@@ -1,0 +1,15 @@
+# Cloudflare Pages settings for biggameplanner.com. The static site is in site/; the sign-in and sync API is in
+# functions/ (Pages Functions). Secrets (GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, RESEND_API_KEY, CRON_SECRET) are set
+# in the Cloudflare dashboard, not here.
+name = "elk-planner"
+pages_build_output_dir = "site"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "bgp-accounts"
+database_id = "2bbcfe15-3126-4523-bc92-edd67221d815"
+
+[vars]
+SITE_URL = "https://biggameplanner.com"
+EMAIL_FROM = "Big Game Planner <login@biggameplanner.com>"
