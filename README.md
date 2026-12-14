@@ -231,6 +231,21 @@ Older years: WGFD took its pre-2020 reports offline, but the Internet Archive ke
 
 `pipeline/fire.py` reads the National Interagency Fire Center's fire perimeters: the Interagency Fire Perimeter History through 2019 and the WFIGS interagency perimeters from 2020 (wildfires only), fires of 100+ acres since 25 years back. Records for the same fire and year are merged. For each unit it writes the share burned in three age bands counted back from the current year (fresh 0–2 years, forage 3–10, older 11–25; each acre counted once in its most recent burn) and the largest fires, to `site/data/fire-<st>.json`; `fire-<st>-map.json` holds simplified perimeters of 1,000+ acre fires for the unit maps. The planner adds a "Recent burns" priority (forage-band share), a 🔥 tooltip line, a Wildfire history section on unit pages and a wildfire layer on unit maps. Burn severity (MTBS) isn't used yet.
 
+## Seasonal ranges
+
+`pipeline/ranges.py` brings in the seasonal ranges each state agency maps for elk and deer, generalized
+outlines built from surveys, collar studies and biologists' judgement (no individual animals or dates):
+
+- Wyoming (WGFD seasonal ranges): spring–fall, winter, crucial winter and yearlong range, elk and mule deer.
+- Montana (FWP big game distribution): general range and winter range, elk and mule deer.
+- Oregon (ODFW): winter range for eastern Oregon only, elk and deer.
+- Idaho's statewide seasonal-range maps need an IDFG login, and Washington publishes none statewide, so those
+  two states have no seasonal range yet (the USGS migration layer still covers their mapped herds).
+
+Each unit gets its share of each class (`site/data/range-<state>-<species>.json`), shown as the Fall/General
+range and Winter range columns and a Seasonal range card; the outlines (`range-<state>-<species>-map.json`)
+load only when the unit map's Seasonal range layer is turned on.
+
 ## Snow on the ground
 
 `pipeline/snow.py` uses NOAA's SNODAS snow model (NSIDC data set G02158, daily, about 1 km, fall 2003 on).
