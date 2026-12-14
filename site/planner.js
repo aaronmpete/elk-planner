@@ -536,13 +536,21 @@ function start(S) {
     b.addEventListener('click', () => { panel.hidden = !panel.hidden; b.setAttribute('aria-expanded', String(!panel.hidden)); if (!panel.hidden) drawPanel(which); });
     return b;
   };
-  root.append(el('section', { class: 'ep-card' }, el('div', { class: 'ep-tablehead' }, el('h2', { text: 'All ' + Us }), colBtn(uPanel, 'unit')),
-    el('p', { class: 'ep-cap' }, unitCount, ' Tap a column heading to sort by it (tap again to reverse), or a row to chart it. Drag a heading left or right to move it, or use Columns to hide or reorder fields.'),
+  // The two big tables fold up like the notes at the bottom; each remembers whether you left it open.
+  const fold = (key, title, sub, ...body) => {
+    const d = el('details', { class: 'ep-card ep-fold' }, el('summary', {}, el('h2', { text: title }), sub), ...body);
+    try { d.open = localStorage.getItem('bgp-open-' + key) === '1'; } catch (e) { /* storage may be off */ }
+    d.addEventListener('toggle', () => { try { localStorage.setItem('bgp-open-' + key, d.open ? '1' : '0'); } catch (e) { /* storage may be off */ } });
+    return d;
+  };
+  const unitSum = el('span', { class: 'ep-foldsub' });
+  root.append(fold('units', 'All ' + Us, unitSum,
+    el('div', { class: 'ep-tablehead' }, el('p', { class: 'ep-cap' }, unitCount, ' Tap a column heading to sort by it (tap again to reverse), or a row to chart it. Drag a heading left or right to move it, or use Columns to hide or reorder fields.'), colBtn(uPanel, 'unit')),
     uPanel,
     el('div', { class: 'ep-tablewrap' }, el('table', { 'aria-label': cap(Us) }, el('thead', {}, uHead), uBody))));
   const zHead = el('tr'), zBody = el('tbody');
-  if (ZONES) root.append(el('section', { class: 'ep-card' }, el('div', { class: 'ep-tablehead' }, el('h2', { text: 'All ' + Zs }), colBtn(zPanel, 'zone')),
-    el('p', { class: 'ep-cap', text: C.zoneCaption + ' Tap a heading to sort, or a row to filter the page to that ' + Z + '. Drag headings or use Columns to arrange the fields.' }),
+  if (ZONES) root.append(fold('zones', 'All ' + Zs, el('span', { class: 'ep-foldsub', text: S.zones.length + ' ' + Zs }),
+    el('div', { class: 'ep-tablehead' }, el('p', { class: 'ep-cap', text: C.zoneCaption + ' Tap a heading to sort, or a row to filter the page to that ' + Z + '. Drag headings or use Columns to arrange the fields.' }), colBtn(zPanel, 'zone')),
     zPanel,
     el('div', { class: 'ep-tablewrap' }, el('table', { 'aria-label': cap(Zs) }, el('thead', {}, zHead), zBody))));
 
@@ -797,6 +805,7 @@ function start(S) {
     } else { kSel.textContent = U + ' ' + EP.sel + ': no ' + M + ' data'; kSelS.textContent = '—'; }
 
     const n = shown().length;
+    unitSum.textContent = n + ' ' + (n === 1 ? U : Us) + ' shown';
     unitCount.textContent = n + ' ' + (n === 1 ? U : Us) + ' shown for ' + M + ', ' + W_SHORT[EP.win] + (EP.tag && !DRAW ? ', ' + EP.tag : '') + (EP.zone ? ', in ' + EP.zone : '') + (EP.max ? ', with no more than ' + comma(EP.max) + ' hunters a year.' : '.') + ' ' + cap(Us) + ' averaging under ' + RELIABLE + ' hunters a year sort to the bottom, since a few lucky hunters can make their numbers look great.' + (EP.sort === 'fit' ? ' Priority match: each thing you picked is scored 0–100 against the other ' + Us + ' (100 = best), and the scores are averaged.' : '') + (EP.sort === 'quiet' || EP.pri.includes('q') || (!EP.pri && !ODDS()) ? ' Low pressure counts hunters for this weapon per square mile of public land.' : '');
     intro.textContent = RES() ? C.residentIntro : C.intro;
     if (tagLbl) tagLbl.querySelector('.ep-lbl').textContent = RES() ? 'Tag' : C.tagLabel;

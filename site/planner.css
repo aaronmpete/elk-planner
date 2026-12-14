@@ -388,3 +388,15 @@ td.nowrap, span.nowrap { white-space: nowrap; }
 .ep-cost-opt .ep-costamt { font-weight: 400; color: var(--color-fg-muted); }
 .ep-costsrc, .ep-costnotes { font-size: 13px; color: var(--color-fg-muted); margin: 8px 0 0; }
 .ep-costnotes { grid-column: 1 / -1; }
+
+/* Folding table cards (All units / All districts) */
+.ep details.ep-fold { font-size: inherit; color: inherit; padding: 18px 20px; }
+.ep-fold > summary { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; cursor: pointer; list-style: none; }
+.ep-fold > summary::-webkit-details-marker { display: none; }
+.ep-fold > summary::before { content: '▸'; color: var(--color-fg); font-size: 18px; transition: transform .15s; display: inline-block; }
+.ep-fold[open] > summary::before { transform: rotate(90deg); }
+.ep-fold > summary h2 { margin: 0; display: inline; }
+.ep-foldsub { font-size: 14px; font-weight: 400; color: var(--color-fg-muted); }
+.ep-fold[open] > summary { margin-bottom: 10px; }
+.ep-fold .ep-tablehead { align-items: flex-start; }
+.ep-fold .ep-tablehead .ep-cap { margin: 0; flex: 1; }
