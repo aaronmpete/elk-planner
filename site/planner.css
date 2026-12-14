@@ -404,3 +404,13 @@ td.nowrap, span.nowrap { white-space: nowrap; }
 /* Trophy figures with a small sample or mostly private land */
 .ep td.ep-tw { color: var(--color-bad); font-weight: 600; cursor: help; }
 .ep-twnote { color: var(--color-bad); }
+
+/* Any titled card folds when you tap its heading */
+.ep h2.ep-fh { cursor: pointer; user-select: none; }
+.ep h2.ep-fh::before { content: '▸'; display: inline-block; margin-right: 8px; font-size: .8em; transform: rotate(90deg); transition: transform .15s; }
+.ep .ep-shut h2.ep-fh::before { transform: none; }
+.ep h2.ep-fh:focus-visible { outline: 2px solid var(--blaze); outline-offset: 2px; }
+.ep section.ep-card.ep-shut > :not(h2):not(.ep-tablehead),
+.ep section.ep-card.ep-shut > .ep-tablehead > :not(h2) { display: none; }
+.ep section.ep-card.ep-shut > h2, .ep section.ep-card.ep-shut > .ep-tablehead > h2 { margin-bottom: 0; }
+.ep section.ep-card.ep-shut > .ep-tablehead { margin-bottom: 0; }

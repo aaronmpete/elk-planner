@@ -1960,3 +1960,50 @@ function start(S) {
   new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => (VIEW === 'unit' ? [drawUnitMap, drawTrend] : [drawMap, drawScatter, drawTrend]).forEach(safe), 150); }).observe(root);
 }
 }
+
+// Every titled card folds: tap its heading to hide or show the rest of the card.
+// Each page remembers which cards you left shut, by the card's place on the page.
+(function foldCards() {
+  const root = document.querySelector('.ep');
+  if (!root) return;
+  const KEY = 'bgp-shut:' + location.pathname + ':' + (root.getAttribute('data-view') || 'planner');
+  let shut;
+  try { shut = new Set(JSON.parse(localStorage.getItem(KEY) || '[]')); } catch (e) { shut = new Set(); }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify([...shut])); } catch (e) { /* storage may be off */ } };
+  const head = (card) => card.querySelector(':scope > h2, :scope > .ep-tablehead > h2');
+  const cards = () => [...root.querySelectorAll('section.ep-card')].filter(head);
+  const keyOf = (card) => (card.closest('.ep-drawmode') ? 'd' : 'g') + cards().filter((c) => !!c.closest('.ep-drawmode') === !!card.closest('.ep-drawmode')).indexOf(card);
+  const set = (card, h, isShut) => {
+    card.classList.toggle('ep-shut', isShut);
+    h.setAttribute('aria-expanded', String(!isShut));
+  };
+  const mark = () => cards().forEach((card) => {
+    const h = head(card);
+    if (!h.classList.contains('ep-fh')) {
+      h.classList.add('ep-fh');
+      h.setAttribute('role', 'button');
+      h.tabIndex = 0;
+    }
+    if (!card.dataset.fk) { card.dataset.fk = keyOf(card); set(card, h, shut.has(card.dataset.fk)); }
+    else h.setAttribute('aria-expanded', String(!card.classList.contains('ep-shut')));
+  });
+  const toggle = (h) => {
+    const card = h.closest('section.ep-card');
+    const isShut = !card.classList.contains('ep-shut');
+    set(card, h, isShut);
+    if (isShut) shut.add(card.dataset.fk); else shut.delete(card.dataset.fk);
+    save();
+    if (!isShut) window.dispatchEvent(new Event('resize'));
+  };
+  root.addEventListener('click', (e) => {
+    const h = e.target.closest('h2.ep-fh');
+    if (h && !e.target.closest('a, button, input, select')) toggle(h);
+  });
+  root.addEventListener('keydown', (e) => {
+    const h = e.target.closest && e.target.closest('h2.ep-fh');
+    if (h && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggle(h); }
+  });
+  let t;
+  new MutationObserver(() => { clearTimeout(t); t = setTimeout(mark, 0); }).observe(root, { childList: true, subtree: true });
+  mark();
+})();
