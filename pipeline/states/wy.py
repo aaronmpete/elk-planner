@@ -26,6 +26,9 @@ MEDIA = "https://wgfd.wyo.gov/media/{}/download"
 REPORTS = {"elk": {2020: 19491, 2021: 22080, 2022: 27414, 2023: 29195, 2024: 32051, 2025: 33482},
            "deer": {2021: 22079, 2022: 27413, 2023: 29194, 2024: 31996, 2025: 33467}}
 LAST_YEAR = 2025
+# Older seasons: WGFD took its pre-2020 reports offline. pipeline/wy_history.py parses copies saved by the Internet
+# Archive (Wayback Machine) into this seed file, read here for every year REPORTS doesn't cover.
+HISTORY = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "seed", "wy_history.json")
 BBOX = (-111.1, 40.95, -104.0, 45.05)
 ELK_REGIONS = {"Eastern": "E", "Southern": "S", "Western": "W"}
 
@@ -106,12 +109,20 @@ def fetch_pdf(sp, year):
     return path
 
 
+def undouble(line):
+    """Bold headings in some old reports come out with every letter twice ("EELLKK", "22001100")."""
+    toks = line.split()
+    if toks and all(len(t) % 2 == 0 and all(t[i] == t[i + 1] for i in range(0, len(t), 2)) for t in toks) and any(len(t) > 2 for t in toks):
+        return " ".join(t[::2] for t in toks)
+    return line
+
+
 def pdf_lines(path):
     import pdfplumber
     out = []
     with pdfplumber.open(path) as pdf:
         for page in pdf.pages:
-            out += (page.extract_text() or "").split("\n")
+            out += [undouble(x) for x in (page.extract_text() or "").split("\n")]
     return out
 
 
@@ -132,20 +143,31 @@ def num(x):
     return float(x)
 
 
-def parse(path, sp):
+SPECIES_HEAD = re.compile(r"^(ELK|MULE DEER|WHITE-TAILED DEER|ANTELOPE|PRONGHORN|MOOSE|BIGHORN SHEEP|MOUNTAIN GOAT|BISON|WILD BISON|"
+                          r"BLACK BEAR|MOUNTAIN LION|GRAY WOLF|GRIZZLY BEAR)\b")
+SPECIES_TAB = {"ELK": "elk", "MULE DEER": "md", "WHITE-TAILED DEER": "wt"}
+
+
+def parse(path, sp, full=False):
     """Rows from one report's hunt-area tables: {"tab": "md"|"wt"|"elk", "area", "name", "kind": all|res|nr|gen|type,
-    "type", "act", "harv": [..., total], "days"}."""
+    "type", "act", "harv": [..., total], "days"}. full: a report with every species (WGFD's "Annual Report of Big and
+    Trophy Game Harvest" to 2014), where the species comes from each table's heading."""
     ncol = 5 if sp == "elk" else 4     # bull spike cow calf total | buck doe fawn total
     base = 1 + ncol + 3                 # active, harvest columns, then days, success, days/harvest (order varies)
     lines = pdf_lines(path)
-    tab = "elk" if sp == "elk" else None
+    tab = "elk" if sp == "elk" and not full else None
     on, area, name, out = False, None, None, []
     for raw in lines:
         line = raw.strip()
         ns = line.replace(" ", "").upper()
         if not line or ". . ." in line or "...." in line:
             continue
-        if sp == "deer":
+        hm = SPECIES_HEAD.match(line) if line.isupper() else None
+        if hm and full:
+            tab = SPECIES_TAB.get(hm.group(1), "other")
+            if sp == "elk" and tab in ("md", "wt") or sp == "deer" and tab == "elk":
+                tab = "other"
+        elif sp == "deer":
             if "TOTALDEER" in ns:
                 tab = "total"
             elif "MULEDEER" in ns:
@@ -156,7 +178,7 @@ def parse(path, sp):
             on = True
         if any(w.replace(" ", "") in ns for w in OFF):
             on, area = False, None
-        if not on or tab not in ("elk", "md", "wt"):
+        if not on or tab not in (("elk",) if sp == "elk" else ("md", "wt")):
             continue
         m = AREA.match(line)
         if m and not NUM.match(line.split()[-1]):
@@ -206,17 +228,21 @@ def parse(path, sp):
     return out
 
 
-def statewide(path, sp):
+def statewide(path, sp, full=False):
     """{res|nr|all: (active hunters, harvest)} from the report's statewide table (mule deer for deer)."""
     ncol = 5 if sp == "elk" else 4
     labels = {"Resident": "res", "RESIDENT": "res", "Nonresident": "nr", "NONRESIDENT": "nr", "Total": "all", "TOTAL": "all", "STATE TOTAL": "all"}
-    out, tab, on = {}, "elk" if sp == "elk" else None, False
-    for raw in pdf_lines(path)[:400]:
+    out, tab, on = {}, "elk" if sp == "elk" and not full else None, False
+    lines = pdf_lines(path)
+    for raw in (lines if full else lines[:400]):
         line = raw.strip()
         ns = line.replace(" ", "").upper()
         if ". . ." in line:
             continue
-        if sp == "deer" and "TOTALDEER" in ns:
+        hm = SPECIES_HEAD.match(line) if full and line.isupper() else None
+        if hm:
+            tab = SPECIES_TAB.get(hm.group(1), "other")
+        elif sp == "deer" and "TOTALDEER" in ns:
             tab = "total"
         elif sp == "deer" and "MULEDEER" in ns:
             tab = "md"
@@ -226,7 +252,7 @@ def statewide(path, sp):
             on = True
         elif "TEN-YEAR" in ns or "TENYEAR" in ns or "HUNTAREA" in ns:
             on = False
-        if not on or tab not in ("elk", "md"):
+        if not on or tab != ("elk" if sp == "elk" else "md"):
             continue
         t = line.split()
         k = len(t)
@@ -238,6 +264,16 @@ def statewide(path, sp):
         if len(out) == 3:
             break
     return out
+
+
+HIST_KEYS = ("tab", "area", "name", "kind", "type", "act", "harv", "days")
+REPORT_FIRST = {sp: min(ys) for sp, ys in REPORTS.items()}
+
+
+def same_name(a, b):
+    import difflib
+    a, b = re.sub(r"[^a-z]", "", (a or "").lower()), re.sub(r"[^a-z]", "", (b or "").lower())
+    return bool(a) and (a == b or sorted(a) == sorted(b) or difflib.SequenceMatcher(None, a, b).ratio() >= 0.85)
 
 
 def shared(sp):
@@ -274,9 +310,30 @@ def build_species(sp):
     S = shared(sp)
     current = {f["properties"]["unit"] for f in S["geo"]["features"]}
     rows, sw, types = [], [], []
-    for year in sorted(REPORTS[sp]):
-        path = fetch_pdf(sp, year)
-        recs = parse(path, sp)
+    hist = {}
+    if os.path.exists(HISTORY):
+        with open(HISTORY) as f:
+            hist = {int(y): v for y, v in json.load(f).get(sp, {}).items() if int(y) not in REPORTS[sp]}
+    names = {u: (S["props"].get(u, {}).get("HUNTNAME") or "") for u in current}
+    renamed = collections.Counter()
+    for year in sorted(set(REPORTS[sp]) | set(hist)):
+        if year in hist:
+            recs = [dict(zip(HIST_KEYS, r)) for r in hist[year]["recs"]]
+            st = {k: tuple(v) for k, v in hist[year]["statewide"].items()}
+        else:
+            path = fetch_pdf(sp, year)
+            recs = parse(path, sp)
+            st = statewide(path, sp)
+        # Hunt areas get renumbered, merged and renamed over the years: keep a year's row for an area only when
+        # the report gives it today's name (allowing for spelling fixes like Wigins/Wiggins Fork).
+        ok = {}
+        for r in recs:
+            a = r["area"]
+            if a not in ok:
+                ok[a] = a in names and same_name(r["name"], names[a])
+                if not ok[a] and a in names:
+                    renamed[a] += 1
+        recs = [r for r in recs if ok.get(r["area"])]
         main = "elk" if sp == "elk" else "md"
         wt = {(r["area"], r["kind"]): r["harv"][-1] for r in recs if r["tab"] == "wt" and r["kind"] in ("all", "res", "nr")}
         n = 0
@@ -305,13 +362,22 @@ def build_species(sp):
                 row.append(round(100 * w / (w + h[-1]), 1) if w is not None and (w + h[-1]) else None)
             rows.append(row)
             n += 1
-        st = statewide(path, sp)
         for m, (hunters, harvest) in st.items():
             if hunters and harvest is not None:
                 sw.append({"method": m, "year": year, "harvest": int(harvest), "hunters": int(hunters)})
         print(f"  {year}: {n} area rows, statewide {sorted(st)}")
+    if renamed:
+        print(f"  left out older years for {len(renamed)} areas whose name (and likely boundary) changed: {sorted(renamed, key=int)}")
     years = sorted({r[2] for r in rows})
     cfg["firstYear"], cfg["lastYear"] = years[0], years[-1]
+    gaps = [y for y in range(years[0], years[-1] + 1) if y not in years]
+    for n in cfg["notes"]:
+        if n[0] == "Gaps":
+            n[1] = (f"WGFD keeps only recent reports online; {years[0]}–{REPORT_FIRST[sp] - 1} come from copies of its older reports saved by the Internet Archive"
+                    + (f", and {', '.join(map(str, gaps))} {'is' if len(gaps) == 1 else 'are'} missing there" if gaps else "") + ". "
+                    "Hunt areas have been renumbered, merged and renamed over the years: an area's older seasons are only used while "
+                    "WGFD's report gives it today's name, so some areas start later than others.")
+    cfg["sources"] = re.sub(r"\d{4}–\d{4}", f"{years[0]}–{years[-1]}", cfg["sources"], count=1)
     rows.sort(key=lambda r: (r[2], r[0], int(r[1])))
     units, zones = [], collections.defaultdict(list)
     for u in sorted(current, key=int):
