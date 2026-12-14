@@ -1,0 +1,175 @@
+{
+ "updated": "2026-12-14",
+ "note": "Edited by hand from each agency's own fee pages. need: apply = paid to apply, not refunded; hunt = paid to hunt (when you draw or buy); opt = optional or an alternative to the line above it. $ is US dollars; agencies may add a small processing fee.",
+ "states": {
+  "id": {
+   "year": "current Idaho prices (2026)",
+   "url": "https://idfg.idaho.gov/licenses/fees-resident",
+   "urlNr": "https://idfg.idaho.gov/licenses/fees-nonresident",
+   "elk": {
+    "res": [
+     {"t": "Hunting license (adult)", "$": 15.75, "need": "apply", "n": "$12.75 with Price Lock (a license every year since 2017). Needed to apply for a controlled hunt."},
+     {"t": "Access/depredation fee", "$": 5, "need": "apply", "n": "Charged once a year with your first license."},
+     {"t": "Controlled hunt application", "$": 6.25, "need": "opt", "n": "Only for controlled hunts; not refunded."},
+     {"t": "Elk tag", "$": 36.75, "need": "hunt", "n": "$30.75 with Price Lock. General season tags are OTC; controlled hunt tags only if you draw."}
+    ],
+    "nr": [
+     {"t": "Hunting license (adult)", "$": 185, "need": "apply", "n": "Includes a 3-day fishing license."},
+     {"t": "Access/depredation fee", "$": 10, "need": "apply", "n": "Charged once a year with your first license."},
+     {"t": "Controlled hunt application", "$": 18, "need": "opt", "n": "Only for controlled hunts; not refunded."},
+     {"t": "Elk tag", "$": 651.75, "need": "hunt", "n": "General season tags are limited by nonresident quotas; controlled hunt tags only if you draw."}
+    ]
+   },
+   "deer": {
+    "res": [
+     {"t": "Hunting license (adult)", "$": 15.75, "need": "apply", "n": "$12.75 with Price Lock (a license every year since 2017)."},
+     {"t": "Access/depredation fee", "$": 5, "need": "apply", "n": "Charged once a year with your first license."},
+     {"t": "Controlled hunt application", "$": 6.25, "need": "opt", "n": "Only for controlled hunts; not refunded."},
+     {"t": "Deer tag", "$": 24.75, "need": "hunt", "n": "$19.75 with Price Lock. Regular or white-tailed deer tag."}
+    ],
+    "nr": [
+     {"t": "Hunting license (adult)", "$": 185, "need": "apply", "n": "Includes a 3-day fishing license."},
+     {"t": "Access/depredation fee", "$": 10, "need": "apply", "n": "Charged once a year with your first license."},
+     {"t": "Controlled hunt application", "$": 18, "need": "opt", "n": "Only for controlled hunts; not refunded."},
+     {"t": "Deer tag", "$": 351.75, "need": "hunt", "n": "Regular or white-tailed deer tag."}
+    ]
+   },
+   "notes": ["Idaho has no preference or bonus points: every controlled hunt draw is random."]
+  },
+  "mt": {
+   "year": "2026 license year (March 2026 to February 2027)",
+   "url": "https://fwp.mt.gov/buyandapply/hunting-licenses/resident-licenses/fees",
+   "urlNr": "https://fwp.mt.gov/buyandapply/hunting-licenses/nonresident-licenses/fees",
+   "elk": {
+    "res": [
+     {"t": "Base hunting license", "$": 10, "need": "hunt"},
+     {"t": "Conservation license", "$": 8, "need": "hunt"},
+     {"t": "General elk license", "$": 20, "need": "hunt", "n": "OTC."},
+     {"t": "Elk permit or Elk B application", "$": 5, "need": "opt", "n": "Per drawing; not refunded. Bonus points are optional and extra."},
+     {"t": "Elk B license (antlerless)", "$": 20, "need": "opt", "n": "If you draw one, or OTC where FWP sells them."}
+    ],
+    "nr": [
+     {"t": "General elk combination license", "$": 1112, "need": "hunt", "n": "Drawn. Includes the general elk license, a season fishing license and upland birds. Big game (deer and elk) combination: $1,312."},
+     {"t": "Base hunting license", "$": 50, "need": "hunt"},
+     {"t": "Conservation license", "$": 10, "need": "hunt"},
+     {"t": "Aquatic Invasive Species Prevention Pass", "$": 7.5, "need": "hunt", "n": "Needed because the combination license includes fishing."},
+     {"t": "Application fee", "$": 5, "need": "apply", "n": "Per drawing; not refunded."},
+     {"t": "Preference point (combination license)", "$": 100, "need": "opt", "n": "Optional; improves your odds in the combination drawing."},
+     {"t": "Elk B license (antlerless)", "$": 270, "need": "opt", "n": "If you draw one, or OTC where FWP sells them."}
+    ]
+   },
+   "deer": {
+    "res": [
+     {"t": "Base hunting license", "$": 10, "need": "hunt"},
+     {"t": "Conservation license", "$": 8, "need": "hunt"},
+     {"t": "General deer license", "$": 16, "need": "hunt", "n": "OTC."},
+     {"t": "Deer permit or Deer B application", "$": 5, "need": "opt", "n": "Per drawing; not refunded. Bonus points are optional and extra."},
+     {"t": "Deer B license (antlerless)", "$": 10, "need": "opt", "n": "If you draw one, or OTC where FWP sells them."}
+    ],
+    "nr": [
+     {"t": "General deer combination license", "$": 760, "need": "hunt", "n": "Drawn. Includes the general deer license, a season fishing license and upland birds."},
+     {"t": "Base hunting license", "$": 50, "need": "hunt"},
+     {"t": "Conservation license", "$": 10, "need": "hunt"},
+     {"t": "Aquatic Invasive Species Prevention Pass", "$": 7.5, "need": "hunt", "n": "Needed because the combination license includes fishing."},
+     {"t": "Application fee", "$": 5, "need": "apply", "n": "Per drawing; not refunded."},
+     {"t": "Preference point (combination license)", "$": 100, "need": "opt", "n": "Optional; improves your odds in the combination drawing."},
+     {"t": "Deer B license (antlerless)", "$": 75, "need": "opt", "n": "If you draw one, or OTC where FWP sells them."}
+    ]
+   },
+   "notes": ["Montana's bonus points for deer and elk permits are an optional fee added to the application; FWP lists the price when you apply."]
+  },
+  "or": {
+   "year": "2026 and 2027 license years (ODFW fee schedule)",
+   "url": "https://myodfw.com/sites/default/files/2025-11/Rec_License_Fee_Schedule.pdf",
+   "elk": {
+    "res": [
+     {"t": "Hunting license", "$": 39, "need": "apply", "n": "Needed before you apply."},
+     {"t": "Controlled hunt application", "$": 10, "need": "opt", "n": "Per species; not refunded. Earns a preference point when you don't draw your first choice."},
+     {"t": "Elk tag", "$": 56, "need": "hunt", "n": "General season or controlled."}
+    ],
+    "nr": [
+     {"t": "Hunting license", "$": 193, "need": "apply", "n": "Needed before you apply."},
+     {"t": "Controlled hunt application", "$": 10, "need": "opt", "n": "Per species; not refunded. Earns a preference point when you don't draw your first choice."},
+     {"t": "Elk tag", "$": 660, "need": "hunt", "n": "General season or controlled."}
+    ]
+   },
+   "deer": {
+    "res": [
+     {"t": "Hunting license", "$": 39, "need": "apply", "n": "Needed before you apply."},
+     {"t": "Controlled hunt application", "$": 10, "need": "opt", "n": "Per species; not refunded. Earns a preference point when you don't draw your first choice."},
+     {"t": "Deer tag", "$": 33, "need": "hunt", "n": "General season or controlled."}
+    ],
+    "nr": [
+     {"t": "Hunting license", "$": 193, "need": "apply", "n": "Needed before you apply."},
+     {"t": "Controlled hunt application", "$": 10, "need": "opt", "n": "Per species; not refunded. Earns a preference point when you don't draw your first choice."},
+     {"t": "Deer tag", "$": 500, "need": "hunt", "n": "General season or controlled."}
+    ]
+   },
+   "notes": ["ODFW's schedule raises these again in 2028."]
+  },
+  "wa": {
+   "year": "prices effective January 1, 2026",
+   "url": "https://wdfw.wa.gov/licenses/hunting/big-game",
+   "elk": {
+    "res": [
+     {"t": "Elk license", "$": 69.29, "need": "hunt", "n": "Includes the elk tag. Deer and elk together: $116.85."},
+     {"t": "Special hunt permit application", "$": 9.61, "need": "opt", "n": "Per category; not refunded. Quality hunts: $18.72. Earns a point when you don't draw."},
+     {"t": "Multiseason elk tag", "$": 250.97, "need": "opt", "n": "If drawn (application $9.61)."}
+    ],
+    "nr": [
+     {"t": "Elk license", "$": 685.6, "need": "hunt", "n": "Includes the elk tag. Deer and elk together: $1,020.06."},
+     {"t": "Special hunt permit application", "$": 152.3, "need": "opt", "n": "Per category; not refunded. Earns a point when you don't draw."},
+     {"t": "Multiseason elk tag", "$": 250.97, "need": "opt", "n": "If drawn (application $152.30)."}
+    ]
+   },
+   "deer": {
+    "res": [
+     {"t": "Deer license", "$": 61.7, "need": "hunt", "n": "Includes the deer tag. Deer and elk together: $116.85."},
+     {"t": "Special hunt permit application", "$": 9.61, "need": "opt", "n": "Per category; not refunded. Quality hunts: $18.72. Earns a point when you don't draw."},
+     {"t": "Multiseason deer tag", "$": 191.77, "need": "opt", "n": "If drawn (application $9.61)."}
+    ],
+    "nr": [
+     {"t": "Deer license", "$": 599.07, "need": "hunt", "n": "Includes the deer tag. Deer and elk together: $1,020.06."},
+     {"t": "Special hunt permit application", "$": 152.3, "need": "opt", "n": "Per category; not refunded. Earns a point when you don't draw."},
+     {"t": "Multiseason deer tag", "$": 191.77, "need": "opt", "n": "If drawn (application $152.30)."}
+    ]
+   },
+   "notes": ["Washington's special permits are free once drawn: you pay only the application and your big game license."]
+  },
+  "wy": {
+   "year": "2026 license year",
+   "url": "https://wgfd.wyo.gov/licenses-applications/license-fee-list",
+   "elk": {
+    "res": [
+     {"t": "Application fee", "$": 5, "need": "apply", "n": "For limited quota draws; not refunded."},
+     {"t": "Elk license (full price)", "$": 57, "need": "hunt", "n": "General license OTC, or a limited quota license (types 1, 2, 3, 9) if you draw. Cow/calf (types 6, 7, 8): $43."},
+     {"t": "Conservation stamp", "$": 21.5, "need": "hunt"},
+     {"t": "Archery license", "$": 16, "need": "opt", "n": "To hunt the archery season."}
+    ],
+    "nr": [
+     {"t": "Application fee", "$": 15, "need": "apply", "n": "Not refunded."},
+     {"t": "Elk license (regular)", "$": 692, "need": "hunt", "n": "Paid when you apply, refunded if you don't draw. Includes fishing. Special (higher fee, better odds): $1,950. Cow/calf: $288."},
+     {"t": "Conservation stamp", "$": 21.5, "need": "hunt"},
+     {"t": "Preference point", "$": 52, "need": "opt", "n": "Bought separately (July 1 to Nov. 2); unsuccessful applicants don't get one automatically."},
+     {"t": "Archery license", "$": 72, "need": "opt", "n": "To hunt the archery season."}
+    ]
+   },
+   "deer": {
+    "res": [
+     {"t": "Application fee", "$": 5, "need": "apply", "n": "For limited quota draws; not refunded."},
+     {"t": "Deer license", "$": 42, "need": "hunt", "n": "General license OTC, or a limited quota license if you draw. Doe/fawn: $22."},
+     {"t": "Conservation stamp", "$": 21.5, "need": "hunt"},
+     {"t": "Archery license", "$": 16, "need": "opt", "n": "To hunt the archery season."}
+    ],
+    "nr": [
+     {"t": "Application fee", "$": 15, "need": "apply", "n": "Not refunded."},
+     {"t": "Deer license (regular)", "$": 374, "need": "hunt", "n": "Paid when you apply, refunded if you don't draw. Special (higher fee, better odds): $1,200. Doe/fawn: $34."},
+     {"t": "Conservation stamp", "$": 21.5, "need": "hunt"},
+     {"t": "Preference point", "$": 75, "need": "opt", "n": "Bought separately (July 1 to Nov. 2); unsuccessful applicants don't get one automatically."},
+     {"t": "Archery license", "$": 72, "need": "opt", "n": "To hunt the archery season."}
+    ]
+   },
+   "notes": ["WGFD sets 2027 prices in its 2027 application booklet; these are the 2026 fees."]
+  }
+ }
+}

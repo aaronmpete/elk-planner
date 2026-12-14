@@ -372,3 +372,19 @@ td.nowrap, span.nowrap { white-space: nowrap; }
   .bgn-in { padding: 0 12px 0 16px; }
 }
 @media (min-width: 761px) { .bgn-panel { display: none; } }
+
+/* What it costs (fees.json) */
+.ep-costs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 18px; }
+.ep-costcol h3 { margin: 0 0 6px; }
+.ep-costtot { display: flex; gap: 22px; margin: 0 0 8px; }
+.ep-costtot div { display: flex; flex-direction: column; }
+.ep-costtot span { font-size: 12px; color: var(--color-fg-muted); text-transform: uppercase; letter-spacing: .04em; }
+.ep-costtot b { font-size: 26px; line-height: 1.15; }
+.ep-costtab { font-size: 14px; }
+.ep-costrow { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 12px; padding: 8px 0; border-top: 1px solid var(--color-border-line); text-align: left; }
+.ep-costamt { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 600; }
+.ep-costneed { white-space: nowrap; color: var(--color-fg-muted); font-size: 12px; padding-top: 2px; }
+.ep-costnote { color: var(--color-fg-muted); font-size: 12.5px; margin-top: 2px; }
+.ep-cost-opt .ep-costamt { font-weight: 400; color: var(--color-fg-muted); }
+.ep-costsrc, .ep-costnotes { font-size: 13px; color: var(--color-fg-muted); margin: 8px 0 0; }
+.ep-costnotes { grid-column: 1 / -1; }

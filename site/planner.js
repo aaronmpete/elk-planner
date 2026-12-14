@@ -92,7 +92,9 @@ const loadLand = () => fetch(landUrl).then((r) => r.ok ? r.json() : null).catch(
 const loadRec = () => fetch('/data/records-' + code.slice(0, 2) + '.json').then((r) => r.ok ? r.json() : null).catch(() => null);
 // Wildfire history by unit (pipeline/fire.py). Optional, like the others.
 const loadFire = () => fetch('/data/fire-' + AREAKEY + '.json').then((r) => r.ok ? r.json() : null).catch(() => null);
-Promise.all([load(), loadMig(), loadLand(), loadRec(), loadFire()]).then(([S, M, LND, REC, FI]) => { S.mig = M; S.land = LND; S.rec = REC; S.fire = FI; start(S); }).catch((e) => {
+// License and tag fees by state (site/data/fees.json, edited by hand). Optional.
+const loadFees = () => fetch('/data/fees.json').then((r) => r.ok ? r.json() : null).catch(() => null);
+Promise.all([load(), loadMig(), loadLand(), loadRec(), loadFire(), loadFees()]).then(([S, M, LND, REC, FI, FE]) => { S.mig = M; S.land = LND; S.rec = REC; S.fire = FI; S.fees = FE; start(S); }).catch((e) => {
   console.error(e);
   if (status) { status.textContent = 'Couldn’t load the harvest data. Reload the page to try again.'; status.classList.add('ep-err'); }
 });
@@ -479,6 +481,42 @@ function start(S) {
     el('div', { class: 'ep-card' }, kStateL, kState, kStateS, kStateD),
     el('div', { class: 'ep-card' }, kTopL, kTop, kTopS, kTopD),
     el('div', { class: 'ep-card' }, kSelL, kSel, kSelS, kSelA)));
+  // What it costs: license, tag, application and point fees for the hunters picked (fees.json).
+  const FEES = S.fees && S.fees.states && S.fees.states[code.slice(0, 2)];
+  const FEESP = FEES && FEES[SP.key];
+  const costBox = el('div', { class: 'ep-costs' });
+  const costCap = el('p', { class: 'ep-cap' });
+  if (FEESP) root.append(el('section', { class: 'ep-card ep-costcard' }, el('h2', { text: 'What it costs' }), costCap, costBox));
+  const usd = (v) => '$' + d3.format(',')(Math.round(v * 100) / 100).replace(/(\.\d)$/, '$10');
+  const costWho = () => {
+    const keys = C.weapons.map((w) => w.key);
+    if (keys.includes('res') && keys.includes('nr')) return EP.method === 'res' ? ['res'] : EP.method === 'nr' ? ['nr'] : ['res', 'nr'];
+    if (C.residency) return [EP.res === 'r' ? 'res' : 'nr'];
+    return ['res', 'nr'];
+  };
+  function drawCost() {
+    if (!FEESP) return;
+    const who = costWho();
+    const NEED = { apply: 'To apply', hunt: 'To hunt', opt: 'Optional' };
+    costCap.textContent = C.name + ' ' + SP.name.toLowerCase() + ' fees, ' + FEES.year + (who.length === 2 ? ', for residents and nonresidents' : who[0] === 'res' ? ', for residents' : ', for nonresidents')
+      + '. "To apply" is what you pay up front and don\'t get back; "To hunt" adds the license and tag you need in the field. Prices change, and agencies add small processing fees: check before you buy.';
+    costBox.replaceChildren(...who.map((k) => {
+      const items = FEESP[k] || [];
+      const sum = (f) => d3.sum(items.filter(f), (x) => x.$);
+      const apply = sum((x) => x.need === 'apply'), hunt = apply + sum((x) => x.need === 'hunt');
+      const url = k === 'nr' && FEES.urlNr ? FEES.urlNr : FEES.url;
+      return el('div', { class: 'ep-costcol' },
+        el('h3', { text: k === 'res' ? 'Residents' : 'Nonresidents' }),
+        el('div', { class: 'ep-costtot' },
+          apply ? el('div', {}, el('span', { text: 'To apply' }), el('b', { text: usd(apply) })) : null,
+          el('div', {}, el('span', { text: 'To hunt' }), el('b', { text: usd(hunt) }))),
+        el('div', { class: 'ep-costtab' }, ...items.map((x) => el('div', { class: 'ep-costrow ep-cost-' + x.need },
+          el('div', { class: 'ep-costitem' }, el('div', { text: x.t }), x.n ? el('div', { class: 'ep-costnote', text: x.n }) : null),
+          el('div', { class: 'ep-costneed', text: NEED[x.need] || '' }),
+          el('div', { class: 'ep-costamt', text: usd(x.$) })))),
+        el('p', { class: 'ep-costsrc' }, el('a', { href: url, target: '_blank', rel: 'noopener', text: AG.fw + ' fee list' })));
+    }).concat((FEES.notes || []).length ? [el('p', { class: 'ep-costnotes', text: FEES.notes.join(' ') })] : []));
+  }
 
   const card = (title, cap, body) => el('section', { class: 'ep-card' }, title, el('p', { class: 'ep-cap', text: cap }), body);
   const mapTitle = el('h2'), mapBox = el('div', { class: 'ep-map' });
@@ -1685,6 +1723,7 @@ function start(S) {
     saveHash();
     if (VIEW === 'unit') { [drawUnit, drawTrend].forEach(safe); return; }
     root.classList.toggle('ep-mode-d', EP.mode === 'd');
+    safe(drawCost);
     if (EP.mode === 'd') { safe(drawPermits); return; }
     [drawText, drawTables, drawMap, drawScatter, drawTrend].forEach(safe);
   }
