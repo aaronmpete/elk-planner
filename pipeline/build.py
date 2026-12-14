@@ -31,6 +31,11 @@ if __name__ == "__main__":
         migration.build(codes)
     except Exception as e:  # ScienceBase down: keep the migration files from the last build
         print("  WARNING: migration maps not rebuilt, keeping the existing files:", e)
+    import fire
+    try:
+        fire.build(codes)   # wildfire history by unit (NIFC)
+    except Exception as e:  # NIFC down: keep the fire files from the last build
+        print("  WARNING: wildfire history not rebuilt, keeping the existing files:", e)
     import regs
     regs.build(codes)   # keeps the last files for a state whose agency can't be reached
     import pages
