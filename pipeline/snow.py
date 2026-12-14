@@ -334,6 +334,54 @@ def seasons(cells, daily, regs):
     return hunts, gen
 
 
+# Colours for the map layer: share of seasons with 6+ in of snow on the ground that week (RGBA).
+MAP_CLASSES = [(0.25, (205, 228, 250, 150)), (0.5, (125, 180, 235, 170)), (0.75, (45, 120, 210, 185))]
+
+
+def snow_map(last, years):
+    """One transparent PNG per week for the whole West: how often each ~1 km square has 6+ in of snow that week
+    (1 in 4 seasons, half of seasons, 3 in 4). Rows are resampled to Web Mercator so Leaflet lays them on true."""
+    from PIL import Image
+    out_dir = os.path.join(SITE_DATA, "snowmap")
+    os.makedirs(out_dir, exist_ok=True)
+    nw, nh = int(round((E - W) / RES)), int(round((N - S) / RES))
+    merc = lambda lat: np.log(np.tan(np.pi / 4 + np.radians(lat) / 2))
+    y0, y1 = merc(N), merc(S)
+    rows = np.linspace(y0, y1, nh, endpoint=False) + (y1 - y0) / nh / 2
+    lat = np.degrees(2 * np.arctan(np.exp(rows)) - np.pi / 2)
+    src = np.clip(((N - lat) / RES).astype(int), 0, nh - 1)
+    by_week = {}
+    for d in days(last):
+        by_week.setdefault(week_of(d), {}).setdefault(d.year, []).append(d)
+    for w in range(WEEKS):
+        snowy = np.zeros(nh * nw, dtype=np.int16)
+        seen = np.zeros(nh * nw, dtype=np.int16)
+        for yr, ds in by_week.get(w, {}).items():
+            hit = np.zeros(nh * nw, dtype=np.int16)
+            ok = np.zeros(nh * nw, dtype=np.int16)
+            for d in ds:
+                pth = os.path.join(DIR, f"{d:%Y%m%d}.npz")
+                if not os.path.exists(pth):
+                    continue
+                a = np.load(pth)["d"].ravel()
+                good = (a >= 0) & (a < 30000)
+                ok += good
+                hit += good & (a >= DEEP)
+            has = ok > 0
+            seen += has
+            snowy += has & (2 * hit >= ok) & (ok > 0)   # snowy that week: 6+ in on at least half the days sampled
+        share = np.where(seen >= 5, snowy / np.maximum(seen, 1), 0).reshape(nh, nw)[src]
+        img = np.zeros((nh, nw, 4), dtype=np.uint8)
+        for lo, rgba in MAP_CLASSES:
+            img[share >= lo] = rgba
+        Image.fromarray(img, "RGBA").save(os.path.join(out_dir, f"w{w:02d}.png"))
+    meta = {"bounds": [[S, W], [N, E]], "weeks": WEEKS, "start": "09-01", "years": [years[0], years[-1]],
+            "classes": [[lo, "rgba(%d,%d,%d,%.2f)" % (r, g, b, al / 255)] for lo, (r, g, b, al) in MAP_CLASSES]}
+    with open(os.path.join(out_dir, "meta.json"), "w") as f:
+        json.dump(meta, f)
+    print(f"  map layer: {WEEKS} weekly images")
+
+
 def build(codes=None, force=False):
     print("Snow (SNODAS)")
     keys = []
@@ -373,6 +421,7 @@ def build(codes=None, force=False):
         with open(os.path.join(SITE_DATA, f"snow-{planner}.json"), "w") as f:
             json.dump(out, f, separators=(",", ":"))
         print(f"  {planner}: {len(units)} units, {len(hunts)} hunts, {sum(len(v) for v in gen.values())} general seasons")
+    snow_map(last, years)
 
 
 if __name__ == "__main__":

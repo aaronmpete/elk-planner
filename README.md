@@ -240,6 +240,8 @@ and a big-snow year (80th). Where seasons have dates (Idaho, Washington), each g
 gets the same figures for its own dates. Each unit is also split into its lower, middle and upper third by
 elevation (USGS 3DEP, averaged to the snow grid and cached as `dem.npz`), with weekly snow for each third and
 the upper third's figure for each season and hunt. Output: `site/data/snow-<state>-<species>.json`.
+The unit map's snow layer comes from `site/data/snowmap/w00.png`…`w17.png`: one transparent image per week for
+the whole West, shading each square by how often it had 6+ in of snow that week (1 in 4 seasons, half, 3 in 4).
 
 Each day's grid is about 15 MB, so the regular build keeps the existing snow files. To rebuild (once a year,
 after December), run `SNOW=1 python pipeline/build.py` or `python pipeline/snow.py`; it fetches every second
