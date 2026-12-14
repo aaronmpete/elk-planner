@@ -789,7 +789,7 @@ WY_DRAW = {
 WY_LINKS = [{"t": "WGFD draw results and odds", "url": "https://wgfd.wyo.gov/hunting-trapping/draw-results-odds"},
             {"t": "WGFD hunt planner", "url": "https://wgfd.wyo.gov/hunting-trapping/hunt-planner"},
             {"t": "WGFD application dates", "url": "https://wgfd.wyo.gov/hunting-trapping/apply-for-licenses"}]
-WY_HEAD = re.compile(r"^([0-9]{3}|[A-Z])\s+(\d|REGION)\s+([A-Z].*?)\s+(\d+)\s+(.*)$")
+WY_HEAD = re.compile(r"^([0-9]{3}|[A-Z])\s+(\d|REGION)\s+([A-Za-z].*?)\s+(\d+)\s+(.*)$")
 WY_FIX = {  # WGFD's reports cut descriptions at 20 characters; restrictions cut off point to the regulations
     "ANTLERED MULE DEER O": "Antlered mule deer", "ANTLERED MULE DEER F": "Antlered mule deer (restricted: see WGFD)",
     "ANY WHITE-TAILED DEE": "Any white-tailed deer", "ANY WHITE-TAILED": "Any white-tailed deer",
@@ -837,7 +837,7 @@ def wy_random(lines):
         nums = m.group(5).split()
         if len(nums) != 3 or not all(x.isdigit() for x in nums):
             continue
-        out[wy_key(m.group(1), m.group(2))] = (m.group(3).rstrip(" ;"), int(m.group(4)), int(nums[0]))
+        out[wy_key(m.group(1), m.group(2))] = (m.group(3).rstrip(" ;").upper(), int(m.group(4)), int(nums[0]))
     return out
 
 
@@ -852,7 +852,7 @@ def wy_pp(lines):
         m = WY_HEAD.match(t)
         if m and re.search(r"%$", t):
             cur = wy_key(m.group(1), m.group(2))
-            out[cur] = [m.group(3).rstrip(" ;"), int(m.group(4)), []]
+            out[cur] = [m.group(3).rstrip(" ;").upper(), int(m.group(4)), []]
             t = m.group(5)
         elif not cur:
             continue
@@ -877,10 +877,12 @@ def wy_pp(lines):
     return res
 
 
-def wy_year(year, sp):
-    """{hunt key: {desc, quota, res: (apps, drew), nr: (apps, drew), nrs: (apps, drew), points: {nr, nrs}}} for one year."""
-    R = {k: wy_random(wy_pdf(year, sp, k)) for k in ("rnd", "srnd", "res", "cc", "rescc")}
-    P = {k: wy_pp(wy_pdf(year, sp, k)) for k in ("pp", "spp")}
+def wy_year(year, sp, lines=None):
+    """{hunt key: {desc, quota, res: (apps, drew), nr: (apps, drew), nrs: (apps, drew), points: {nr, nrs}}} for one year.
+    lines(kind) gives a report's text lines (default: WGFD's current site via WY_DRAW); a missing report reads as empty."""
+    lines = lines or (lambda k: wy_pdf(year, sp, k))
+    R = {k: wy_random(lines(k)) for k in ("rnd", "srnd", "res", "cc", "rescc")}
+    P = {k: wy_pp(lines(k)) for k in ("pp", "spp")}
     keys = set().union(*R.values(), *P.values())
     out = {}
     for k in keys:
@@ -945,6 +947,12 @@ def wy_build_all(datas):
                 print(f"  WGFD {y} {sp} draw: {len(draws[y])} licenses")
             except Exception as e:
                 print(f"  note: WGFD {y} {sp} draw reports not read: {e}")
+        hist_draws = {}
+        try:
+            with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "seed", "wy_history.json")) as f:
+                hist_draws = {int(y): v for y, v in json.load(f).get("draws", {}).get(sp, {}).items() if int(y) not in draws}
+        except OSError:
+            pass
         dyear = max(draws)
         cur = draws[dyear]
         hy = max((t["year"] for t in types), default=None)
@@ -1010,6 +1018,10 @@ def wy_build_all(datas):
                 y = max(hs)
                 e = hs[y]
                 h["last"] = {"year": int(y), "hunters": e["h"], "harvest": e["k"], "success": round(e["k"] / e["h"], 3) if e["h"] else None}
+        for y, rp in hist_draws.items():   # older draws (Internet Archive copies of WGFD's reports): odds history only
+            for k, e in rp.items():
+                if k in hunts:
+                    hunts[k].setdefault("hist", {}).setdefault(str(y), {}).update(e)
         for y, rep in draws.items():
             for k, x in rep.items():
                 if k in hunts:
