@@ -91,11 +91,12 @@ const landUrl = '/data/land-' + AREAKEY + '.json';
 const loadLand = () => fetch(landUrl).then((r) => r.ok ? r.json() : null).catch(() => null);
 const loadRec = () => fetch('/data/records-' + code.slice(0, 2) + '.json').then((r) => r.ok ? r.json() : null).catch(() => null);
 // Wildfire history by unit (pipeline/fire.py). Optional, like the others.
+const loadRange = () => fetch('/data/range-' + code + '.json').then((r) => r.ok ? r.json() : null).catch(() => null);
 const loadSnow = () => fetch('/data/snow-' + code + '.json').then((r) => r.ok ? r.json() : null).catch(() => null);
 const loadFire = () => fetch('/data/fire-' + AREAKEY + '.json').then((r) => r.ok ? r.json() : null).catch(() => null);
 // License and tag fees by state (site/data/fees.json, edited by hand). Optional.
 const loadFees = () => fetch('/data/fees.json').then((r) => r.ok ? r.json() : null).catch(() => null);
-Promise.all([load(), loadMig(), loadLand(), loadRec(), loadFire(), loadFees(), loadSnow()]).then(([S, M, LND, REC, FI, FE, SN]) => { S.mig = M; S.land = LND; S.rec = REC; S.fire = FI; S.fees = FE; S.snow = SN; start(S); }).catch((e) => {
+Promise.all([load(), loadMig(), loadLand(), loadRec(), loadFire(), loadFees(), loadSnow(), loadRange()]).then(([S, M, LND, REC, FI, FE, SN, RG]) => { S.range = RG; S.mig = M; S.land = LND; S.rec = REC; S.fire = FI; S.fees = FE; S.snow = SN; start(S); }).catch((e) => {
   console.error(e);
   if (status) { status.textContent = 'Couldn’t load the harvest data. Reload the page to try again.'; status.classList.add('ep-err'); }
 });
@@ -136,6 +137,14 @@ function start(S) {
   const fireOf = (u) => FIRE ? FIRE.units[u] || { fresh: 0, forage: 0, older: 0, burned10: 0, fires: [], nFires: 0 } : null;
   const FB = FIRE ? FIRE.bands : null;
   // Snow on the ground (NOAA SNODAS): weekly from Sep 1, per unit; per general season and draw hunt where dates are known.
+  // Seasonal ranges mapped by the state agency: share of each unit by class (fall, winter, crucial winter, yearlong).
+  const RANGE = S.range && S.range.units && Object.keys(S.range.units).length ? S.range : null;
+  const RANGE_COL = { fall: '#9CCC65', dist: '#AED581', winter: '#BA68C8', crucial: '#7B1FA2', year: '#FFB74D', conc: '#BA68C8', calving: '#F48FB1', migr: '#4DD0E1' };
+  const RANGE_WIN = RANGE && RANGE.classes.includes('conc') ? 'Concentration area' : 'Winter range';
+  const RANGE_FALL = RANGE && RANGE.classes.includes('fall') ? 'Fall range' : RANGE && RANGE.classes.includes('dist') ? 'General range' : null;
+  const rangeOf = (u) => (RANGE && RANGE.units[u]) || {};
+  const rFall = (u) => !RANGE_FALL ? null : rangeOf(u).dist != null || RANGE.classes.includes('dist') ? (rangeOf(u).dist || 0) : (rangeOf(u).fall || 0) + (rangeOf(u).year || 0);
+  const rWin = (u) => RANGE ? (rangeOf(u).winter || 0) + (rangeOf(u).crucial || 0) + (rangeOf(u).year || 0) + (rangeOf(u).conc || 0) : null;
   const SNOW = S.snow && S.snow.units && Object.keys(S.snow.units).length ? S.snow : null;
   const SNOW_SEASON = !!(SNOW && Object.keys(SNOW.general || {}).length);
   const SNOW_WK = 9;   // the week of Nov 3–9
@@ -289,6 +298,7 @@ function start(S) {
           capped: z && z.capped ? z.capped : '', publicShare: info.publicShare ?? null,
           mig: MIG ? (migOf(unit) ? migOf(unit).wc : 0) : null,
           fedShare: info.fedShare ?? null, stateShare: info.stateShare ?? null,
+          rFall: rFall(unit), rWin: rWin(unit),
           snow: !SNOW ? null : SNOW_SEASON ? (snowGen(unit, method) ? snowGen(unit, method).s : null) : (SNOW.units[unit] ? SNOW.units[unit].s[SNOW_WK] : null),
           trophy10: TROPHY10.has(unit) ? TROPHY10.get(unit).share : null,
           nrReg: info.nrDraw && info.nrDraw.regular ? info.nrDraw.regular.odds : null, nrWt: info.nrDraw && info.nrDraw.whitetail ? info.nrDraw.whitetail.odds : null,
@@ -605,6 +615,8 @@ function start(S) {
     LAND && { f: 'stateShare', t: 'State land', v: (r) => pct(r.stateShare) },
     hasNrDraw && { f: 'nrReg', t: 'NR draw, regular deer (' + C.nrDrawYear + ')', v: (r) => r.nrReg == null ? 'No tag' : pct(r.nrReg) },
     hasNrDraw && { f: 'nrWt', t: 'NR draw, whitetail (' + C.nrDrawYear + ')', v: (r) => r.nrWt == null ? 'No tag' : pct(r.nrWt) },
+    RANGE_FALL && { f: 'rFall', t: RANGE_FALL, v: (r) => pct(r.rFall) },
+    RANGE && { f: 'rWin', t: RANGE_WIN, v: (r) => pct(r.rWin) },
     SNOW && { f: 'snow', t: SNOW_SEASON ? '6+ in snow in season' : '6+ in snow, ' + snowWkLabel(SNOW_WK), v: (r) => r.snow == null ? '—' : r.snow + '%' },
     MIG && { f: 'mig', t: 'Winter range or corridor', v: (r) => migOf(r.unit) ? migPct(r.mig) || '—' : '—' },
     ...(DRAW ? C.tagOptions.map((t) => ODDS() ? ({ f: 'draw_' + t, t: 'Draw odds (' + t + ')', v: (r) => r['draw_' + t] == null ? 'No ' + t + ' tag' : pct(r['draw_' + t]) }) : ({ f: 'draw_' + t, t: t + ' tag (resident)', l: L, v: (r) => resTag(r, t) })) : []),
@@ -1148,6 +1160,7 @@ function start(S) {
       el('section', { class: 'ep-card' }, U_.mapTitle = el('h2'), el('p', { class: 'ep-cap', text: window.L ? 'The ' + lu + ' is outlined in orange; neighboring ' + Us + ' in white. Drag to pan, pinch or use + and − to zoom, and click a neighbor to open its page. Use the layer button at the top right to switch to topo or turn on public land by agency (BLM data; state and private land show uncolored). Satellite photos are USGS aerial imagery.' + (MIG ? ' The migration layer (same button) shows ' + MIGBY() + '-mapped ' + MIG.species + ' winter range, migration corridors and stopovers.' : '') + (FIRE ? ' The wildfire layer shows fires since ' + FIRE.first + ', colored by age.' : '') + (SNOW ? ' The snow layer shows typical snow depth for a given week; slide to change the week.' : '') + ' ' + cap(U) + ' lines are simplified, so check exact boundaries in the regulations.' : 'The ' + lu + ' is outlined in orange. Neighboring ' + Us + ' are shaded by success for the same weapon and window, ' + SHADE + ' green being better. Tap a neighbor to open its page.' }), U_.map = el('div', { class: 'ep-map ep-umap' }), U_.dl = el('p', { class: 'ep-dlrow' })),
       MIG ? (U_.mig = el('section', { class: 'ep-card ep-migcard' })) : null,
       FIRE ? (U_.fire = el('section', { class: 'ep-card' })) : null,
+      RANGE ? (U_.range = el('section', { class: 'ep-card' })) : null,
       SNOW ? (U_.snow = el('section', { class: 'ep-card' })) : null,
       LAND && LAND.accessYes ? (U_.access = el('section', { class: 'ep-card' })) : null,
       el('section', { class: 'ep-card' }, el('h2', { text: C.methodWord ? 'Residents and nonresidents' : 'Every weapon' }), U_.wcap = el('p', { class: 'ep-cap' }), el('div', { class: 'ep-tablewrap' }, U_.wtable = el('table', { 'aria-label': 'This ' + lu + ' by weapon' }))),
@@ -1209,6 +1222,7 @@ function start(S) {
     drawUnitMap();
     if (MIG) drawMigration();
     if (FIRE) drawFire();
+    if (RANGE) safe(drawRange);
     if (SNOW) safe(drawSnow);
 
     // every weapon, this window
@@ -1538,6 +1552,7 @@ function start(S) {
       if (MIG) addMigLayer(LF, map, ctl);
       if (FIRE) addFireLayer(LF, map, ctl);
       if (SNOW) addSnowLayer(LF, map, ctl);
+      if (RANGE) addRangeLayer(LF, map, ctl);
     }
     const map = LM.map;
     if (LM.layer) map.removeLayer(LM.layer);
@@ -1698,13 +1713,13 @@ function start(S) {
     const key = el('div', { class: 'ep-firekey' }, ...['fresh', 'forage', 'older'].map((k) => el('span', {}, el('i', { style: 'background:' + FIRE_COL[k] }), FIRE_NAME[k] + ' (' + fspan(k) + '): ' + pct(f[k]))));
     const lead = !total ? 'No fires of 100 acres or more have burned in this ' + lu + ' since ' + FIRE.first + '.'
       : pct(total) + ' of this ' + lu + ' has burned since ' + FIRE.first + ': ' + pct(f.forage) + ' in the forage years (' + fspan('forage') + ')' + (f.fresh ? ', ' + pct(f.fresh) + ' in fresh burns (' + fspan('fresh') + ')' : '') + '.';
-    U_.fire.replaceChildren(el('h2', { text: 'Wildfire history' }),
+    U_.fire.replaceChildren(...[el('h2', { text: 'Wildfire history' }),
       el('p', { class: 'ep-take', text: lead }), total ? bar : null, total ? key : null,
       f.fires.length ? el('div', { class: 'ep-tablewrap' }, el('table', { 'aria-label': 'Largest fires in this ' + lu },
         el('thead', {}, el('tr', {}, ...['Fire', 'Year', 'Acres in this ' + lu].map((t, i) => el('th', { class: i ? null : 'l', text: t })))),
         el('tbody', {}, ...f.fires.map(([n, y, a]) => el('tr', {}, el('td', { class: 'l' }, el('i', { class: 'ep-firedot', style: 'background:' + FIRE_COL[fireBand(y)] }), n), el('td', { text: String(y) }), el('td', { text: comma(a) })))))) : null,
       f.nFires > f.fires.length ? el('p', { class: 'ep-sub', text: 'The ' + f.fires.length + ' largest of ' + f.nFires + ' fires that reached this ' + lu + '.' }) : null,
-      el('p', { class: 'ep-cap', text: 'Each acre counts once, in its most recent burn. Fresh burns are often still bare, closed or full of deadfall. Three to ten years after a fire, grass and shrubs usually come back strong, and elk and deer tend to use burns heavily; after that, regrowing trees slowly close it in. Burn severity varies a lot inside a perimeter. Fires of 100 acres or more, from the ' + FIRE.source + '. Turn on the wildfire layer on the map above to see where they burned.' }));
+      el('p', { class: 'ep-cap', text: 'Each acre counts once, in its most recent burn. Fresh burns are often still bare, closed or full of deadfall. Three to ten years after a fire, grass and shrubs usually come back strong, and elk and deer tend to use burns heavily; after that, regrowing trees slowly close it in. Burn severity varies a lot inside a perimeter. Fires of 100 acres or more, from the ' + FIRE.source + '. Turn on the wildfire layer on the map above to see where they burned.' })].filter(Boolean));
   }
   // The fire perimeters for the satellite map, loaded once when a unit page opens.
   let fireMapP = null;
@@ -1729,6 +1744,44 @@ function start(S) {
       map.on('overlayremove', (e) => { if (e.layer === lay) legend.remove(); });
       if (fireOf(EP.sel).fresh + fireOf(EP.sel).forage >= 0.05) lay.addTo(map);   // on by default where recent burns matter
     });
+  }
+  // Seasonal range section and map layer.
+  function drawRange() {
+    const r = rangeOf(EP.sel), disp = { ...r };
+    if (disp.dist) disp.dist = Math.max(0, r.dist - (r.winter || 0) - (r.crucial || 0));   // winter range lies inside the general range
+    const cls = RANGE.classes.filter((c) => disp[c]);
+    const tot = d3.sum(cls, (c) => disp[c]);
+    const bar = el('div', { class: 'ep-firebar', role: 'img', 'aria-label': 'Share of the ' + lu + ' by seasonal range' },
+      ...cls.map((c) => { const i = el('i'); i.style.width = (100 * disp[c]) + '%'; i.style.background = RANGE_COL[c]; return i; }));
+    const key = el('div', { class: 'ep-firekey' }, ...cls.map((c) => el('span', {}, el('i', { style: 'background:' + RANGE_COL[c] }), RANGE.names[c] + (c === 'dist' && (r.winter || r.crucial) ? ' (outside winter range)' : '') + ': ' + pct(disp[c]))));
+    const f = rFall(EP.sel), w = rWin(EP.sel);
+    const lead = !tot ? RANGE.agency + ' maps no ' + SP.singular + ' seasonal range in this ' + lu + '.'
+      : RANGE_FALL === 'General range' ? pct(f) + ' of this ' + lu + ' is general ' + SP.singular + ' range' + (w ? ', and ' + pct(w) + ' is winter range' : '') + '.' + (tot < 0.98 ? ' The rest (' + pct(Math.max(0, 1 - tot)) + ') isn\'t mapped as ' + SP.singular + ' range.' : '')
+      : RANGE_WIN === 'Concentration area' ? cls.map((c) => pct(r[c]) + ' ' + RANGE.names[c].toLowerCase()).join(', ').replace(/^(.)/, (m) => m.toUpperCase()) + ' (share of this ' + lu + ', as WDFW maps them).'
+      : !RANGE_FALL ? pct(w) + ' of this ' + lu + ' is mapped ' + SP.singular + ' winter range.'
+      : pct(f) + ' of this ' + lu + ' is ' + SP.singular + ' range in the fall (spring–fall or yearlong range) and ' + pct(w) + ' is winter range' + (r.crucial ? ', including ' + pct(r.crucial) + ' crucial winter range' : '') + '.' + (r.year ? ' Yearlong range (' + pct(r.year) + ') counts toward both.' : '') + (tot < 0.98 ? ' The rest (' + pct(Math.max(0, 1 - tot)) + ') isn\'t mapped as ' + SP.singular + ' range.' : '');
+    U_.range.replaceChildren(...[el('h2', { text: 'Seasonal range' }), el('p', { class: 'ep-take', text: lead }), tot ? bar : null, tot ? key : null,
+      el('p', { class: 'ep-cap', text: RANGE.note + ' Outlines are generalized by ' + RANGE.agency + ' from surveys, collar studies and biologists\' judgement (' + RANGE.source + '), not where any one animal is. Turn on the seasonal range layer on the map above to see where they lie.' })].filter(Boolean));
+  }
+  let rangeMapP = null;
+  function addRangeLayer(LF, map, ctl) {
+    if (!map.getPane('ep-range')) map.createPane('ep-range').style.zIndex = 335;
+    const lay = LF.geoJSON(null, { pane: 'ep-range', interactive: false,
+      style: (f) => ({ color: RANGE_COL[f.properties.c], weight: 1, opacity: 0.8, fillColor: RANGE_COL[f.properties.c], fillOpacity: 0.3 }) });
+    const legend = LF.control({ position: 'bottomright' });
+    legend.onAdd = () => {
+      const d = LF.DomUtil.create('div', 'ep-miglegend');
+      d.innerHTML = '<b>Seasonal range</b>' + RANGE.classes.map((c) => '<span><i style="background:' + RANGE_COL[c] + '"></i>' + RANGE.names[c] + '</span>').join('');
+      return d;
+    };
+    ctl.addOverlay(lay, 'Seasonal range (' + (RANGE.short || RANGE.agency) + ')');
+    map.on('overlayadd', (e) => {
+      if (e.layer !== lay) return;
+      legend.addTo(map);
+      (rangeMapP || (rangeMapP = fetch('/data/range-' + code + '-map.json?v=' + RANGE.built).then((x) => x.ok ? x.json() : null).catch(() => null)))
+        .then((gj) => { if (gj && !lay.getLayers().length) lay.addData(gj); });
+    });
+    map.on('overlayremove', (e) => { if (e.layer === lay) legend.remove(); });
   }
   // Snow layer for the satellite map: where 6+ in of snow usually is, week by week, with a slider.
   let snowMetaP = null, snowWeek = null;
