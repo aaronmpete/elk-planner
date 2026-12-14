@@ -1,5 +1,5 @@
 // Shortlist comparison: every unit and draw hunt starred on the planner pages, side by side,
-// plus the application deadlines that apply and a calendar file for them.
+// (Deadlines have their own page, /deadlines/.)
 // The list lives in this browser (localStorage 'bgp-shortlist'); a share link carries it in the URL.
 {
 const SL_KEY = 'bgp-shortlist';
@@ -67,27 +67,6 @@ function unitFigures(d, unit, wclass) {
   };
 }
 
-function ics(items) {
-  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
-  const d8 = (iso) => iso.replace(/-/g, '');
-  const next = (iso) => { const t = new Date(iso + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + 1); return t.toISOString().slice(0, 10).replace(/-/g, ''); };
-  const esc = (t) => String(t).replace(/\\/g, '\\\\').replace(/[,;]/g, (c) => '\\' + c).replace(/\n/g, '\\n');
-  const ev = [];
-  items.forEach((x, i) => {
-    const desc = esc((x.confirmed ? '' : 'EXPECTED dates, confirm with the agency. ') + (x.after || '') + ' ' + x.url);
-    if (x.opens) ev.push(['BEGIN:VEVENT', 'UID:bgp-' + d8(x.opens) + '-open-' + i + '@biggameplanner.com', 'DTSTAMP:' + stamp,
-      'DTSTART;VALUE=DATE:' + d8(x.opens), 'DTEND;VALUE=DATE:' + next(x.opens), 'SUMMARY:' + esc('Opens: ' + x.what), 'DESCRIPTION:' + desc, 'END:VEVENT'].join('\r\n'));
-    ev.push(['BEGIN:VEVENT', 'UID:bgp-' + d8(x.closes) + '-close-' + i + '@biggameplanner.com', 'DTSTAMP:' + stamp,
-      'DTSTART;VALUE=DATE:' + d8(x.closes), 'DTEND;VALUE=DATE:' + next(x.closes), 'SUMMARY:' + esc('Deadline: ' + x.what), 'DESCRIPTION:' + desc,
-      'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + esc('Deadline in 3 days: ' + x.what), 'TRIGGER:-P3D', 'END:VALARM', 'END:VEVENT'].join('\r\n'));
-  });
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Big Game Planner//Deadlines//EN', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:Hunting application deadlines', ...ev, 'END:VCALENDAR'].join('\r\n') + '\r\n';
-}
-function saveFile(name, text, type) {
-  const a = el('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name });
-  document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
-}
-
 async function draw() {
   const list = shared || slGet();
   const head = [];
@@ -103,7 +82,7 @@ async function draw() {
   if (!list.length) {
     box.replaceChildren(...head, el('section', { class: 'ep-card' }, el('h2', { text: 'Your shortlist is empty' }),
       el('p', { text: 'Tap the ☆ next to a unit or a draw hunt on any planner page, or "Add to shortlist" on a unit page, and it shows up here to compare.' }),
-      el('p', {}, el('a', { href: '/', text: 'Pick a state and species' }))), deadlinesCard([]));
+      el('p', {}, el('a', { href: '/', text: 'Pick a state and species' }))));
     return;
   }
   box.replaceChildren(...head, el('p', { class: 'ep-loading', text: 'Loading…' }));
@@ -194,31 +173,7 @@ async function draw() {
   const clear = el('button', { type: 'button', class: 'ep-colbtn', text: 'Clear the list' });
   clear.addEventListener('click', () => { if (shared) { shared = null; history.replaceState(null, '', location.pathname); } else if (confirm('Remove everything from your shortlist?')) slSet([]); draw(); });
   out.push(el('p', { class: 'ep-dlrow' }, share, ' ', clear));
-  out.push(deadlinesCard(codes));
   box.replaceChildren(...out);
-}
-
-let DL = null;
-function deadlinesCard(codes) {
-  const card = el('section', { class: 'ep-card' }, el('h2', { text: 'Application deadlines' }), el('p', { class: 'ep-cap', text: 'Loading…' }));
-  (DL || (DL = getJson('/data/deadlines.json'))).then((d) => {
-    if (!d) { card.lastChild.textContent = 'Couldn\'t load the deadlines.'; return; }
-    const states = new Set(codes.map((c) => c.slice(0, 2)));
-    const today = new Date().toISOString().slice(0, 10);
-    const items = d.items.filter((x) => (!states.size || states.has(x.state)) && x.closes >= today).sort((a, b) => a.closes.localeCompare(b.closes));
-    const ul = el('ul', { class: 'ep-deadlines' }, ...items.map((x) => el('li', {},
-      el('b', { text: (x.opens && x.opens > today ? range(x.opens, x.closes) : 'Deadline ' + range(x.closes)) + ': ' }), x.what + '. ',
-      x.opens && x.opens <= today ? el('span', { class: 'ep-open-now', text: 'Open now. ' }) : null,
-      x.confirmed ? null : el('span', { class: 'ep-sub', text: 'Expected dates. ' }), x.after ? x.after + ' ' : null,
-      el('a', { href: x.url, target: '_blank', rel: 'noopener', text: 'Details' }))));
-    const cal = el('button', { type: 'button', class: 'ep-colbtn', text: 'Add these to my calendar (.ics)' });
-    cal.addEventListener('click', () => saveFile('hunting-deadlines.ics', ics(items), 'text/calendar'));
-    card.replaceChildren(el('h2', { text: 'Application deadlines' + (states.size ? ' for ' + [...states].map((s) => ({ wa: 'Washington', id: 'Idaho', mt: 'Montana', or: 'Oregon' })[s] || s.toUpperCase()).join(' and ') : '') }),
-      items.length ? ul : el('p', { text: 'No upcoming deadlines on file.' }),
-      el('p', { class: 'ep-sub' }, el('a', { href: '/deadlines/', text: 'All states\' deadlines' })),
-      el('p', { class: 'ep-dlrow' }, cal, el('span', { class: 'ep-sub', text: ' Works with Apple, Google and Outlook calendars. Each deadline has a reminder 3 days before. Dates marked expected are based on past years: check the agency before you count on them.' })));
-  });
-  return card;
 }
 
 draw();
