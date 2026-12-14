@@ -767,6 +767,263 @@ def or_build_all(datas):
     return out
 
 
+# ---------- Wyoming (WGFD): limited quota licenses by hunt area and type, odds from WGFD's demand reports ----------
+
+# WGFD media ids for each draw's demand report (wgfd.wyo.gov "Draw Results & Odds"): nonresident regular and special
+# preference point and random draws, the resident draw, and the cow/calf (doe/fawn) draws. Add the next year's ids
+# at the top when WGFD posts them (May-June).
+WY_DRAW = {
+    2026: {"elk": {"pp": 33777, "spp": 33776, "rnd": 33779, "srnd": 33778, "res": 33894, "cc": 33772, "rescc": 33892},
+           "deer": {"pp": 33882, "spp": 33884, "rnd": 33883, "srnd": 33885, "res": 33886, "cc": 33877, "rescc": 33879}},
+    2025: {"elk": {"pp": 32451, "spp": 32452, "rnd": 32449, "srnd": 32450, "res": 32697, "cc": 32453, "rescc": 32695},
+           "deer": {"pp": 32698, "spp": 32700, "rnd": 32699, "srnd": 32701, "res": 32706, "cc": 32702, "rescc": 32707}},
+    2024: {"elk": {"pp": 30130, "spp": 30128, "rnd": 30129, "srnd": 30127, "res": 30448, "cc": 30131, "rescc": 30446},
+           "deer": {"pp": 30442, "spp": 30438, "rnd": 30443, "srnd": 30439, "res": 30445, "cc": 30444, "rescc": 30449}},
+    2023: {"elk": {"pp": 23996, "spp": 23997, "rnd": 23994, "srnd": 23995, "res": 24480, "cc": 23998, "rescc": 24481},
+           "deer": {"pp": 24491, "spp": 27416, "rnd": 24489, "srnd": 24490, "res": 24482, "cc": 27417, "rescc": 24483}},
+    2022: {"elk": {"pp": 22215, "spp": 22213, "rnd": 22216, "srnd": 22218, "res": 22334, "cc": 22217, "rescc": 22333},
+           "deer": {"pp": 22329, "spp": 22330, "rnd": 22326, "srnd": 22327, "res": 22328, "cc": 22331, "rescc": 22332}},
+    2021: {"elk": {"pp": 19831, "spp": 19832, "rnd": 19829, "srnd": 19830, "res": 19971, "cc": 19804, "rescc": 19976},
+           "deer": {"pp": 19957, "spp": 19965, "rnd": 19956, "srnd": 19958, "res": 19968, "cc": 19978, "rescc": 19986}},
+}
+WY_LINKS = [{"t": "WGFD draw results and odds", "url": "https://wgfd.wyo.gov/hunting-trapping/draw-results-odds"},
+            {"t": "WGFD hunt planner", "url": "https://wgfd.wyo.gov/hunting-trapping/hunt-planner"},
+            {"t": "WGFD application dates", "url": "https://wgfd.wyo.gov/hunting-trapping/apply-for-licenses"}]
+WY_HEAD = re.compile(r"^([0-9]{3}|[A-Z])\s+(\d|REGION)\s+([A-Z].*?)\s+(\d+)\s+(.*)$")
+WY_FIX = {  # WGFD's reports cut descriptions at 20 characters; restrictions cut off point to the regulations
+    "ANTLERED MULE DEER O": "Antlered mule deer", "ANTLERED MULE DEER F": "Antlered mule deer (restricted: see WGFD)",
+    "ANY WHITE-TAILED DEE": "Any white-tailed deer", "ANY WHITE-TAILED": "Any white-tailed deer",
+    "DOE OR FAWN WHITE-TA": "Doe or fawn white-tailed deer", "DOE OR FAWN VALID ON": "Doe or fawn (part of the area: see WGFD)",
+    "DOE OR FAWN VALID WE": "Doe or fawn (part of the area: see WGFD)", "ANY DEER OFF NATIONA": "Any deer off national forest",
+    "ANY ELK, ARCHERY ONL": "Any elk, archery only", "ANY ELK ARCHERY": "Any elk, archery only", "LIMITED QUOTA, ANY E": "Any elk",
+    "ANTLERED ELK FOUR (4": "Antlered elk with 4+ points on a side", "ANTLERED ELK FIVE (5": "Antlered elk with 5+ points on a side",
+    "ANTELERED ELK FIVE": "Antlered elk with 5+ points on a side", "ANTLERLESS ELK, ARCH": "Antlerless elk, archery only",
+    "ANTLERLESS ELK; THE": "Antlerless elk (restricted: see WGFD)", "ANY ELK NORTH AND EA": "Any elk (part of the area: see WGFD)",
+    "ANY ELK SOUTH AND WE": "Any elk (part of the area: see WGFD)", "COW OR CALF; THAT PO": "Cow or calf (part of the area: see WGFD)",
+    "COW OR CALF; THE SNA": "Cow or calf (part of the area: see WGFD)"}
+
+
+def wy_pdf(year, sp, kind):
+    import urllib.request
+    path = os.path.join(CACHE, "wy", f"draw_{year}_{sp}_{kind}.pdf")
+    if not os.path.exists(path):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        req = urllib.request.Request(f"https://wgfd.wyo.gov/media/{WY_DRAW[year][sp][kind]}/download", headers={"User-Agent": "elk-planner data build"})
+        with urllib.request.urlopen(req, timeout=180) as r:
+            data = r.read()
+        if not data.startswith(b"%PDF"):
+            raise RuntimeError("not a PDF")
+        with open(path, "wb") as f:
+            f.write(data)
+    import pdfplumber
+    lines = []
+    with pdfplumber.open(path) as pdf:
+        for page in pdf.pages:
+            lines += (page.extract_text() or "").split("\n")
+    return lines
+
+
+def wy_key(area, typ):
+    return ("Gen-" + area) if typ == "REGION" else f"{int(area)}-{int(typ)}"
+
+
+def wy_random(lines):
+    """{hunt key: (desc, quota, first-choice applicants)} from a random-draw demand report."""
+    out = {}
+    for line in lines:
+        m = WY_HEAD.match(line.strip())
+        if not m:
+            continue
+        nums = m.group(5).split()
+        if len(nums) != 3 or not all(x.isdigit() for x in nums):
+            continue
+        out[wy_key(m.group(1), m.group(2))] = (m.group(3).rstrip(" ;"), int(m.group(4)), int(nums[0]))
+    return out
+
+
+def wy_pp(lines):
+    """{hunt key: (desc, quota, [[points, applicants, drew]], issued)} from a preference point demand report. Levels
+    written "< N" are parties whose averaged points fall between N-1 and N (kept as N-0.5); the last row of each
+    hunt lumps everyone below the cut (kept as 0 points)."""
+    out, cur = {}, None
+    row = re.compile(r"^(\d+)\s+(?:(\d+)\s+)?(<=|<)?\s*(\d+)\s+(\d+)\s+([\d.]+)%$")
+    for line in lines:
+        t = line.strip()
+        m = WY_HEAD.match(t)
+        if m and re.search(r"%$", t):
+            cur = wy_key(m.group(1), m.group(2))
+            out[cur] = [m.group(3).rstrip(" ;"), int(m.group(4)), []]
+            t = m.group(5)
+        elif not cur:
+            continue
+        r = row.match(t) if not m else re.match(r"^(\d+)\s+(<=|<)?\s*(\d+)\s+(\d+)\s+([\d.]+)%$", t)
+        if not r:
+            continue
+        if m:   # first row: issued, points, applicants, odds
+            issued, lt, pts, apps = int(r.group(1)), r.group(2), int(r.group(3)), int(r.group(4))
+        else:   # later rows: quota left, [issued], points, applicants, odds
+            issued, lt, pts, apps = int(r.group(2) or 0), r.group(3), int(r.group(4)), int(r.group(5))
+        p = pts if not lt else (pts - 0.5 if lt == "<" else pts)
+        out[cur][2].append([p, apps, issued, lt])
+    res = {}
+    for k, (desc, quota, rows) in out.items():
+        if rows and rows[-1][3] and rows[-1][2] == 0:     # "everyone below the cut" lump
+            rows[-1][0] = 0
+        lv = collections.defaultdict(lambda: [0, 0])
+        for p, a, d, _ in rows:
+            lv[p][0] += a
+            lv[p][1] += d
+        res[k] = (desc, quota, sorted([p, a, d] for p, (a, d) in lv.items() if a), sum(d for _, _, d, _ in rows))
+    return res
+
+
+def wy_year(year, sp):
+    """{hunt key: {desc, quota, res: (apps, drew), nr: (apps, drew), nrs: (apps, drew), points: {nr, nrs}}} for one year."""
+    R = {k: wy_random(wy_pdf(year, sp, k)) for k in ("rnd", "srnd", "res", "cc", "rescc")}
+    P = {k: wy_pp(wy_pdf(year, sp, k)) for k in ("pp", "spp")}
+    keys = set().union(*R.values(), *P.values())
+    out = {}
+    for k in keys:
+        h = {"desc": None, "quota": 0, "points": {}}
+        for src in (P["pp"], P["spp"], R["rnd"], R["srnd"], R["res"], R["cc"], R["rescc"]):
+            if k in src and not h["desc"]:
+                h["desc"] = src[k][0]
+        # Residents: a random draw. First-choice odds are quota ÷ first-choice applicants.
+        for rk in ("res", "rescc"):
+            if k in R[rk]:
+                _, q, a = R[rk][k]
+                h["quota"] += q
+                h["res"] = (a, min(q, a))
+        if k in R["cc"]:   # cow/calf and doe/fawn quotas are shared: the nonresident figure is a cap within the resident one
+            _, q, a = R["cc"][k]
+            h["quota"] = max(h["quota"], q) if k in R["rescc"] else h["quota"] + q
+            h["nr"] = (a, min(q, a))
+        # Nonresidents (regular and special): 75% of the quota by points, then 25% at random among everyone left.
+        for pk, rk, nk in (("pp", "rnd", "nr"), ("spp", "srnd", "nrs")):
+            pp, rn = P[pk].get(k), R[rk].get(k)
+            if not pp and not rn:
+                continue
+            pq, rows, issued = (pp[1], pp[2], pp[3]) if pp else (0, [], 0)
+            rq, ra = (rn[1], rn[2]) if rn else (0, 0)
+            h["quota"] += pq + rq
+            pa = sum(a for _, a, _ in rows)
+            left = ra
+            rd = min(rq, ra)
+            qr = rd / left if left else 0.0
+            apps = max(pa, issued + ra)
+            h[nk] = (apps, issued + rd)
+            if rows:
+                h["points"][nk] = [[p, a, min(a, round(d + (a - d) * qr))] for p, a, d in rows]
+        out[k] = h
+    return out
+
+
+def wy_name(desc, sp):
+    d = WY_FIX.get(desc.strip(), None) or desc.strip().rstrip(";,").capitalize()
+    d = re.sub(r"\bwhite-tailed\b", "white-tailed", d, flags=re.I)
+    return d
+
+
+def wy_build_all(datas):
+    out = {}
+    for sp, d in datas.items():
+        units_known = {u["unit"] for u in d["units"]}
+        zone_units = collections.defaultdict(list)
+        for u in d["units"]:
+            if u.get("zone"):
+                zone_units[u["zone"].split()[-1]].append(u["unit"])
+        try:
+            with open(os.path.join(CACHE, f"wy_{sp}_types.json")) as f:
+                types = json.load(f)
+        except OSError:
+            types = []
+        years = sorted(WY_DRAW, reverse=True)
+        draws = {}
+        for y in years:
+            try:
+                draws[y] = wy_year(y, sp)
+                print(f"  WGFD {y} {sp} draw: {len(draws[y])} licenses")
+            except Exception as e:
+                print(f"  note: WGFD {y} {sp} draw reports not read: {e}")
+        dyear = max(draws)
+        cur = draws[dyear]
+        hy = max((t["year"] for t in types), default=None)
+        units = {u: {"general": [], "hunts": [], "notes": [], "url": "https://wgfd.wyo.gov/hunting-trapping/hunt-planner", "flags": []} for u in units_known}
+        for t in types:
+            if t["year"] == hy and t["kind"] == "gen" and t["area"] in units and not units[t["area"]]["general"]:
+                units[t["area"]]["general"].append({"w": "", "method": "General license", "open": None, "close": None, "legal": None, "who": None,
+                                                    "notes": ["Residents buy a general license OTC. Nonresidents draw a general license for the region this area is in."],
+                                                    "where": None, "tag": "General license", "url": WY_LINKS[1]["url"]})
+        hunts = {}
+        for k, h in cur.items():
+            if k.startswith("Gen-"):
+                reg = k[4:]
+                us = [u for u in zone_units.get(reg, []) if units[u]["general"]]   # not valid in limited quota areas
+                if not us:
+                    continue
+                name, legal, w = f"Region {reg} general license (nonresidents)", ("Any elk" if sp == "elk" else "Any deer") + " in the region's general-season areas: see WGFD regulations", "rifle"
+                where = f"General-season areas in Region {reg}"
+            else:
+                a, ty = k.split("-")
+                if a not in units:
+                    continue
+                us, where = [a], None
+                name = f"Area {a} Type {ty}"
+                legal = wy_name(h["desc"] or "", sp)
+                w = "archery" if re.search(r"ARCHERY", h["desc"] or "", re.I) else "rifle"
+            anterless = re.search(r"ANTLERLESS|COW|DOE|FAWN", h["desc"] or "", re.I)
+            res, nr = h.get("res", (0, 0)), h.get("nr", (0, 0))
+            apps, drew = res[0] + nr[0], res[1] + nr[1]
+            notes = []
+            if h.get("nrs"):
+                sa, sd = h["nrs"]
+                notes.append(f"Nonresident special (higher fee) license: {sd} of {sa} first-choice applicants drew in {dyear}"
+                             + (f" ({round(100 * sd / sa)}%)." if sa else "."))
+            hunts[k] = {"num": ("Region " + k[4:]) if k.startswith("Gen-") else f"{k.split('-')[0]} Type {k.split('-')[1]}",
+                        "name": "General license (nonresidents)" if k.startswith("Gen-") else legal,
+                        "w": w, "method": "Archery only" if w == "archery" else "Any legal weapon", "dates": [], "legal": legal, "who": None,
+                        "category": "Antlerless" if anterless else "Antlered", "permits": h["quota"] or None, "units": us, "where": where,
+                        "notes": notes, "url": WY_LINKS[1]["url"],
+                        "draw": {"year": dyear, "apps": apps, "drew": drew, "odds": round(drew / apps, 4) if apps else None,
+                                 "resApps": res[0], "resDrew": res[1], "nrApps": nr[0], "nrDrew": nr[1]},
+                        "last": None}
+            if h["points"].get("nr"):
+                hunts[k]["points"] = {"nr": h["points"]["nr"]}
+            for u in us:
+                units[u]["hunts"].append(k)
+        # Harvest by license type (WGFD's harvest reports), the most recent season and every season on record
+        for t in types:
+            if t["kind"] != "type":
+                continue
+            k = f"{int(t['area'])}-{t['type']}"
+            if k not in hunts:
+                continue
+            wt = re.search(r"WHITE", hunts[k]["legal"] or "", re.I)
+            if sp == "deer" and (t["tab"] == "wt") != bool(wt):
+                continue
+            male = t["harv"][0] + (t["harv"][1] if sp == "elk" else 0)
+            e = hunts[k].setdefault("hist", {}).setdefault(str(t["year"]), {"h": 0, "k": 0, "m": 0})
+            e["h"] += int(t["act"]); e["k"] += int(t["harv"][-1]); e["m"] += int(male)
+        for k, h in hunts.items():
+            hs = h.get("hist") or {}
+            if hs:
+                y = max(hs)
+                e = hs[y]
+                h["last"] = {"year": int(y), "hunters": e["h"], "harvest": e["k"], "success": round(e["k"] / e["h"], 3) if e["h"] else None}
+        for y, rep in draws.items():
+            for k, x in rep.items():
+                if k in hunts:
+                    res, nr = x.get("res", (0, 0)), x.get("nr", (0, 0))
+                    hunts[k].setdefault("hist", {}).setdefault(str(y), {}).update(
+                        {"a": res[0] + nr[0], "d": res[1] + nr[1], "ra": res[0], "rd": res[1], "na": nr[0], "nd": nr[1]})
+        out[sp] = {"year": dyear, "harvestYear": hy, "agency": "WGFD", "drawWord": "Limited quota license", "pointsWord": "preference points",
+                   "links": WY_LINKS, "units": units, "hunts": hunts,
+                   "note": ("Odds are for first choice. Residents draw at random. Nonresident odds by points are estimates: WGFD reports "
+                            "the preference point draw (75% of licenses) by point level, and the other 25% go to a random draw of everyone "
+                            "left, spread evenly here. Special (higher fee) nonresident licenses are drawn separately.")}
+    return out
+
+
 def build(codes=None):
     print("Seasons and rules")
     paths = [p for p in planner_files() if not codes or os.path.basename(p)[:2] in codes]
@@ -789,6 +1046,9 @@ def build(codes=None):
             elif st == "or":
                 for sp, r in or_build_all(datas).items():
                     write(f"or-{sp}-regs", r)
+            elif st == "wy":
+                for sp, r in wy_build_all(datas).items():
+                    write(f"wy-{sp}-regs", r)
         except Exception as e:  # agency site down: keep the last files
             print(f"  WARNING: {st} seasons and rules not rebuilt, keeping the existing files:", e)
 

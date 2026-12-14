@@ -16,7 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "states"))
 
-STATES = ["id", "mt", "or", "wa"]
+STATES = ["id", "mt", "or", "wa", "wy"]
 
 if __name__ == "__main__":
     codes = sys.argv[1:] or STATES

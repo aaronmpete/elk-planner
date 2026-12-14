@@ -1,118 +1,145 @@
 {
-  "updated": "2026-12-12",
-  "note": "Edited by hand. Set confirmed to true once the agency publishes the dates for that year.",
-  "items": [
-    {
-      "state": "id",
-      "species": [
-        "elk",
-        "deer"
-      ],
-      "who": "Nonresidents",
-      "what": "Idaho nonresident general deer and elk tag draw, 2027 season (first application period)",
-      "opens": "2026-12-05",
-      "closes": "2026-12-15",
-      "confirmed": true,
-      "after": "Results in early January 2027.",
-      "url": "https://idfg.idaho.gov/tag/quotas-nonresident"
-    },
-    {
-      "state": "id",
-      "species": [
-        "elk",
-        "deer"
-      ],
-      "who": "Nonresidents",
-      "what": "Idaho nonresident general deer and elk tag draw, 2027 season (second application period, leftover tags)",
-      "opens": "2027-02-05",
-      "closes": "2027-02-15",
-      "confirmed": false,
-      "after": "Expected from the 2026 dates (February 5–15). Check IDFG.",
-      "url": "https://idfg.idaho.gov/tag/quotas-nonresident"
-    },
-    {
-      "state": "wa",
-      "species": [
-        "elk",
-        "deer"
-      ],
-      "who": "Everyone",
-      "what": "Washington multiple-season deer and elk tag drawing",
-      "opens": null,
-      "closes": "2027-03-31",
-      "confirmed": false,
-      "after": "Expected deadline March 31, as in recent years. Check WDFW.",
-      "url": "https://wdfw.wa.gov/hunting/special-hunts"
-    },
-    {
-      "state": "mt",
-      "species": [
-        "elk",
-        "deer"
-      ],
-      "who": "Everyone",
-      "what": "Montana deer and elk permits, and nonresident general deer, elk and big game combination licenses",
-      "opens": "2027-03-01",
-      "closes": "2027-04-01",
-      "confirmed": true,
-      "after": "The April 1 deadline is set by Montana rule (ARM 12.3.601); applications open March 1 when the license year starts. Results in mid-April.",
-      "url": "https://fwp.mt.gov/buyandapply/hunting-licenses/application-drawing-dates"
-    },
-    {
-      "state": "wa",
-      "species": [
-        "elk",
-        "deer"
-      ],
-      "who": "Everyone",
-      "what": "Washington special hunt permit applications (deer, elk and other big game)",
-      "opens": "2027-04-27",
-      "closes": "2027-05-20",
-      "confirmed": false,
-      "after": "Expected: the deadline has fallen between May 19 and May 28 (May 20 in 2026), and draw results come out at the end of June. WDFW sets the dates in the spring pamphlet.",
-      "url": "https://wdfw.wa.gov/hunting/special-hunts"
-    },
-    {
-      "state": "mt",
-      "species": [
-        "elk",
-        "deer"
-      ],
-      "who": "Everyone",
-      "what": "Montana Deer B and Elk B license drawings",
-      "opens": "2027-03-01",
-      "closes": "2027-06-01",
-      "confirmed": true,
-      "after": "June 1 deadline set by Montana rule (ARM 12.3.601). Results in mid-June.",
-      "url": "https://fwp.mt.gov/buyandapply/hunting-licenses/application-drawing-dates"
-    },
-    {
-      "state": "id",
-      "species": [
-        "elk",
-        "deer"
-      ],
-      "who": "Everyone",
-      "what": "Idaho controlled hunt applications for deer, elk and pronghorn",
-      "opens": "2027-05-01",
-      "closes": "2027-06-05",
-      "confirmed": false,
-      "after": "Expected from the 2026 period (May 1 – June 5). Draw results come out in early July. Check IDFG.",
-      "url": "https://idfg.idaho.gov/ifwis/huntplanner/"
-    },
-    {
-      "state": "or",
-      "species": [
-        "elk",
-        "deer"
-      ],
-      "who": "Residents and nonresidents",
-      "what": "Oregon controlled hunt applications (deer, elk and other big game)",
-      "opens": null,
-      "closes": "2027-05-15",
-      "confirmed": true,
-      "after": "ODFW's deadline is May 15 at 11:59 p.m. Pacific every year; draw results by June 12.",
-      "url": "https://myodfw.com/articles/controlled-hunt-navigation"
-    }
-  ]
+ "updated": "2026-12-14",
+ "note": "Edited by hand. Set confirmed to true once the agency publishes the dates for that year.",
+ "items": [
+  {
+   "state": "id",
+   "species": [
+    "elk",
+    "deer"
+   ],
+   "who": "Nonresidents",
+   "what": "Idaho nonresident general deer and elk tag draw, 2027 season (first application period)",
+   "opens": "2026-12-05",
+   "closes": "2026-12-15",
+   "confirmed": true,
+   "after": "Results in early January 2027.",
+   "url": "https://idfg.idaho.gov/tag/quotas-nonresident"
+  },
+  {
+   "state": "id",
+   "species": [
+    "elk",
+    "deer"
+   ],
+   "who": "Nonresidents",
+   "what": "Idaho nonresident general deer and elk tag draw, 2027 season (second application period, leftover tags)",
+   "opens": "2027-02-05",
+   "closes": "2027-02-15",
+   "confirmed": false,
+   "after": "Expected from the 2026 dates (February 5–15). Check IDFG.",
+   "url": "https://idfg.idaho.gov/tag/quotas-nonresident"
+  },
+  {
+   "state": "wa",
+   "species": [
+    "elk",
+    "deer"
+   ],
+   "who": "Everyone",
+   "what": "Washington multiple-season deer and elk tag drawing",
+   "opens": null,
+   "closes": "2027-03-31",
+   "confirmed": false,
+   "after": "Expected deadline March 31, as in recent years. Check WDFW.",
+   "url": "https://wdfw.wa.gov/hunting/special-hunts"
+  },
+  {
+   "state": "mt",
+   "species": [
+    "elk",
+    "deer"
+   ],
+   "who": "Everyone",
+   "what": "Montana deer and elk permits, and nonresident general deer, elk and big game combination licenses",
+   "opens": "2027-03-01",
+   "closes": "2027-04-01",
+   "confirmed": true,
+   "after": "The April 1 deadline is set by Montana rule (ARM 12.3.601); applications open March 1 when the license year starts. Results in mid-April.",
+   "url": "https://fwp.mt.gov/buyandapply/hunting-licenses/application-drawing-dates"
+  },
+  {
+   "state": "wa",
+   "species": [
+    "elk",
+    "deer"
+   ],
+   "who": "Everyone",
+   "what": "Washington special hunt permit applications (deer, elk and other big game)",
+   "opens": "2027-04-27",
+   "closes": "2027-05-20",
+   "confirmed": false,
+   "after": "Expected: the deadline has fallen between May 19 and May 28 (May 20 in 2026), and draw results come out at the end of June. WDFW sets the dates in the spring pamphlet.",
+   "url": "https://wdfw.wa.gov/hunting/special-hunts"
+  },
+  {
+   "state": "mt",
+   "species": [
+    "elk",
+    "deer"
+   ],
+   "who": "Everyone",
+   "what": "Montana Deer B and Elk B license drawings",
+   "opens": "2027-03-01",
+   "closes": "2027-06-01",
+   "confirmed": true,
+   "after": "June 1 deadline set by Montana rule (ARM 12.3.601). Results in mid-June.",
+   "url": "https://fwp.mt.gov/buyandapply/hunting-licenses/application-drawing-dates"
+  },
+  {
+   "state": "id",
+   "species": [
+    "elk",
+    "deer"
+   ],
+   "who": "Everyone",
+   "what": "Idaho controlled hunt applications for deer, elk and pronghorn",
+   "opens": "2027-05-01",
+   "closes": "2027-06-05",
+   "confirmed": false,
+   "after": "Expected from the 2026 period (May 1 – June 5). Draw results come out in early July. Check IDFG.",
+   "url": "https://idfg.idaho.gov/ifwis/huntplanner/"
+  },
+  {
+   "state": "or",
+   "species": [
+    "elk",
+    "deer"
+   ],
+   "who": "Residents and nonresidents",
+   "what": "Oregon controlled hunt applications (deer, elk and other big game)",
+   "opens": null,
+   "closes": "2027-05-15",
+   "confirmed": true,
+   "after": "ODFW's deadline is May 15 at 11:59 p.m. Pacific every year; draw results by June 12.",
+   "url": "https://myodfw.com/articles/controlled-hunt-navigation"
+  },
+  {
+   "state": "wy",
+   "species": [
+    "elk"
+   ],
+   "who": "Nonresidents",
+   "what": "Wyoming nonresident elk: limited quota and region general licenses, 2027 season",
+   "opens": "2027-01-02",
+   "closes": "2027-02-01",
+   "confirmed": false,
+   "after": "Expected: Wyoming rule sets January 31, and WGFD moved it to the next Monday (February 2) in 2026; January 31, 2027 is a Sunday. Applications can be changed or withdrawn until early May, and results come out in late May. Check WGFD.",
+   "url": "https://wgfd.wyo.gov/apply-or-buy"
+  },
+  {
+   "state": "wy",
+   "species": [
+    "elk",
+    "deer"
+   ],
+   "who": "Everyone",
+   "what": "Wyoming resident elk, and resident and nonresident deer (limited quota, and nonresident region general deer)",
+   "opens": "2027-01-02",
+   "closes": "2027-05-31",
+   "confirmed": false,
+   "after": "Expected: Wyoming rule sets May 31 (June 1 in 2026, when May 31 fell on a Sunday). Results in mid-June. Check WGFD.",
+   "url": "https://wgfd.wyo.gov/apply-or-buy"
+  }
+ ]
 }

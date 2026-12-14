@@ -11,7 +11,7 @@ const el = (tag, attrs, ...kids) => {
   for (const c of kids) if (c != null) e.append(c);
   return e;
 };
-const STATES = { id: 'Idaho', mt: 'Montana', or: 'Oregon', wa: 'Washington' };
+const STATES = { id: 'Idaho', mt: 'Montana', or: 'Oregon', wa: 'Washington', wy: 'Wyoming' };
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const day = (iso) => { const [y, m, d] = iso.split('-').map(Number); return { y, m, d, t: MON[m - 1] + ' ' + d }; };
 const range = (a, b) => {

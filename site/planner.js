@@ -86,11 +86,12 @@ const load = async () => {
 // USGS migration herds for this planner (pipeline/migration.py). Optional: the planner works without it.
 const migUrl = dataUrl.replace('.json', '-migration.json');
 const loadMig = () => fetch(migUrl).then((r) => r.ok ? r.json() : null).catch(() => null);
-const landUrl = '/data/land-' + code.slice(0, 2) + '.json';
+const AREAKEY = /^wy-/.test(code) ? code : code.slice(0, 2);   // Wyoming's elk and deer hunt areas are different maps
+const landUrl = '/data/land-' + AREAKEY + '.json';
 const loadLand = () => fetch(landUrl).then((r) => r.ok ? r.json() : null).catch(() => null);
 const loadRec = () => fetch('/data/records-' + code.slice(0, 2) + '.json').then((r) => r.ok ? r.json() : null).catch(() => null);
 // Wildfire history by unit (pipeline/fire.py). Optional, like the others.
-const loadFire = () => fetch('/data/fire-' + code.slice(0, 2) + '.json').then((r) => r.ok ? r.json() : null).catch(() => null);
+const loadFire = () => fetch('/data/fire-' + AREAKEY + '.json').then((r) => r.ok ? r.json() : null).catch(() => null);
 Promise.all([load(), loadMig(), loadLand(), loadRec(), loadFire()]).then(([S, M, LND, REC, FI]) => { S.mig = M; S.land = LND; S.rec = REC; S.fire = FI; start(S); }).catch((e) => {
   console.error(e);
   if (status) { status.textContent = 'Couldn’t load the harvest data. Reload the page to try again.'; status.classList.add('ep-err'); }
@@ -109,6 +110,8 @@ function start(S) {
   const resTag = (r, t) => r['draw_' + t] == null ? 'No ' + t + ' tag' : cappedFor(r.capped, t) ? 'OTC, capped' : 'OTC';
   const LAST = C.lastYear, FIRST = C.firstYear;
   const W_YEARS = { '1': [LAST], '5': d3.range(LAST - 4, LAST + 1), '10': d3.range(LAST - 9, LAST + 1), '20': d3.range(LAST - 19, LAST + 1) };
+  // Windows longer than the data on hand would just repeat the shorter one (Wyoming's reports start in 2020).
+  const WINOPTS = [['1', LAST + ' only'], ['5', '5 years'], ['10', '10 years'], ['20', '20 years']].filter(([k]) => LAST - C.firstYear + 1 >= 10 || +k <= 5);
   const W_SHORT = { '1': String(LAST), '5': (LAST - 4) + '–' + LAST, '10': (LAST - 9) + '–' + LAST, '20': (LAST - 19) + '–' + LAST };
   const MNAME = Object.fromEntries(C.weapons.map((w) => [w.key, w.name]));
   // State land (pipeline/land.py): public land becomes federal + state, with both kept for the columns.
@@ -120,7 +123,7 @@ function start(S) {
     u.publicShare = l.all; u.stateShare = l.state; u.trustShare = l.trust; u.wildShare = l.wildlife;
     if (l.ay) u.accessYes = l.ay;
   });
-  const AG = { Idaho: { trust: 'Idaho Department of Lands endowment land', fw: 'IDFG' }, Washington: { trust: 'Washington DNR land', fw: 'WDFW' }, Montana: { trust: 'Montana DNRC trust land', fw: 'FWP' }, Oregon: { trust: 'Oregon Department of State Lands land', fw: 'ODFW' } }[C.name] || { trust: 'state trust land', fw: 'state wildlife agency' };
+  const AG = { Idaho: { trust: 'Idaho Department of Lands endowment land', fw: 'IDFG' }, Washington: { trust: 'Washington DNR land', fw: 'WDFW' }, Montana: { trust: 'Montana DNRC trust land', fw: 'FWP' }, Oregon: { trust: 'Oregon Department of State Lands land', fw: 'ODFW' }, Wyoming: { trust: 'Wyoming state trust land', fw: 'WGFD' } }[C.name] || { trust: 'state trust land', fw: 'state wildlife agency' };
   if (LAND) C.notes = C.notes.map(([b, t]) => b === 'Public land' ? [b, 'is the share of each ' + C.unitWord + ' that is federal land open to hunting (Forest Service, BLM, Bureau of Reclamation, Fish and Wildlife Service; Esri USA Federal Lands) or state land: state trust land (' + AG.trust + ') and ' + AG.fw + ' land, ' + (C.name === 'Montana' ? 'from BLM\'s Surface Management Agency layer (all state land) and the USGS Protected Areas Database (FWP land).' : 'from the USGS Protected Areas Database (PAD-US 4.1), leaving out land it marks closed to the public and state parks.') + ' Overlaps count once. The Federal land and State land columns split it. Some public parcels have no legal access, and some state land has its own rules or closures.'] : [b, t]);
   const unitInfo = new Map(S.units.map((u) => [u.unit, u]));
   // Record-book counties (pipeline/records.py) and the top 10% of units for trophy share over 10 seasons,
@@ -131,6 +134,8 @@ function start(S) {
   const FB = FIRE ? FIRE.bands : null;   // {fresh: [from, to], forage: [...], older: [...]}
   const fspan = (k) => FB[k][0] + '–' + FB[k][1];
   const TROPHY10 = new Map();
+  // Some agencies (Wyoming's) report no antler points: then there's nothing to rank trophies by.
+  const HAS6 = S.harvest.rows.some((a) => a[S.harvest.cols.indexOf('sixPct')] != null);
   {
     const last = C.lastYear, by = new Map();
     for (const a of S.harvest.rows) {
@@ -160,7 +165,7 @@ function start(S) {
   const hasCapped = S.zones.some((z) => z.capped);
   const hasNrTags = S.zones.some((z) => z.nrTags != null);
   const lu = U === U.toUpperCase() ? U : U.toLowerCase();
-  const where_ = (r) => (DRAW ? [r.zone] : [r.area, (r.zone || '').split(' ')[0]]).filter(Boolean).join(', ');
+  const where_ = (r) => (DRAW ? [r.zone] : [r.area, /^Region /.test(r.zone || '') ? r.zone : (r.zone || '').split(' ')[0]]).filter(Boolean).join(', ');
   const uname = (u) => U + ' ' + u + (unitInfo.get(u) && unitInfo.get(u).name ? ' ' + unitInfo.get(u).name : '');
   const cap = (s) => s[0].toUpperCase() + s.slice(1);
   // Species wording: elk by default; deer and others set these in their config.
@@ -172,6 +177,7 @@ function start(S) {
   const huntItem = (h) => ({ k: 'h', code, id: String(h.num), label: 'Hunt ' + h.num + ' ' + h.name, state: C.name, species: SPNAME, path: '/' + C.state + '/' + SP.key + '/#h=d' });
   // Migration habitat from the USGS Corridor Mapping Team, when the file is there.
   const MIG = S.mig && S.mig.units && S.mig.herds && S.mig.herds.length ? S.mig : null;
+  const MIGBY = () => (MIG && MIG.herds.some((h) => h.source) ? 'USGS and WGFD' : 'USGS');
   const migOf = (u) => (MIG && MIG.units[u]) || null;
   const migPct = (v) => v == null ? '—' : v <= 0 ? '—' : v < 0.005 ? '<1%' : d3.format('.0%')(v);
   const herdName = (h) => h.name + (h.homes && h.homes.length && !h.homes.includes(C.name) ? ' (' + h.homes.join('–') + ')' : '');
@@ -211,6 +217,7 @@ function start(S) {
     if (EP.sort === 'hunters' && EP.dir !== 'asc') EP.sort = 'quiet';
     if (EP.zsort === 'six') EP.zsort = 'success';
     EP.mig = '';   // migration is shown on the map, not used as a filter
+    if (!WINOPTS.some(([k]) => k === EP.win)) EP.win = '5';
     if (EP.mode !== 'd') EP.mode = 'g';
   } catch (e) { /* ignore a bad hash */ }
   const saveHash = () => {
@@ -330,12 +337,12 @@ function start(S) {
   const PRI = [
     { k: 'd', t: 'Easy draw', ok: () => ODDS(), v: (r) => r['draw_' + EP.tag] },
     { k: 's', t: 'High success', ok: () => true, v: (r) => r.success },
-    { k: 't', t: 'Big ' + SP.males, ok: () => true, v: (r) => r.sixSucc },
+    { k: 't', t: 'Big ' + SP.males, ok: () => HAS6, v: (r) => r.sixSucc },
     { k: 'q', t: 'Low pressure', ok: () => true, v: (r) => r.pubDensity == null ? null : -r.pubDensity },
     { k: 'p', t: 'Public land', ok: () => true, v: (r) => r.publicShare },
     { k: 'b', t: 'Recent burns', ok: () => !!FIRE, v: (r) => fireOf(r.unit).forage },
   ];
-  const priDefault = () => ODDS() ? 'dst' : 'stq';
+  const priDefault = () => HAS6 ? (ODDS() ? 'dst' : 'stq') : (ODDS() ? 'dsq' : 'sqp');
   const priOn = () => { const p = PRI.filter((x) => x.ok() && (EP.pri || priDefault()).includes(x.k)); return p.length ? p : PRI.filter((x) => x.ok() && priDefault().includes(x.k)); };
   const RELIABLE = 25;   // hunters a year; below this a few lucky hunters can top any rate
   function scoreRows(rows) {
@@ -422,6 +429,7 @@ function start(S) {
   const priBox = el('div', { class: 'ep-pri', role: 'group', 'aria-label': 'Your priorities' });
   const fillSort = () => {
     sortOpts = ODDS() ? ['fit', 'combo', 'success', 'sixSucc', 'trophy10', 'draw', 'quiet', 'publicShare'] : DRAW ? ['fit', 'success', 'sixSucc', 'trophy10', 'quiet', 'publicShare'] : ['fit', 'success', 'bullSucc', 'sixSucc', 'trophy10', 'quiet', 'publicShare'];
+    if (!HAS6) sortOpts = sortOpts.filter((k) => !/^(six|trophy10)/.test(k));
     sortSel.replaceChildren(...sortOpts.map((k) => el('option', { value: k, text: SLABEL[k] || label(k) })));
     sortSel.value = sortOpts.includes(EP.sort) ? EP.sort : '';
     if (!sortSel.value) sortSel.selectedIndex = -1;
@@ -453,7 +461,7 @@ function start(S) {
   [zoneSel, maxSel].forEach((x) => x.addEventListener('change', moreCount));
   root.append(el('div', { class: 'ep-controls' },
     ctl(C.methodWord || 'Weapon', seg('method', C.weapons.map((w) => [w.key, w.label]), EP.method, C.methodWord || 'Weapon')),
-    ctl('Averaging window', seg('win', [['1', LAST + ' only'], ['5', '5 years'], ['10', '10 years'], ['20', '20 years']], EP.win, 'Averaging window')),
+    ctl('Averaging window', seg('win', WINOPTS, EP.win, 'Averaging window')),
     NOTAG ? null : C.residency ? el('div', { class: 'ep-stack' }, tagLbl = ctl(C.tagLabel, seg('tag', tagOpts, EP.tag, C.tagLabel)), resSwitch()) : ctl(C.tagLabel, seg('tag', tagOpts, EP.tag, C.tagLabel)),
     el('div', { class: 'ep-rankby' }, ctl('Rank ' + Us + ' by', sortSel), priBox), pubLbl, moreBox));
   const intro = el('p', { class: 'ep-note', text: C.intro });
@@ -474,7 +482,7 @@ function start(S) {
 
   const card = (title, cap, body) => el('section', { class: 'ep-card' }, title, el('p', { class: 'ep-cap', text: cap }), body);
   const mapTitle = el('h2'), mapBox = el('div', { class: 'ep-map' });
-  root.append(card(mapTitle, 'Each ' + lu + ' is shaded by the score you\'re ranking by: ' + SHADE + ' green is better. ' + (SHADE === 'lighter' ? 'Unshaded' : 'Gray') + ' ' + Us + ' are filtered out or have no data for this weapon. The color scale is set by ' + Us + ' with 25+ hunters a year, so tiny ' + Us + ' with a lucky year don\'t wash out the rest. Orange outlines mark the top 5 (among ' + Us + ' with 25+ hunters a year). Red stripes mark ' + Us + ' under your public-land flag.' + (S.split ? ' The thin dark line marks the ' + C.tagOptions.join(' / ') + (C.areaColumn ? ' split.' : ' tag split.') : '') + ' ' + cap(U) + ' numbers are labeled where they fit; the smallest ' + Us + ' may go unlabeled. Point at a ' + lu + ' for its numbers; tap one to open its page.' + (MIG ? ' Blue dots mark ' + Us + ' with USGS-mapped ' + MIG.species + ' winter range or migration corridors. Open a ' + lu + ' page to see the herds and the migration layer.' : ''), mapBox));
+  root.append(card(mapTitle, 'Each ' + lu + ' is shaded by the score you\'re ranking by: ' + SHADE + ' green is better. ' + (SHADE === 'lighter' ? 'Unshaded' : 'Gray') + ' ' + Us + ' are filtered out or have no data for this weapon. The color scale is set by ' + Us + ' with 25+ hunters a year, so tiny ' + Us + ' with a lucky year don\'t wash out the rest. Orange outlines mark the top 5 (among ' + Us + ' with 25+ hunters a year). Red stripes mark ' + Us + ' under your public-land flag.' + (S.split ? ' The thin dark line marks the ' + C.tagOptions.join(' / ') + (C.areaColumn ? ' split.' : ' tag split.') : '') + ' ' + cap(U) + ' numbers are labeled where they fit; the smallest ' + Us + ' may go unlabeled. Point at a ' + lu + ' for its numbers; tap one to open its page.' + (MIG ? ' Blue dots mark ' + Us + ' with ' + MIGBY() + '-mapped ' + MIG.species + ' winter range or migration corridors. Open a ' + lu + ' page to see the herds and the migration layer.' : ''), mapBox));
   const scatBox = el('div', { class: 'ep-chart' });
   const scatTitle = el('h2');
   const scatCap = el('p', { class: 'ep-cap' });
@@ -522,9 +530,9 @@ function start(S) {
     ODDS() && { f: 'combo', t: 'Draw × success (' + EP.tag + ')', v: (r) => pct(r['combo_' + EP.tag], '.1%') },
     { f: 'success', t: 'Success', v: (r) => pct(r.success, '.1%') },
     !DRAW && { f: 'bullSucc', t: MALES + ' per hunter', v: (r) => pct(r.bullSucc, '.1%') },
-    { f: 'sixSucc', t: TROPHY_M + ' per hunter', v: (r) => pct(r.sixSucc, '.1%') },
+    HAS6 && { f: 'sixSucc', t: TROPHY_M + ' per hunter', v: (r) => pct(r.sixSucc, '.1%') },
     { f: 'cowShare', t: FEMALES + ' in harvest', flag: 'cow' },
-    { f: 'trophy10', t: SP.trophy + ' ' + SP.males + ', 10 yr', v: (r) => r.trophy10 == null ? '—' : (TROPHY10.get(r.unit).top ? '🏆 ' : '') + pct(r.trophy10) + (RECU[r.unit] ? ' 📖' : '') },
+    HAS6 && { f: 'trophy10', t: SP.trophy + ' ' + SP.males + ', 10 yr', v: (r) => r.trophy10 == null ? '—' : (TROPHY10.get(r.unit).top ? '🏆 ' : '') + pct(r.trophy10) + (RECU[r.unit] ? ' 📖' : '') },
     { f: 'publicShare', t: 'Public land', flag: 'pub' },
     LAND && { f: 'fedShare', t: 'Federal land', v: (r) => pct(r.fedShare) },
     LAND && { f: 'stateShare', t: 'State land', v: (r) => pct(r.stateShare) },
@@ -547,7 +555,7 @@ function start(S) {
     { f: 'success', t: 'Success', v: (r) => pct(r.success, '.1%') },
     ...(DRAW ? C.tagOptions.map((t) => ODDS() ? ({ f: 'draw_' + t, t: 'Draw odds (' + t + ')', v: (r) => r['draw_' + t] == null ? 'No ' + t + ' tag' : pct(r['draw_' + t]) }) : ({ f: 'draw_' + t, t: t + ' tag (resident)', l: L, v: (r) => resTag(r, t) })) : []),
     !DRAW && { f: 'bullSucc', t: MALES + ' per hunter', v: (r) => pct(r.bullSucc, '.1%') },
-    { f: 'sixSucc', t: TROPHY_M + ' per hunter', v: (r) => pct(r.sixSucc, '.1%') },
+    HAS6 && { f: 'sixSucc', t: TROPHY_M + ' per hunter', v: (r) => pct(r.sixSucc, '.1%') },
     { f: 'cowShare', t: FEMALES + ' in harvest', flag: 'cow' },
     { f: 'publicShare', t: 'Public land', flag: 'pub' },
     hasDays && { f: 'daysPer', t: 'Days per ' + SP.singular, v: (r) => fmt('daysPer', r.daysPer) },
@@ -747,7 +755,7 @@ function start(S) {
       kSel.textContent = U + ' ' + r.unit + ' · ' + pct(r.success, '.1%');
       kSelA.href = unitHref(r.unit); kSelA.textContent = 'Open the ' + U + ' ' + r.unit + ' page';
       kSelS.textContent = (DRAW ? [r.zone, ODDS() ? pct(r['draw_' + EP.tag]) + ' ' + EP.tag + ' draw' : resTag(r, EP.tag)] : [r.name, hasLegal ? (r.legal || 'no ' + C.regYear + ' season') : ''])
-        .concat([pct(r.sixSucc, '.1%') + ' ' + TROPHY_LC + ' per hunter', comma(r.hunters) + ' hunters/yr']).filter(Boolean).join(' · ');
+        .concat([HAS6 ? pct(r.sixSucc, '.1%') + ' ' + TROPHY_LC + ' per hunter' : pct(r.bullSucc, '.1%') + ' ' + SP.males + ' per hunter', comma(r.hunters) + ' hunters/yr']).filter(Boolean).join(' · ');
     } else { kSel.textContent = U + ' ' + EP.sel + ': no ' + M + ' data'; kSelS.textContent = '—'; }
 
     const n = shown().length;
@@ -902,7 +910,7 @@ function start(S) {
     let ky = ly - 22;
     if (MIG && keyRows - (nDraw ? 1 : 0) > 0) {
       svg.append('circle').attr('cx', lx + 9).attr('cy', ky + 6).attr('r', 4).style('fill', 'var(--mig)').style('stroke', '#fff');
-      svg.append('text').attr('x', lx + 24).attr('y', ky + 10).text(W >= 520 ? cap(MIG.species) + ' migration habitat (USGS winter range or corridors)' : cap(MIG.species) + ' migration habitat (USGS)');
+      svg.append('text').attr('x', lx + 24).attr('y', ky + 10).text(W >= 520 ? cap(MIG.species) + ' migration habitat (' + MIGBY() + ' winter range or corridors)' : cap(MIG.species) + ' migration habitat (' + MIGBY() + ')');
       ky -= 22;
     }
     if (nDraw) {
@@ -980,7 +988,8 @@ function start(S) {
     });
     const ref = new Map(years.map((y) => [y, stateYear.get(EP.method + '|' + y)]).filter(([, s]) => s && s.hunters).map(([y, s]) => [y, s.harvest / s.hunters]));
     const W = Math.max(280, trendBox.clientWidth), PH = 150, gap = 52, BH = 54, m = { t: 22, r: 16, b: 26, l: 44 };
-    const H = m.t + PH + gap + PH + gap + BH + m.b;
+    const P2 = HAS6 ? PH + gap : 0;   // the trophy panel, when the agency reports antler points
+    const H = m.t + PH + gap + P2 + BH + m.b;
     const x = d3.scalePoint().domain(years).range([m.l, W - m.r]).padding(0.3);
     const svg = d3.select(trendBox).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H).attr('role', 'img')
       .attr('aria-label', `${uname(EP.sel)}: ${MNAME[EP.method]} success, share of ' + SP.males + ' with ' + SP.trophyPts + ' and hunters each year, ${FIRST} to ${LAST}, with three-season averages.`);
@@ -1007,8 +1016,8 @@ function start(S) {
       if (last && W >= 420) svg.append('text').attr('x', x(last.year)).attr('y', y(last[k]) - 9).attr('text-anchor', 'end').style('fill', 'var(--color-fg)').text(d3.format('.0%')(last[k]));
     };
     panel(m.t, 'success', W < 640 ? 'Success (dashed = statewide)' : 'Success: dots = each season, line = 3-season average, dashed = statewide', 'var(--series-1)', 0.1, ref);
-    panel(m.t + PH + gap, 'sixShare', W < 640 ? MALES + ' with ' + SP.trophy + ' points' : MALES + ' with ' + SP.trophy + ' points: dots = seasons with 10+ ' + SP.males + ', line = 3-season average', 'var(--series-2)', 0.3);
-    const bt = m.t + PH + gap + PH + gap;
+    if (HAS6) panel(m.t + PH + gap, 'sixShare', W < 640 ? MALES + ' with ' + SP.trophy + ' points' : MALES + ' with ' + SP.trophy + ' points: dots = seasons with 10+ ' + SP.males + ', line = 3-season average', 'var(--series-2)', 0.3);
+    const bt = m.t + PH + gap + P2;
     const hb = d3.scaleLinear().domain([0, d3.max(all, (d) => d.hunters) || 1]).nice().range([bt + BH, bt]);
     svg.append('text').attr('x', m.l).attr('y', bt - 8).style('fill', 'var(--color-fg)').text('Hunters each season');
     svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(hb).ticks(2).tickFormat(d3.format('~s')).tickSize(-(W - m.l - m.r)))
@@ -1059,9 +1068,9 @@ function start(S) {
       el('header', { class: 'band' }, el('p', { class: 'ep-crumb' }, el('a', { href: '/', text: 'Big Game Planner' }), ' / ', U_.back, slLink()), U_.title, U_.star = el('div', { class: 'ep-starrow' }), U_.tabs, U_.sub, U_.flags = el('div', { class: 'ep-flags' })),
       el('div', { class: 'ep-controls' },
         ctl(C.methodWord || 'Weapon', seg('method', C.weapons.map((w) => [w.key, w.label]), EP.method, C.methodWord || 'Weapon')),
-        ctl('Averaging window', seg('win', [['1', LAST + ' only'], ['5', '5 years'], ['10', '10 years'], ['20', '20 years']], EP.win, 'Averaging window'))),
+        ctl('Averaging window', seg('win', WINOPTS, EP.win, 'Averaging window'))),
       U_.kpis = el('div', { class: 'ep-kpis' }),
-      el('section', { class: 'ep-card' }, U_.mapTitle = el('h2'), el('p', { class: 'ep-cap', text: window.L ? 'The ' + lu + ' is outlined in orange; neighboring ' + Us + ' in white. Drag to pan, pinch or use + and − to zoom, and click a neighbor to open its page. Use the layer button at the top right to switch to topo or turn on public land by agency (BLM data; state and private land show uncolored). Satellite photos are USGS aerial imagery.' + (MIG ? ' The migration layer (same button) shows USGS-mapped ' + MIG.species + ' winter range, migration corridors and stopovers.' : '') + (FIRE ? ' The wildfire layer shows fires since ' + FIRE.first + ', colored by age.' : '') + ' ' + cap(U) + ' lines are simplified, so check exact boundaries in the regulations.' : 'The ' + lu + ' is outlined in orange. Neighboring ' + Us + ' are shaded by success for the same weapon and window, ' + SHADE + ' green being better. Tap a neighbor to open its page.' }), U_.map = el('div', { class: 'ep-map ep-umap' }), U_.dl = el('p', { class: 'ep-dlrow' })),
+      el('section', { class: 'ep-card' }, U_.mapTitle = el('h2'), el('p', { class: 'ep-cap', text: window.L ? 'The ' + lu + ' is outlined in orange; neighboring ' + Us + ' in white. Drag to pan, pinch or use + and − to zoom, and click a neighbor to open its page. Use the layer button at the top right to switch to topo or turn on public land by agency (BLM data; state and private land show uncolored). Satellite photos are USGS aerial imagery.' + (MIG ? ' The migration layer (same button) shows ' + MIGBY() + '-mapped ' + MIG.species + ' winter range, migration corridors and stopovers.' : '') + (FIRE ? ' The wildfire layer shows fires since ' + FIRE.first + ', colored by age.' : '') + ' ' + cap(U) + ' lines are simplified, so check exact boundaries in the regulations.' : 'The ' + lu + ' is outlined in orange. Neighboring ' + Us + ' are shaded by success for the same weapon and window, ' + SHADE + ' green being better. Tap a neighbor to open its page.' }), U_.map = el('div', { class: 'ep-map ep-umap' }), U_.dl = el('p', { class: 'ep-dlrow' })),
       MIG ? (U_.mig = el('section', { class: 'ep-card ep-migcard' })) : null,
       FIRE ? (U_.fire = el('section', { class: 'ep-card' })) : null,
       LAND && LAND.accessYes ? (U_.access = el('section', { class: 'ep-card' })) : null,
@@ -1074,7 +1083,7 @@ function start(S) {
       if (!st || st.species.length < 2) return;
       U_.tabs.replaceChildren(...st.species.map((x) => x.key === SP.key
         ? el('span', { class: 'on', 'aria-current': 'page', text: x.name })
-        : el('a', { href: x.path + 'unit/#u=' + encodeURIComponent(EP.sel), text: x.name })));
+        : el('a', { href: AREAKEY === code ? x.path : x.path + 'unit/#u=' + encodeURIComponent(EP.sel), text: x.name })));   // Wyoming: elk and deer areas differ, so go to the planner
     }).catch(() => {});
     window.addEventListener('hashchange', () => {
       try { const h = new URLSearchParams(location.hash.slice(1)); if (h.get('u') && h.get('u') !== EP.sel) { EP.sel = h.get('u'); redraw(); } } catch (e) { /* ignore */ }
@@ -1102,7 +1111,7 @@ function start(S) {
       dlBtn('KML (onX, Google Earth)', () => saveFile(fname + '.kml', kmlOf(uname(EP.sel), feat0.geometry), 'application/vnd.google-earth.kml+xml')), ' ',
       dlBtn('GPX (GPS units)', () => saveFile(fname + '.gpx', gpxOf(uname(EP.sel), feat0.geometry), 'application/gpx+xml')),
       el('span', { class: 'ep-sub', text: ' Simplified outline: check the agency map for exact boundaries.' })] : []));
-    if (U_.tabs.querySelector('a')) U_.tabs.querySelectorAll('a').forEach((a) => { a.href = a.href.split('#')[0] + '#u=' + encodeURIComponent(EP.sel); });
+    if (AREAKEY !== code && U_.tabs.querySelector('a')) U_.tabs.querySelectorAll('a').forEach((a) => { a.href = a.href.split('#')[0] + '#u=' + encodeURIComponent(EP.sel); });
 
     // KPI cards
     const card = (lbl, big, sub, hot) => el('div', { class: 'ep-card' }, el('p', { class: 'ep-kl', text: lbl }), el('div', { class: 'ep-big', text: big }), el('div', { class: 'ep-sub', text: sub }));
@@ -1111,7 +1120,7 @@ function start(S) {
       !r && drawOnly(EP.sel) ? (() => { const x = drawOnlyStats(EP.sel, EP.method); const c = card((REGS.drawWord || 'Draw hunt') + 's only' + (x.used ? ', ' + x.year : ''), x.used ? pct(x.success, '.1%') : '—', drawOnlyLine(EP.sel) + ' See the ' + (REGS.drawWord || 'draw hunt').toLowerCase() + 's below.'); c.classList.add('ep-drawonly'); return c; })()
         : card('Success, ' + M + ', ' + W_SHORT[EP.win], r ? pct(r.success, '.1%') : '—', r ? rankText(rankOf(r, 'success')) + (st != null ? '. Statewide ' + pct(st, '.1%') + '.' : '') : 'No ' + M + ' reports in this window.'),
       oddsCard(info),
-      card(TROPHY_M + ' per hunter', r ? pct(r.sixSucc, '.1%') : '—', r ? rankText(rankOf(r, 'sixSucc')) : '—'),
+      HAS6 ? card(TROPHY_M + ' per hunter', r ? pct(r.sixSucc, '.1%') : '—', r ? rankText(rankOf(r, 'sixSucc')) : '—') : card(MALES + ' per hunter', r ? pct(r.bullSucc, '.1%') : '—', r ? rankText(rankOf(r, 'bullSucc')) : '—'),
       card('Hunters per year', r ? comma(r.hunters) : '—', r ? (r.density != null ? d3.format(r.density < 1 ? '.2f' : '.1f')(r.density) + ' per sq mi' + (info.publicShare ? ' (' + d3.format(r.density / info.publicShare < 1 ? '.2f' : '.1f')(r.density / info.publicShare) + ' per sq mi of public land)' : '') + '. ' : '') + (r.elk >= 100 ? comma(Math.round(r.elk)) : fmt('elk', r.elk)) + ' ' + SP.plural + ' taken a year' + (r.daysPer != null ? ', ' + fmt('daysPer', r.daysPer) + ' days per ' + SP.singular : '') : '—'),
       card('Public land', pct(info.publicShare), (info.stateShare != null ? pct(info.fedShare) + ' federal, ' + pct(info.stateShare) + ' state (' + pct(info.trustShare) + ' trust land, ' + pct(info.wildShare) + ' ' + AG.fw + ').' : 'Federal land open to hunting.') + (pubFlag(info.publicShare) ? ' Under your ' + EP.pub + '% flag.' : '')));
     safe(() => unitCardDetails(r, info));
@@ -1127,7 +1136,7 @@ function start(S) {
 
     // every weapon, this window
     U_.wcap.textContent = 'Each weapon\'s general season in this ' + lu + ', ' + (EP.win === '1' ? LAST : W_SHORT[EP.win] + ' average') + '. Rank is among ' + Us + ' with 25+ hunters a year for that weapon.';
-    const cols = [['Weapon', null], ['Success', 'success', '.1%'], ['Rank', null], [MALES + ' per hunter', 'bullSucc', '.1%'], [TROPHY_M + ' per hunter', 'sixSucc', '.1%'],
+    const cols = [['Weapon', null], ['Success', 'success', '.1%'], ['Rank', null], [MALES + ' per hunter', 'bullSucc', '.1%'], ...(HAS6 ? [[TROPHY_M + ' per hunter', 'sixSucc', '.1%']] : []),
       [FEMALES + ' in harvest', 'cowShare'], ...(hasDays ? [['Days per ' + SP.singular, 'daysPer']] : []), ['Hunters/yr', 'hunters'], [cap(SP.plural) + '/yr', 'elk']];
     const head = el('tr', {}, ...cols.map((c, i) => el('th', { class: i === 0 ? 'l' : null, text: c[0] })));
     const body = el('tbody', {}, ...C.weapons.map((w) => {
@@ -1379,6 +1388,7 @@ function start(S) {
       else body.append(el('p', { class: 'ep-cap', text: (EP.win === '1' ? 'Latest season shown; pick 5, 10 or 20 years above to pool more. ' : 'Odds and success are pooled over each hunt\'s last ' + EP.win + ' seasons on record (pick the window above); the newest draw\'s point classes are shown where the agency publishes them. ') + (R.agency === 'WDFW'
         ? 'Draw odds are the ' + WSPAN() + ' permits ÷ applications for the same hunt. Washington\'s draw is weighted by your points, so your own odds can be well above or below that. Success is the share of permit holders who reported a kill.'
         : R.agency === 'FWP' ? 'Draw odds are applicants who drew in FWP\'s ' + R.year + ' drawing, overall and for nonresidents. Under each hunt: the share who drew at each bonus-point level (residents), from FWP\'s detailed bonus-point statistics.'
+        : R.agency === 'WGFD' ? 'Draw odds are first-choice applicants who drew in WGFD\'s ' + R.year + ' draw: residents draw at random, nonresidents get 75% of licenses by preference points and 25% at random. Odds by points are estimates that add the random share. Special (higher fee) nonresident licenses are drawn separately and noted under the hunt. Success is from the ' + (R.harvestYear || R.year) + ' harvest survey, by license type.'
         : R.agency === 'ODFW' ? 'Draw odds are first-choice applicants who drew in ODFW\'s ' + R.year + ' draw, overall and for residents and nonresidents. Odds by preference points are estimates: ODFW gives 75% of tags by points and the rest by random draw. Success is from the ' + (R.harvestYear || R.year) + ' season\'s mandatory harvest reports.'
         : 'Draw odds are first-choice applicants who drew in the ' + R.year + ' draw, overall and for residents and nonresidents. Success is from the ' + (R.year - 1) + ' season.') }));
       const UPTS = hunts.some((h) => h.last && h.last.p4 != null);
@@ -1541,7 +1551,7 @@ function start(S) {
   }
   // The fire perimeters for the satellite map, loaded once when a unit page opens.
   let fireMapP = null;
-  const fireMap = () => fireMapP || (fireMapP = fetch('/data/fire-' + code.slice(0, 2) + '-map.json').then((r) => r.ok ? r.json() : null).catch(() => null));
+  const fireMap = () => fireMapP || (fireMapP = fetch('/data/fire-' + AREAKEY + '-map.json').then((r) => r.ok ? r.json() : null).catch(() => null));
   function addFireLayer(LF, map, ctl) {
     fireMap().then((gj) => {
       if (!gj || !gj.features || !LM || LM.map !== map) return;
@@ -1566,11 +1576,11 @@ function start(S) {
   // Migration section: USGS-mapped herds that use this unit.
   function drawMigration() {
     const m = migOf(EP.sel), spn = MIG.species, n = MIG.herds.length;
-    const vol = (h) => el('a', { href: h.url, target: '_blank', rel: 'noopener', text: 'USGS vol. ' + h.volume });
+    const vol = (h) => el('a', { href: h.url, target: '_blank', rel: 'noopener', text: h.source ? h.source + ' designated corridor' : 'USGS vol. ' + h.volume });
     const about = el('p', { class: 'ep-cap', text: 'Winter range is where collared ' + spn + ' spent the winter; corridors are the paths they took between summer and winter range (shaded low, medium and high use by the share of animals); stopovers are places they lingered to feed along the way. These maps come from GPS collars on particular herds, and only ' + n + ' ' + spn + ' herd' + (n === 1 ? '' : 's') + ' in or next to ' + C.name + ' have been mapped so far, so a ' + lu + ' with no herd listed can still hold migrating or wintering ' + SP.plural + '. Winter range often has seasonal closures: check the regulations and the land manager.' });
     if (!m) {
       U_.mig.replaceChildren(el('h2', { text: 'Migration' }),
-        el('p', { text: 'None of the ' + n + ' USGS-mapped ' + spn + ' herds in ' + C.name + ' (' + MIG.herds.map((h) => h.name).join(', ') + ') use this ' + lu + '.' }), about);
+        el('p', { text: 'None of the ' + n + ' ' + MIGBY() + '-mapped ' + spn + ' herds in ' + C.name + ' (' + MIG.herds.map((h) => h.name).join(', ') + ') use this ' + lu + '.' }), about);
       return;
     }
     const lead = [migPct(m.wc) + ' of this ' + lu + ' is mapped ' + spn + ' winter range or migration corridor'];
@@ -1609,10 +1619,10 @@ function start(S) {
       const legend = LF.control({ position: 'bottomright' });
       legend.onAdd = () => {
         const d = LF.DomUtil.create('div', 'ep-miglegend');
-        d.innerHTML = '<b>' + cap(MIG.species) + ' migration (USGS)</b>' + ['winter', 3, 2, 1, 'stopover'].map((k) => '<span><i style="background:' + MIG_COL[k] + '"></i>' + cap(MIG_NAME[k]) + '</span>').join('');
+        d.innerHTML = '<b>' + cap(MIG.species) + ' migration (' + MIGBY() + ')</b>' + ['winter', 3, 2, 1, 'stopover'].map((k) => '<span><i style="background:' + MIG_COL[k] + '"></i>' + cap(MIG_NAME[k]) + '</span>').join('');
         return d;
       };
-      const label = cap(MIG.species) + ' migration: winter range, corridors, stopovers (USGS)';
+      const label = cap(MIG.species) + ' migration: winter range, corridors, stopovers (' + MIGBY() + ')';
       ctl.addOverlay(lay, label);
       map.on('overlayadd', (e) => { if (e.layer === lay) legend.addTo(map); });
       map.on('overlayremove', (e) => { if (e.layer === lay) legend.remove(); });
@@ -1820,6 +1830,7 @@ function start(S) {
       el('p', { class: 'ep-note', text: R.agency === 'WDFW'
         ? 'Washington\'s special permits are drawn each spring, and you apply by hunt number. Draw odds here are permits ÷ applications for the same hunt, so they show how crowded a hunt is, not your own chance: the draw is weighted by your points. Success is the share of permit holders who reported a kill. Odds × success is a rough chance of drawing and then filling the tag.' + (PTS ? ' 4+ pt and 5+ pt bucks are shares of the bucks permit holders reported taking in ' + (R.year - 1) + ', in WDFW\'s harvest-report point classes (1, 2, 3, 4 and 5+ points; 4+ counts the 4 and 5+ classes). Many hunts took only a few bucks, so one buck swings these a lot.' : '')
         : R.agency === 'FWP' ? 'Montana\'s deer and elk permits are drawn in April and B licenses in June; you apply by permit number. Draw odds are the share of applicants who drew in FWP\'s ' + R.year + ' drawing. Enter your bonus points to see the share who drew at your level (where no one applied with exactly your points, the nearest lower level is used). B licenses are antlerless. Permit seasons and legal animals vary: check FWP\'s regulations.'
+        : R.agency === 'WGFD' ? 'Wyoming\'s limited quota licenses are drawn by hunt area and license type (Area 7 Type 1, say); Region licenses are the nonresident general licenses. Nonresident elk is drawn in May, deer and the resident draws in June. Draw odds are the share of first-choice applicants who drew in WGFD\'s ' + R.year + ' draw (older years for licenses that weren\'t offered in it). Enter your nonresident preference points to see estimated odds at your level: 75% of licenses go by points and 25% at random, which is spread evenly here. Special (higher fee) licenses have their own odds, noted under each hunt. Success is from WGFD\'s ' + (R.harvestYear || R.year) + ' harvest survey. Odds × success is a rough chance of drawing and then filling the license.'
         : R.agency === 'ODFW' ? 'Oregon\'s controlled hunts are drawn in June (apply by May 15), and you apply by hunt number. Draw odds are the share of first-choice applicants who drew in ODFW\'s ' + R.year + ' draw (older years for hunts that weren\'t offered in it). Enter your preference points to see estimated odds at your level: ODFW gives 75% of tags to the applicants with the most points and the other 25% by random draw, which is spread evenly here. Success is from ' + (R.harvestYear || R.year) + ' mandatory harvest reports. Odds × success is a rough chance of drawing and then filling the tag.' + (SP.key === 'deer' ? ' From 2026, Eastern Oregon buck hunts use new Deer Hunt Areas, so check ODFW\'s current hunt numbers before you apply.' : '')
         : 'Idaho\'s controlled hunts are drawn each June; you apply by hunt number. Draw odds are the share of first-choice applicants who drew in the ' + R.year + ' draw (nonresidents shown separately). Success is from the ' + (R.year - 1) + ' season. Odds × success is a rough chance of drawing and then filling the tag.' }),
       el('div', { class: 'ep-kpis' },

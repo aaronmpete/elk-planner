@@ -30,13 +30,17 @@ PADUS = ("https://services.arcgis.com/v01gqwM5QqNysAAi/arcgis/rest/services/"
 STATE_KINDS = {"SDNR": "trust", "SDOL": "trust", "SLB": "trust", "SFW": "wildlife"}
 ACCESS_YES = ("https://gisportal-idfg.idaho.gov/hosting/rest/services/Hosted/"
               "Access_Yes_2026_public/FeatureServer/0/query")
-BBOX = {"wa": (-124.9, 45.5, -116.9, 49.1), "id": (-117.3, 41.9, -111.0, 49.1), "mt": (-116.1, 44.3, -104.0, 49.1), "or": (-124.8, 41.9, -116.4, 46.4)}
+BBOX = {"wa": (-124.9, 45.5, -116.9, 49.1), "id": (-117.3, 41.9, -111.0, 49.1), "mt": (-116.1, 44.3, -104.0, 49.1), "or": (-124.8, 41.9, -116.4, 46.4),
+        "wy": (-111.1, 40.95, -104.0, 45.05)}
+# States whose elk and deer units are different maps get one land file per planner (land-wy-elk.json).
+PER_SPECIES = {"wy"}
 # PAD-US 4.1 holds only about 240,000 acres of Montana trust land (of some 5 million), so Montana's state land
 # comes from BLM's Surface Management Agency layer ("State": every state agency), with FWP land from PAD-US
 # as the wildlife part and the rest counted as trust land.
 BLM_STATE = "https://gis.blm.gov/arcgis/rest/services/lands/BLM_Natl_SMA_LimitedScale/MapServer/29/query"
 STATE_FROM_BLM = {"mt"}
-FINE_GEO = {"wa": ("wa_gmu_fine", "GMU_Num"), "mt": ("mt_hd_fine", "DISTRICT"), "or": ("or_wmu_fine", "UNIT_NUM")}   # finer unit outlines cached by the state script
+FINE_GEO = {"wa": ("wa_gmu_fine", "GMU_Num"), "mt": ("mt_hd_fine", "DISTRICT"), "or": ("or_wmu_fine", "UNIT_NUM"),
+            "wy-elk": ("wy_elk_fine", "HUNTAREA"), "wy-deer": ("wy_deer_fine", "HUNTAREA")}   # finer unit outlines cached by the state script
 
 
 def state_lands(st):
@@ -62,23 +66,32 @@ def day(ms):
         return None
 
 
-def unit_shapes(st, data):
-    """Unit outlines in metres (EPSG:5070): the state script's finer outlines when cached, else the planner's."""
+def unit_key(v):
+    return str(int(v)) if isinstance(v, float) and v.is_integer() else str(v)
+
+
+def unit_shapes(key_, data):
+    """Unit outlines in metres (EPSG:5070): the state script's finer outlines when cached, else the planner's.
+    Units drawn in several pieces are merged."""
     to_m = pyproj.Transformer.from_crs(4326, 5070, always_xy=True).transform
     feats, key = None, "unit"
-    if st in FINE_GEO:
-        path = os.path.join(ROOT, "pipeline", ".cache", FINE_GEO[st][0] + ".json")
+    if key_ in FINE_GEO:
+        path = os.path.join(ROOT, "pipeline", ".cache", FINE_GEO[key_][0] + ".json")
         if os.path.exists(path):
             with open(path) as f:
-                feats, key = json.load(f), FINE_GEO[st][1]
+                feats, key = json.load(f), FINE_GEO[key_][1]
     if feats is None:
         feats = data["geo"]["features"]
-    return [(str(f["properties"][key]), make_valid(transform(to_m, shape(f["geometry"]))).buffer(0)) for f in feats if f.get("geometry")]
+    by = {}
+    for f in feats:
+        if f.get("geometry"):
+            by.setdefault(unit_key(f["properties"][key]), []).append(make_valid(transform(to_m, shape(f["geometry"]))).buffer(0))
+    return [(u, gs[0] if len(gs) == 1 else unary_union(gs).buffer(0)) for u, gs in by.items()]
 
 
-def build_state(st, data):
+def build_state(st, data, key_=None):
     to_m = pyproj.Transformer.from_crs(4326, 5070, always_xy=True).transform
-    units = unit_shapes(st, data)
+    units = unit_shapes(key_ or st, data)
     fed = cached(f"{st}_federal", lambda: federal_lands(BBOX[st]))
     fed_g = unary_union([make_valid(transform(to_m, shape(f["geometry"]))) for f in fed if f.get("geometry")]).buffer(0)
     kinds = {"trust": [], "wildlife": []}
@@ -138,14 +151,15 @@ def build(codes=None):
     done = set()
     for p in planner_files():
         st = os.path.basename(p)[:2]
-        if st in done or (codes and st not in codes) or st not in BBOX:
+        key_ = os.path.basename(p)[:-5] if st in PER_SPECIES else st
+        if key_ in done or (codes and st not in codes) or st not in BBOX:
             continue
-        done.add(st)
+        done.add(key_)
         try:
             with open(p) as f:
                 data = json.load(f)
-            res = build_state(st, data)
-            old = os.path.join(SITE_DATA, f"land-{st}.json")
+            res = build_state(st, data, key_)
+            old = os.path.join(SITE_DATA, f"land-{key_}.json")
             if st == "id" and not res["accessYes"] and os.path.exists(old):
                 # keep the Access Yes! lists from the last build that reached IDFG
                 with open(old) as f:
@@ -158,7 +172,7 @@ def build(codes=None):
             with open(old, "w") as f:
                 json.dump(res, f, separators=(",", ":"))
             vals = list(res["units"].values())
-            print(f"  wrote site/data/land-{st}.json: {len(vals)} units, median state land "
+            print(f"  wrote site/data/land-{key_}.json: {len(vals)} units, median state land "
                   f"{sorted(v['state'] for v in vals)[len(vals) // 2]:.1%}, Access Yes! {'yes' if res['accessYes'] else 'no'}")
         except Exception as e:
             print(f"  WARNING: {st} land not rebuilt, keeping the existing file:", e)

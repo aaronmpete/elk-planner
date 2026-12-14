@@ -154,6 +154,41 @@ def parse_name(fn, rec):
     return {"species": species, "kind": kind, "key": key, "name": name, "homes": homes}
 
 
+# Wyoming's mule deer corridors that WGFD has designated are published by WGFD itself (USGS's Wyoming files are
+# mostly individual routes drawn as lines). Upper Wind River is left to USGS volume 6, which maps it too.
+WGFD_GIS = "https://services6.arcgis.com/cWzdqIyxbijuhPLw/ArcGIS/rest/services/"
+WGFD_HERDS = {"Baggs": "Baggs", "PlatteValley": "Platte Valley", "Sublette": "Sublette"}
+WGFD_PARTS = (("HighUseCorridor", "corridor", 3), ("MediumUseCorridor", "corridor", 2), ("WGFDCorridor", "corridor", 1),
+              ("CorridorStopoverAreas", "stopover", None))
+WGFD_URL = "https://wgfd.wyo.gov/habitat/migration"
+
+
+def wgfd_layers(areas):
+    """WGFD's designated mule deer corridors (high and medium use, the designated corridor and stopovers) as layers."""
+    from common import arcgis_query, cached
+    if "wy" not in areas:
+        return []
+    out = []
+    for key, name in WGFD_HERDS.items():
+        for part, kind, level in WGFD_PARTS:
+            svc = f"MuleDeerMigration{key}{part}"
+            try:
+                feats = cached("wgfd_mig_" + svc, lambda svc=svc: arcgis_query(WGFD_GIS + svc + "/FeatureServer/0/query", out_fields="OBJECTID",
+                                                                                f="geojson", outSR=4326, maxAllowableOffset=0.0005, geometryPrecision=5))
+            except Exception as e:
+                print(f"  note: WGFD {svc} not read: {e}")
+                continue
+            for f in feats:
+                if not f.get("geometry"):
+                    continue
+                g = make_valid(force_2d(shape(f["geometry"]))).buffer(0)
+                if g.is_empty:
+                    continue
+                out.append({"species": "muledeer", "kind": kind, "key": "wgfd" + key.lower(), "name": name, "homes": ["WY"],
+                            "vol": 0, "item": None, "source": "WGFD", "url": WGFD_URL, "file": svc, "level": level, "geom": g})
+    return out
+
+
 def level_of(rec):
     for f in ("Level", "Use", "Contour", "level", "use"):
         v = str(rec.get(f, "")).strip().lower()
@@ -223,7 +258,8 @@ def build_one(path, layers, vols):
         ls = [l for l in mine if l["key"] == k]
         l0 = ls[0]
         herds.append({"key": k, "name": l0["name"], "homes": [STATE_NAMES.get(h, h) for h in l0["homes"]],
-                      "volume": l0["vol"], "url": f"{SB}/item/{l0['item']}",
+                      "volume": l0["vol"], "url": l0.get("url") or f"{SB}/item/{l0['item']}",
+                      **({"source": l0["source"]} if l0.get("source") else {}),
                       "kinds": sorted({l["kind"] for l in ls}, key=["winter", "corridor", "stopover"].index)})
     hidx = {h["key"]: i for i, h in enumerate(herds)}
     # Merged habitat per herd and kind, in metres (EPSG:5070) for areas.
@@ -305,6 +341,7 @@ def build(codes=None):
             g = json.load(f)["geo"]
         areas[os.path.basename(p)[:2]] = unary_union([make_valid(shape(f["geometry"])).buffer(0) for f in g["features"]]).buffer(0.01)
     layers = read_layers(vols, areas)
+    layers += wgfd_layers(areas)
     print(f"  {len(layers)} elk and mule deer polygons touch {', '.join(sorted(areas))}")
     for p in paths:
         build_one(p, layers, vols)

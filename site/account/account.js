@@ -54,7 +54,7 @@ function account(d) {
     if (!confirm('Delete your account and everything saved with it? Your shortlist and points stay in this browser.')) return;
     const r = await api('/api/me', 'DELETE'); if (r.ok) location.href = '/account/';
   });
-  const name = (c) => { const [st, sp] = c.split('-'); return ({ id: 'Idaho', mt: 'Montana', or: 'Oregon', wa: 'Washington' }[st] || st) + ' ' + sp; };
+  const name = (c) => { const [st, sp] = c.split('-'); return ({ id: 'Idaho', mt: 'Montana', or: 'Oregon', wa: 'Washington', wy: 'Wyoming' }[st] || st) + ' ' + sp; };
   box.replaceChildren(...[
     q.get('signedin') ? el('p', { class: 'ep-flag ep-good', text: 'You\'re signed in. Your shortlist, points and settings now follow you to any device you sign in on.' }) : null,
     el('section', { class: 'ep-card' }, el('h2', { text: u.name || u.email }), u.name ? el('p', { class: 'ep-sub', text: u.email }) : null,

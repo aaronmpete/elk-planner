@@ -1,7 +1,7 @@
 // Site menu: a bar across the top of every page with the planners, Shortlist, Deadlines and Account.
 // Wide screens show the links in the bar; phones get a menu button that opens a panel.
 (() => {
-  const STATES = [['Idaho', 'idaho'], ['Montana', 'montana'], ['Oregon', 'oregon'], ['Washington', 'washington']];
+  const STATES = [['Idaho', 'idaho'], ['Montana', 'montana'], ['Oregon', 'oregon'], ['Washington', 'washington'], ['Wyoming', 'wyoming']];
   const here = location.pathname;
   const mk = (tag, attrs, ...kids) => {
     const e = document.createElement(tag);

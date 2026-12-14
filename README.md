@@ -3,7 +3,7 @@
 Live at https://biggameplanner.com (also https://elk-planner.pages.dev).
 
 A static website that ranks elk and deer hunting units by hunter success, trophy bulls,
-draw odds and public land, using each state's own harvest data. Live: **Idaho**, **Montana** and **Washington** elk and deer.
+draw odds and public land, using each state's own harvest data. Live: **Idaho**, **Montana**, **Oregon**, **Washington** and **Wyoming** elk and deer.
 
 ```
 site/                  the website (plain HTML/CSS/JS, no build step)
@@ -20,6 +20,7 @@ pipeline/              Python scripts that build site/data/
   pages.py             writes the per-planner pages and _redirects
   states/id.py         Idaho: builds from pipeline/seed/idaho_seed.json (see below)
   states/mt.py         Montana elk and deer: MyFWP harvest estimates and FWP hunting district boundaries
+  states/wy.py         Wyoming elk and deer: WGFD harvest reports (PDF) and WGFD hunt area boundaries
   summary.py           writes data/states.json for the home page
   migration.py         USGS ungulate migration maps laid over each planner's units (see below)
   regs.py              seasons, rules and draw hunts for each unit (see below)
@@ -205,6 +206,12 @@ The planner's "Rank units by" menu defaults to **Best match for my priorities**:
 ## Oregon
 
 `pipeline/states/or.py` reads ODFW's yearly "Estimated Harvest by Zone, Wildlife Management Unit and Hunt" PDFs (elk and buck deer; archery, muzzleloader and any legal weapon), 2015 on, from www.dfw.state.or.us (2015–2024) and myodfw.com (2025 on). File names and column layouts change most years: add each new year to `pdf_url()` (and `schema()` if the columns change) and bump `LAST_YEAR`. 2015–2017 have no days hunted; 2018 has no antler point classes. General seasons feed the planner; controlled-hunt rows are cached for `regs.py`, which adds draw odds and odds by preference points from ODFW's Preference Point Draw Reports (`OR_DRAW`, newest first; read with pdfplumber; each hunt uses the newest report that has it, and hunts new in the newest draw with no harvest yet are listed without units). ODFW reports the point draw (75% of tags) by point class; the 25% random draw is spread evenly over the applicants left, so odds by points are estimates. Unit boundaries come from ODFW's WildlifeManagementUnits map service (nrimp.dfw.state.or.us). From 2026 Eastern Oregon controlled buck hunts use new Deer Hunt Areas, so older deer hunt numbers won't match.
+
+## Wyoming
+
+`pipeline/states/wy.py` reads WGFD's yearly harvest reports (elk from 2020, mule deer and white-tailed deer from 2021; the reports WGFD keeps online) with pdfplumber. Add each new year's WGFD media id to `REPORTS` and bump `LAST_YEAR`. The "by Hunt Area" tables list each license type, then the area's totals split by residents and nonresidents, so the Wyoming planners switch between everyone, residents and nonresidents (weapons aren't split by hunter). Two layouts are handled: to 2024 (success as a %, then days per animal, then days) and from 2025 (days, success, days per animal). WGFD reports no antler points, so trophy rankings are hidden for Wyoming (`HAS6` in planner.js). The deer planner's hunters and success are mule deer; the whitetail share comes from the whitetail table. Elk and deer use different hunt area maps (ElkHuntAreas and 2026_Deer_Hunt_Areas on services6.arcgis.com), so land and wildfire files are per planner (`land-wy-elk.json`, `fire-wy-deer.json`; `PER_SPECIES` in land.py). Zones are WGFD's nonresident general license regions.
+
+`regs.py` builds the draw view from WGFD's demand reports (`WY_DRAW`: media ids per year for the nonresident regular and special preference point and random draws, the resident draw, and the cow/calf and doe/fawn draws; add the next year's ids at the top). Hunts are area and license type (`7-1`); nonresident region general licenses are `Gen-W` and so on, listed for the region's general-season areas. Resident odds are quota ÷ first-choice applicants. Nonresident odds by points add the 25% random share spread evenly, like Oregon's; "< N" levels (party averages) are kept as N−0.5 and the final "below the cut" row as 0. Special (higher fee) odds are a note under each hunt. Mule deer corridors that WGFD has designated (Baggs, Platte Valley, Sublette) come from WGFD's own layers in migration.py; USGS's Wyoming files are mostly routes drawn as lines, which are skipped.
 
 ## Record books
 
