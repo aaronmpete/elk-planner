@@ -217,3 +217,14 @@ The planner's "Rank units by" menu defaults to **Best match for my priorities**:
 ## Wildfire history
 
 `pipeline/fire.py` reads the National Interagency Fire Center's fire perimeters: the Interagency Fire Perimeter History through 2019 and the WFIGS interagency perimeters from 2020 (wildfires only), fires of 100+ acres since 25 years back. Records for the same fire and year are merged. For each unit it writes the share burned in three age bands counted back from the current year (fresh 0–2 years, forage 3–10, older 11–25; each acre counted once in its most recent burn) and the largest fires, to `site/data/fire-<st>.json`; `fire-<st>-map.json` holds simplified perimeters of 1,000+ acre fires for the unit maps. The planner adds a "Recent burns" priority (forage-band share), a 🔥 tooltip line, a Wildfire history section on unit pages and a wildfire layer on unit maps. Burn severity (MTBS) isn't used yet.
+
+## Accounts
+
+Free accounts (sign in with Google or an emailed one-time link) keep a hunter's shortlist, points (per planner) and planner settings in sync across devices, and can email deadline reminders.
+
+- **API:** Cloudflare Pages Functions in `functions/api/` (`me`, `data`, `logout`, `auth/email`, `auth/verify`, `auth/google`, `auth/google/callback`, `cron/reminders`), with shared helpers in `_lib.js`. Sessions are random tokens in an HttpOnly cookie, stored hashed; sign-in links are one-time and expire in 20 minutes; state-changing calls must come from the site's own origin.
+- **Database:** D1 `bgp-accounts`, bound as `DB` in `wrangler.toml`; schema in `db/schema.sql`.
+- **Browser:** `site/account.js` (on every page) adds the Sign in / Account link and mirrors `bgp-shortlist`, `bgp-points` and `bgp-settings` from localStorage to the account; signed-out use is unchanged. The account page is `site/account/`.
+- **Secrets** (Cloudflare Pages > Settings > Variables and Secrets): `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (Google OAuth web client; redirect URI `https://biggameplanner.com/api/auth/google/callback`), `RESEND_API_KEY` (Resend, with biggameplanner.com verified as a sending domain), `CRON_SECRET`.
+- **Reminders:** `.github/workflows/reminders.yml` calls `/api/cron/reminders` daily with the repository secret `CRON_SECRET` (same value as in Cloudflare). Each hunter with reminders on gets one email 7 days and 1 day before each deadline in `deadlines.json`, for the states on their shortlist (all states if it's empty).
+- **Local testing:** `npx wrangler d1 execute bgp-accounts --local --file db/schema.sql`, then `npx wrangler pages dev`.
