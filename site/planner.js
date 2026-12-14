@@ -1607,7 +1607,10 @@ function start(S) {
         el('a', { href: 'https://idfg.idaho.gov/ifwis/huntplanner/accessyesguide.aspx', target: '_blank', rel: 'noopener', text: 'IDFG Access Yes! guide' }), '.'));
   }
   // Snow section: a typical season week by week, with low- and big-snow years, and this weapon's general seasons shaded.
-  let snowMode = 's';
+  let snowMode = null;
+  const SNOW_BC = ['#9FC5A8', '#4E8A63', '#1E4D33'];   // lower, middle, upper third
+  const ftf = (v) => d3.format(',')(v) + ' ft';
+  const ftr = (r) => d3.format(',')(r[0]) + '–' + ftf(r[1]);
   function drawSnow() {
     if (!U_.snow) return;
     const s = SNOW.units[EP.sel];
@@ -1615,26 +1618,31 @@ function start(S) {
     if (!s) { U_.snow.replaceChildren(h2, el('p', { class: 'ep-cap', text: 'No snow figures for this ' + lu + '.' })); return; }
     const g = snowGen(EP.sel, EP.method);
     const dl = (rs) => rs.map(([o, c]) => { const a = new Date(o + 'T12:00'), b = new Date(c + 'T12:00'); return snowFmt(a) + '–' + (a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear() ? b.getDate() : snowFmt(b)); }).join(', ');
-    const first = (t) => s.s.findIndex((v) => v != null && v >= t);
+    const first = (t, arr) => (arr || s.s).findIndex((v) => v != null && v >= t);
+    const B = s.b || null;
+    if (!snowMode || (snowMode === 'b' && !B)) snowMode = B ? 'b' : 's';
     let lead;
     if (g) {
-      lead = cap(MNAME[EP.method]) + ' general season (' + dl(g.dates) + '): in a typical year ' + g.s + '% of this ' + lu + ' has 6 inches or more of snow on the ground, ' + g.sl + '% in a low-snow year and ' + g.sh + '% in a big-snow year. Average depth across the ' + lu + ': ' + g.d + ' in (' + g.dh + ' in in a big-snow year).' + (g.part ? ' Only the days from September through December are counted.' : '');
+      lead = cap(MNAME[EP.method]) + ' general season (' + dl(g.dates) + '): in a typical year ' + g.s + '% of this ' + lu + ' has 6 inches or more of snow on the ground, ' + g.sl + '% in a low-snow year and ' + g.sh + '% in a big-snow year. Average depth across the ' + lu + ': ' + g.d + ' in (' + g.dh + ' in in a big-snow year).' + (B && g.hs != null ? ' In the upper third of the ' + lu + ' (above ' + ftf(B.ft[2][0]) + '), it\'s ' + g.hs + '% (' + g.hsh + '% in a big-snow year).' : '') + (g.part ? ' Only the days from September through December are counted.' : '');
     } else {
       const q = first(25), hf = first(50);
       lead = q < 0 ? 'Even in late December, less than a quarter of this ' + lu + ' typically has 6 inches of snow on the ground.'
-        : 'In a typical year, a quarter of this ' + lu + ' has 6+ inches of snow by the week of ' + snowFmt(snowDay(7 * q)) + (hf >= 0 ? ', and half of it by the week of ' + snowFmt(snowDay(7 * hf)) : '') + '.' + (SNOW_SEASON ? '' : ' Lay your hunt dates over the chart below.');
+        : 'In a typical year, a quarter of this ' + lu + ' has 6+ inches of snow by the week of ' + snowFmt(snowDay(7 * q)) + (hf >= 0 ? ', and half of it by the week of ' + snowFmt(snowDay(7 * hf)) : '') + '.';
+      if (B) { const hh = first(50, B.s[2]); lead += hh >= 0 ? ' The upper third (above ' + ftf(B.ft[2][0]) + ') is usually half under snow by the week of ' + snowFmt(snowDay(7 * hh)) + '.' : ' Even the upper third (above ' + ftf(B.ft[2][0]) + ') usually stays mostly clear through December.'; }
+      if (!SNOW_SEASON) lead += ' Lay your hunt dates over the chart below.';
     }
-    const modes = el('div', { class: 'ep-seg', role: 'group', 'aria-label': 'Snow measure' }, ...[['s', '6+ in snow'], ['d', 'Average depth']].map(([k, t]) => {
+    const modes = el('div', { class: 'ep-seg', role: 'group', 'aria-label': 'Snow measure' }, ...[...(B ? [['b', 'By elevation']] : []), ['s', '6+ in snow'], ['d', 'Average depth']].map(([k, t]) => {
       const b = el('button', { type: 'button', 'aria-pressed': String(snowMode === k), class: snowMode === k ? 'on' : null, text: t });
       b.addEventListener('click', () => { snowMode = k; drawSnow(); });
       return b;
     }));
     const box = el('div', { class: 'ep-snowchart' });
     U_.snow.replaceChildren(h2, el('p', { class: 'ep-take', text: lead }), el('div', { class: 'ep-controls ep-rtabs' }, modes), box,
-      el('p', { class: 'ep-cap', text: 'The line is a typical year (the middle of ' + SNOW.years[0] + '–' + SNOW.years[1] + '); the band runs from a low-snow year to a big-snow year (the 20th and 80th percentiles).' + (g ? ' Shaded: this ' + lu + '\'s ' + MNAME[EP.method].toLowerCase() + ' general season.' : '') + ' Figures are for the whole ' + lu + ': the high country gets snow weeks before the valleys, so ' + (/^[aeiou]/i.test(lu) ? 'an ' : 'a ') + lu + ' with a fifth of its ground under snow may have its top end snowed in. From NOAA\'s SNODAS snow model (about 1 km squares, every second day). Not a forecast.' }));
+      snowMode === 'b' ? el('div', { class: 'ep-firekey' }, ...['Lower', 'Middle', 'Upper'].map((t, i) => el('span', {}, el('i', { style: 'background:' + SNOW_BC[i] }), t + ' third, ' + ftr(B.ft[i])))) : null,
+      el('p', { class: 'ep-cap', text: snowMode === 'b' ? 'Each line is the share of that third of the ' + lu + ' (by elevation) with 6+ inches of snow in a typical year (the middle of ' + SNOW.years[0] + '–' + SNOW.years[1] + ').' + (g ? ' Shaded: this ' + lu + '\'s ' + MNAME[EP.method].toLowerCase() + ' general season.' : '') + ' From NOAA\'s SNODAS snow model (about 1 km squares, every second day) and USGS elevation. Not a forecast.' : 'The line is a typical year (the middle of ' + SNOW.years[0] + '–' + SNOW.years[1] + '); the band runs from a low-snow year to a big-snow year (the 20th and 80th percentiles).' + (g ? ' Shaded: this ' + lu + '\'s ' + MNAME[EP.method].toLowerCase() + ' general season.' : '') + ' Figures are for the whole ' + lu + ': the high country gets snow weeks before the valleys, so ' + (/^[aeiou]/i.test(lu) ? 'an ' : 'a ') + lu + ' with a fifth of its ground under snow may have its top end snowed in. From NOAA\'s SNODAS snow model (about 1 km squares, every second day). Not a forecast.' }));
     const W = Math.max(280, box.clientWidth || 600), H = 220, m = { t: 12, r: 12, b: 26, l: 40 };
     const x = d3.scaleLinear([0, 121], [m.l, W - m.r]);
-    const k = snowMode, lo = k === 's' ? s.sl : s.dl, hi = k === 's' ? s.sh : s.dh, mid = s[k];
+    const k = snowMode === 'b' ? 's' : snowMode, lo = k === 's' ? s.sl : s.dl, hi = k === 's' ? s.sh : s.dh, mid = s[k];
     const top = k === 's' ? 100 : Math.max(2, d3.max(hi.filter((v) => v != null)) || 2);
     const y = d3.scaleLinear([0, top], [H - m.b, m.t]).nice();
     const svg = d3.select(box).append('svg').attr('viewBox', [0, 0, W, H]).attr('width', W).attr('height', H).attr('role', 'img')
@@ -1649,19 +1657,28 @@ function start(S) {
     svg.append('g').attr('transform', 'translate(0,' + (H - m.b) + ')').call(d3.axisBottom(x).tickValues(months).tickFormat((d) => d3.timeFormat('%b 1')(snowDay(d))).tickSizeOuter(0));
     svg.append('g').attr('transform', 'translate(' + m.l + ',0)').call(d3.axisLeft(y).ticks(5).tickFormat((v) => k === 's' ? v + '%' : v + '″'));
     const pts = mid.map((v, i) => ({ i, xd: Math.min(7 * i + 3, 121), v, lo: lo[i], hi: hi[i] })).filter((p) => p.v != null);
-    svg.append('path').datum(pts).attr('fill', 'var(--spruce-2)').attr('opacity', 0.18)
-      .attr('d', d3.area().x((p) => x(p.xd)).y0((p) => y(p.lo)).y1((p) => y(p.hi)).curve(d3.curveMonotoneX));
-    svg.append('path').datum(pts).attr('fill', 'none').attr('stroke', 'var(--spruce-2)').attr('stroke-width', 2.5)
-      .attr('d', d3.line().x((p) => x(p.xd)).y((p) => y(p.v)).curve(d3.curveMonotoneX));
+    const ln = d3.line().defined((p) => p.v != null).x((p) => x(p.xd)).y((p) => y(p.v)).curve(d3.curveMonotoneX);
+    if (snowMode === 'b') {
+      B.s.forEach((arr, b) => svg.append('path').datum(arr.map((v, i) => ({ xd: Math.min(7 * i + 3, 121), v })))
+        .attr('fill', 'none').attr('stroke', SNOW_BC[b]).attr('stroke-width', 2.5).attr('d', ln));
+    } else {
+      svg.append('path').datum(pts).attr('fill', 'var(--spruce-2)').attr('opacity', 0.18)
+        .attr('d', d3.area().x((p) => x(p.xd)).y0((p) => y(p.lo)).y1((p) => y(p.hi)).curve(d3.curveMonotoneX));
+      svg.append('path').datum(pts).attr('fill', 'none').attr('stroke', 'var(--spruce-2)').attr('stroke-width', 2.5).attr('d', ln);
+    }
     const dot = svg.append('circle').attr('r', 4).attr('fill', 'var(--spruce-2)').style('display', 'none');
     const tip = d3.select(box).append('div').attr('class', 'ep-tip').style('display', 'none');
     const show = (ev) => {
       const [mx] = d3.pointer(ev, svg.node()), sx = mx * W / svg.node().getBoundingClientRect().width;
       const p = d3.least(pts, (q) => Math.abs(x(q.xd) - sx));
       if (!p) return;
-      dot.style('display', null).attr('cx', x(p.xd)).attr('cy', y(p.v));
+      dot.style('display', snowMode === 'b' ? 'none' : null).attr('cx', x(p.xd)).attr('cy', y(p.v));
       tip.style('display', null).style('left', Math.min(W - 230, Math.max(0, x(p.xd) * svg.node().getBoundingClientRect().width / W - 110)) + 'px').style('top', '0px').html('');
       tip.append('b').text('Week of ' + snowWkLabel(p.i));
+      if (snowMode === 'b') {
+        ['Lower', 'Middle', 'Upper'].forEach((t, b) => tip.append('div').text(t + ' third (' + ftr(B.ft[b]) + '): 6+ in on ' + (B.s[b][p.i] ?? '—') + '%, avg ' + (B.d[b][p.i] ?? '—') + ' in'));
+        return;
+      }
       tip.append('div').text('6+ in of snow on ' + s.s[p.i] + '% of the ' + lu + ' (low year ' + s.sl[p.i] + '%, big year ' + s.sh[p.i] + '%)');
       tip.append('div').text('Average depth ' + s.d[p.i] + ' in (low year ' + s.dl[p.i] + ', big year ' + s.dh[p.i] + ')');
     };
@@ -1941,7 +1958,7 @@ function start(S) {
       { f: 'units', t: cap(Us), l: 1, v: (r) => r.h.units.length > 6 ? r.h.units.slice(0, 6).join(', ') + ' +' + (r.h.units.length - 6) : r.units },
       { f: 'w', t: 'Weapon', l: 1, v: (r) => WLABEL[r.w] || r.h.method || '' },
       { f: 'start', t: 'Dates', l: 1, v: (r) => ranges(r.dates) },
-      SNOW && Object.keys(SNOW.hunts || {}).length && { f: 'snow', t: '6+ in snow', v: (r) => r.snowF ? el('span', { title: 'Share of the hunt\'s ' + Us + ' with 6+ inches of snow during its dates in a typical year (' + r.snowF.sl + '% in a low-snow year, ' + r.snowF.sh + '% in a big-snow year). Average depth ' + r.snowF.d + ' in.' + (r.snowF.part ? ' Only the days from September through December are counted.' : ''), text: r.snowF.s + '%' + (r.snowF.part ? '*' : '') }) : '—' },
+      SNOW && Object.keys(SNOW.hunts || {}).length && { f: 'snow', t: '6+ in snow', v: (r) => r.snowF ? el('span', { title: 'Share of the hunt\'s ' + Us + ' with 6+ inches of snow during its dates in a typical year (' + r.snowF.sl + '% in a low-snow year, ' + r.snowF.sh + '% in a big-snow year). Average depth ' + r.snowF.d + ' in.' + (r.snowF.hs != null ? ' Upper third by elevation: ' + r.snowF.hs + '% (' + r.snowF.hsh + '% in a big-snow year).' : '') + (r.snowF.part ? ' Only the days from September through December are counted.' : ''), text: r.snowF.s + '%' + (r.snowF.part ? '*' : '') }) : '—' },
       { f: 'legal', t: 'Legal ' + SP.plural, l: 1, v: (r) => r.legal + (r.open ? '' : ' · ' + r.who) },
       { f: 'permits', t: 'Permits ' + R.year, v: (r) => r.permits != null ? comma(r.permits) : '—' },
       { f: 'apps', t: 'Applied' + (EP.win === '1' ? ' (latest)' : ', ' + EP.win + '-yr total'), v: (r) => r.apps != null ? comma(r.apps) : '—' },

@@ -42,8 +42,9 @@ RES = 0.008333333333333
 DEEP = 152              # 6 inches, in mm
 STEP = 2                # every second day is plenty for weekly figures
 WEEKS = 18              # Sep 1 + 7k
+DEM = "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage"
 SOURCE = ("NOAA National Weather Service SNODAS snow depth (NSIDC data set G02158), every second day "
-          "from September through December")
+          "from September through December; elevation from USGS 3DEP")
 
 
 def _hdr(txt):
@@ -108,6 +109,57 @@ def fetch(last):
         print(f"  {len(bad)} of {len(want)} days not in the archive (e.g. {bad[0][0]}: {bad[0][1]})")
 
 
+def dem():
+    """USGS 3DEP elevation (m) on the same grid as the snow crop: fetched at twice the resolution in 32 tiles,
+    then averaged 2x2. Kept in the cache folder."""
+    path = os.path.join(DIR, "dem.npz")
+    if os.path.exists(path):
+        return np.load(path)["e"]
+    nw, nh = int(round((E - W) / RES)), int(round((N - S) / RES))
+    NX, NY = 8, 4
+    pw, ph = 2 * nw // NX, 2 * nh // NY
+    import tifffile
+    full = np.full((2 * nh, 2 * nw), np.nan, dtype=np.float32)
+
+    def tile(ij):
+        i, j = ij
+        w, e = W + (E - W) * i / NX, W + (E - W) * (i + 1) / NX
+        n, s_ = N - (N - S) * j / NY, N - (N - S) * (j + 1) / NY
+        url = (f"{DEM}?bbox={w},{s_},{e},{n}&bboxSR=4326&imageSR=4326&size={pw},{ph}&format=tiff&pixelType=F32"
+               "&noData=-9999&interpolation=RSP_BilinearInterpolation&f=image")
+        for _ in range(4):
+            r = subprocess.run(["curl", "-sf", "-m", "180", url], capture_output=True)
+            if r.stdout[:2] in (b"II", b"MM"):
+                return ij, tifffile.imread(io.BytesIO(r.stdout))
+        raise RuntimeError(f"elevation tile {ij} not reached")
+    with cf.ThreadPoolExecutor(4) as ex:
+        for (i, j), a in ex.map(tile, [(i, j) for j in range(NY) for i in range(NX)]):
+            full[j * ph:(j + 1) * ph, i * pw:(i + 1) * pw] = a
+    full[full < -500] = np.nan
+    e = np.nanmean(full.reshape(nh, 2, nw, 2), axis=(1, 3)).astype(np.float32)
+    os.makedirs(DIR, exist_ok=True)
+    np.savez_compressed(path, e=e)
+    return e
+
+
+def bands_of(cells, elev):
+    """Split each unit's cells into its lower, middle and upper third by elevation (units of 9+ cells)."""
+    out = {}
+    for u, idx in cells.items():
+        z = elev[idx]
+        if len(idx) < 9 or np.isnan(z).mean() > 0.2:
+            out[u] = None
+            continue
+        z = np.where(np.isnan(z), np.nanmedian(z), z)
+        order = np.argsort(z, kind="stable")
+        lab = np.empty(len(idx), dtype=np.int8)
+        for b, part in enumerate(np.array_split(order, 3)):
+            lab[part] = b
+        ft = [[int(round(z[lab == b].min() * 3.28084 / 100) * 100), int(round(z[lab == b].max() * 3.28084 / 100) * 100)] for b in range(3)]
+        out[u] = (lab, ft)
+    return out
+
+
 def grid_xy():
     nw, nh = int(round((E - W) / RES)), int(round((N - S) / RES))
     lon = W + (np.arange(nw) + 0.5) * RES
@@ -147,7 +199,7 @@ def _season_figs(per_year, ranges):
     """Typical / low / big-snow year for a set of date ranges. per_year: {year: [(date, share6, depth_mm)]}.
     The season's month-days are laid over every past year; days outside Sep-Dec have no snow figures."""
     part = any(o[5:] < "09-01" or c[:4] != o[:4] for o, c in ranges)
-    ss, ds = [], []
+    ss, ds, hs = [], [], []
     for yr, rows in per_year.items():
         pick = []
         for o, c in ranges:
@@ -158,16 +210,22 @@ def _season_figs(per_year, ranges):
         if pick:
             ss.append(sum(r[1] for r in pick) / len(pick))
             ds.append(sum(r[2] for r in pick) / len(pick))
+            hp = [r[3][2] for r in pick if r[3] and r[3][2] is not None]
+            if hp:
+                hs.append(sum(hp) / len(hp))
     if len(ss) < 5:
         return None
     out = {"s": int(round(pct(ss, 50) * 100)), "sl": int(round(pct(ss, 20) * 100)), "sh": int(round(pct(ss, 80) * 100)),
            "d": round(pct(ds, 50) / 25.4, 1), "dh": round(pct(ds, 80) / 25.4, 1), "n": len(ss)}
+    if len(hs) >= 5:
+        out["hs"] = int(round(pct(hs, 50) * 100))
+        out["hsh"] = int(round(pct(hs, 80) * 100))
     if part:
         out["part"] = True
     return out
 
 
-def daily_for(cellsets, all_days):
+def daily_for(cellsets, bandsets, all_days):
     """Per map, unit and day: share of the unit with 6+ in of snow, and average depth (mm).
     cellsets: {map key: {unit: cell indices}}. Each day's grid is read once for every map."""
     out = {k: {u: {} for u in cells} for k, cells in cellsets.items()}
@@ -182,31 +240,54 @@ def daily_for(cellsets, all_days):
             continue
         for k, cells in cellsets.items():
             for u, idx in cells.items():
-                v = a[idx]
-                v = v[(v >= 0) & (v < 30000)]
-                if len(v) < max(1, 0.5 * len(idx)):
+                raw = a[idx]
+                ok = (raw >= 0) & (raw < 30000)
+                if ok.sum() < max(1, 0.5 * len(idx)):
                     continue
-                out[k][u].setdefault(d.year, []).append((d, float((v >= DEEP).mean()), float(v.mean())))
+                v = raw[ok]
+                bs = bd = None
+                bnd = bandsets[k].get(u)
+                if bnd is not None:
+                    lab = bnd[0][ok]
+                    bs, bd = [], []
+                    for b in range(3):
+                        vb = v[lab == b]
+                        bs.append(float((vb >= DEEP).mean()) if len(vb) else None)
+                        bd.append(float(vb.mean()) if len(vb) else None)
+                out[k][u].setdefault(d.year, []).append((d, float((v >= DEEP).mean()), float(v.mean()), bs, bd))
     return out
 
 
-def weekly(daily):
+def weekly(daily, bands):
     out = {}
     for u, byyr in daily.items():
         wk = {}
         for yr, rows in byyr.items():
-            for d, s, dep in rows:
-                wk.setdefault(week_of(d), {}).setdefault(yr, []).append((s, dep))
+            for d, s, dep, bs, bd in rows:
+                wk.setdefault(week_of(d), {}).setdefault(yr, []).append((s, dep, bs, bd))
         row = {k: [] for k in ("s", "sl", "sh", "d", "dl", "dh")}
+        bnd = bands.get(u)
+        bs_ = [[] for _ in range(3)] if bnd else None
+        bd_ = [[] for _ in range(3)] if bnd else None
+        mean = lambda xs: sum(xs) / len(xs) if xs else None
         for w in range(WEEKS):
             ys = wk.get(w, {})
-            ss = [sum(v[0] for v in r) / len(r) for r in ys.values()]
-            ds = [sum(v[1] for v in r) / len(r) for r in ys.values()]
+            ss = [mean([v[0] for v in r]) for r in ys.values()]
+            ds = [mean([v[1] for v in r]) for r in ys.values()]
             ok = len(ss) >= 5
             for k, q in (("s", 50), ("sl", 20), ("sh", 80)):
                 row[k].append(int(round(pct(ss, q) * 100)) if ok else None)
             for k, q in (("d", 50), ("dl", 20), ("dh", 80)):
                 row[k].append(round(pct(ds, q) / 25.4, 1) if ok else None)
+            if bnd:
+                for b in range(3):
+                    sb = [mean([v[2][b] for v in r if v[2] and v[2][b] is not None]) for r in ys.values()]
+                    db = [mean([v[3][b] for v in r if v[3] and v[3][b] is not None]) for r in ys.values()]
+                    sb, db = [x for x in sb if x is not None], [x for x in db if x is not None]
+                    bs_[b].append(int(round(pct(sb, 50) * 100)) if len(sb) >= 5 else None)
+                    bd_[b].append(round(pct(db, 50) / 25.4, 1) if len(db) >= 5 else None)
+        if bnd:
+            row["b"] = {"ft": bnd[1], "s": bs_, "d": bd_}
         out[u] = row
     return out
 
@@ -224,12 +305,16 @@ def seasons(cells, daily, regs):
         for u in hu:
             wgt = len(cells[u])
             for yr, rows in daily[u].items():
-                for d, s, dep in rows:
-                    t = pooled.setdefault(yr, {}).setdefault(d, [0.0, 0.0, 0])
+                for d, s, dep, bs, _ in rows:
+                    t = pooled.setdefault(yr, {}).setdefault(d, [0.0, 0.0, 0, 0.0, 0])
                     t[0] += s * wgt
                     t[1] += dep * wgt
                     t[2] += wgt
-        per_year = {yr: [(d, t[0] / t[2], t[1] / t[2]) for d, t in sorted(ds.items())] for yr, ds in pooled.items()}
+                    if bs and bs[2] is not None:
+                        t[3] += bs[2] * wgt
+                        t[4] += wgt
+        per_year = {yr: [(d, t[0] / t[2], t[1] / t[2], [None, None, t[3] / t[4]] if t[4] else None) for d, t in sorted(ds.items())]
+                    for yr, ds in pooled.items()}
         f = _season_figs(per_year, rng)
         if f:
             hunts[hk] = f
@@ -273,8 +358,10 @@ def build(codes=None, force=False):
         if key_ not in cellsets:
             with open(p) as f:
                 cellsets[key_] = unit_cells(unit_shapes(key_, json.load(f)), x, y)
-    dailies = daily_for(cellsets, all_days)
-    weeklies = {k: weekly(v) for k, v in dailies.items()}
+    elev = dem().ravel()
+    bandsets = {k: bands_of(c, elev) for k, c in cellsets.items()}
+    dailies = daily_for(cellsets, bandsets, all_days)
+    weeklies = {k: weekly(v, bandsets[k]) for k, v in dailies.items()}
     for p, st, planner in keys:
         key_ = planner if st in PER_SPECIES else st
         cells, daily, units = cellsets[key_], dailies[key_], weeklies[key_]

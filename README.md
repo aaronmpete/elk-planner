@@ -237,7 +237,9 @@ Older years: WGFD took its pre-2020 reports offline, but the Internet Archive ke
 For every unit it works out, week by week from September 1 to December 31, the share of the unit with
 6 inches or more of snow and the average depth: a typical year (median), a low-snow year (20th percentile)
 and a big-snow year (80th). Where seasons have dates (Idaho, Washington), each general season and draw hunt
-gets the same figures for its own dates. Output: `site/data/snow-<state>-<species>.json`.
+gets the same figures for its own dates. Each unit is also split into its lower, middle and upper third by
+elevation (USGS 3DEP, averaged to the snow grid and cached as `dem.npz`), with weekly snow for each third and
+the upper third's figure for each season and hunt. Output: `site/data/snow-<state>-<species>.json`.
 
 Each day's grid is about 15 MB, so the regular build keeps the existing snow files. To rebuild (once a year,
 after December), run `SNOW=1 python pipeline/build.py` or `python pipeline/snow.py`; it fetches every second
