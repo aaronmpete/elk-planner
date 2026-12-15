@@ -557,6 +557,20 @@ def add_flags(st, units, hunts):
 
 # ---------------------------------------------------------------- build
 
+def cutoff(rows):
+    """Points needed in a preference-point draw: the lowest point level from which every level up drew at least
+    half its applicants (so lucky random-draw winners lower down don't count). rows: [[points, applicants, drew]].
+    None when no level drew half (or no rows)."""
+    rows = sorted([r for r in rows or [] if r[1]], key=lambda r: r[0])
+    cut = None
+    for p, a, d in reversed(rows):
+        if d / a >= 0.5:
+            cut = p
+        else:
+            break
+    return cut
+
+
 def write(name, data):
     add_flags(name[:2], data["units"], data["hunts"])
     data = {"built": datetime.date.today().isoformat(), **data}
@@ -644,6 +658,8 @@ def or_read_report(path, year):
         est = lambda apps, drew: min(apps, round(drew + (apps - drew) * q))
         out[code]["points"] = {"res": sorted([[p, ra, est(ra, rd)] for p, a, ra, rd, na, nd in b if ra]),
                                "nr": sorted([[p, na, est(na, nd)] for p, a, ra, rd, na, nd in b if na])}
+        out[code]["cut"] = {"res": cutoff([[p, ra, rd] for p, a, ra, rd, na, nd in b]),
+                            "nr": cutoff([[p, na, nd] for p, a, ra, rd, na, nd in b])}
     return out
 
 
@@ -732,6 +748,10 @@ def or_build_all(datas):
                 h["draw"] = dr["draw"]
                 if dr.get("points"):
                     h["points"] = dr["points"]
+            cut = {who: {str(y): rep[code]["cut"][who] for y, rep in reps if code in rep and "cut" in rep[code]} for who in ("res", "nr")}
+            cut = {who: v for who, v in cut.items() if v}
+            if cut:
+                h["cut"] = cut
         # Hunts in the newest draw that had no harvest yet (new hunts, such as the 2026 Eastern Oregon Deer Hunt Areas)
         for code, dr in (reps[0][1].items() if reps else []):
             if code in hunts:
@@ -916,6 +936,7 @@ def wy_year(year, sp, lines=None):
             h[nk] = (apps, issued + rd)
             if rows:
                 h["points"][nk] = [[p, a, min(a, round(d + (a - d) * qr))] for p, a, d in rows]
+                h.setdefault("cut", {})[nk] = cutoff(rows)
         out[k] = h
     return out
 
@@ -997,6 +1018,9 @@ def wy_build_all(datas):
                         "last": None}
             if h["points"].get("nr"):
                 hunts[k]["points"] = {"nr": h["points"]["nr"]}
+            cut = {str(y): draws[y][k]["cut"]["nr"] for y in sorted(draws) if k in draws[y] and "nr" in draws[y][k].get("cut", {})}
+            if cut:
+                hunts[k]["cut"] = {"nr": cut}
             for u in us:
                 units[u]["hunts"].append(k)
         # Harvest by license type (WGFD's harvest reports), the most recent season and every season on record

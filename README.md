@@ -231,6 +231,17 @@ Older years: WGFD took its pre-2020 reports offline, but the Internet Archive ke
 
 `pipeline/fire.py` reads the National Interagency Fire Center's fire perimeters: the Interagency Fire Perimeter History through 2019 and the WFIGS interagency perimeters from 2020 (wildfires only), fires of 100+ acres since 25 years back. Records for the same fire and year are merged. For each unit it writes the share burned in three age bands counted back from the current year (fresh 0–2 years, forage 3–10, older 11–25; each acre counted once in its most recent burn) and the largest fires, to `site/data/fire-<st>.json`; `fire-<st>-map.json` holds simplified perimeters of 1,000+ acre fires for the unit maps. The planner adds a "Recent burns" priority (forage-band share), a 🔥 tooltip line, a Wildfire history section on unit pages and a wildfire layer on unit maps. Burn severity (MTBS) isn't used yet.
 
+## Point creep and the application plan
+
+For preference-point draws (Oregon, and Wyoming nonresidents), `pipeline/regs.py` keeps each hunt's points
+needed in every draw on record (`cut` in the regs files: the lowest point level from which every level up drew
+at least half its applicants; Wyoming 2021–2026, Oregon 2024–2026). The draw view shows it with its trend, and,
+once you enter your points, the year you'd likely draw.
+
+`/plan/` (site/plan/plan.js) builds a year-by-year plan from the draw hunts on your shortlist, your points, a
+home state (resident or nonresident in each state) and a yearly budget: when you'd likely draw, where to build
+points meanwhile, the chance of drawing weighted and random hunts by each year, and each year's cost from fees.json.
+
 ## Seasonal ranges
 
 `pipeline/ranges.py` brings in the seasonal ranges each state agency maps for elk and deer, generalized
