@@ -91,12 +91,13 @@ const landUrl = '/data/land-' + AREAKEY + '.json';
 const loadLand = () => fetch(landUrl).then((r) => r.ok ? r.json() : null).catch(() => null);
 const loadRec = () => fetch('/data/records-' + code.slice(0, 2) + '.json').then((r) => r.ok ? r.json() : null).catch(() => null);
 // Wildfire history by unit (pipeline/fire.py). Optional, like the others.
+const loadWater = () => fetch('/data/water-' + AREAKEY + '.json').then((r) => r.ok ? r.json() : null).catch(() => null);
 const loadRange = () => fetch('/data/range-' + code + '.json').then((r) => r.ok ? r.json() : null).catch(() => null);
 const loadSnow = () => fetch('/data/snow-' + code + '.json').then((r) => r.ok ? r.json() : null).catch(() => null);
 const loadFire = () => fetch('/data/fire-' + AREAKEY + '.json').then((r) => r.ok ? r.json() : null).catch(() => null);
 // License and tag fees by state (site/data/fees.json, edited by hand). Optional.
 const loadFees = () => fetch('/data/fees.json').then((r) => r.ok ? r.json() : null).catch(() => null);
-Promise.all([load(), loadMig(), loadLand(), loadRec(), loadFire(), loadFees(), loadSnow(), loadRange()]).then(([S, M, LND, REC, FI, FE, SN, RG]) => { S.range = RG; S.mig = M; S.land = LND; S.rec = REC; S.fire = FI; S.fees = FE; S.snow = SN; start(S); }).catch((e) => {
+Promise.all([load(), loadMig(), loadLand(), loadRec(), loadFire(), loadFees(), loadSnow(), loadRange(), loadWater()]).then(([S, M, LND, REC, FI, FE, SN, RG, WA]) => { S.range = RG; S.water = WA; S.mig = M; S.land = LND; S.rec = REC; S.fire = FI; S.fees = FE; S.snow = SN; start(S); }).catch((e) => {
   console.error(e);
   if (status) { status.textContent = 'Couldn’t load the harvest data. Reload the page to try again.'; status.classList.add('ep-err'); }
 });
@@ -137,6 +138,9 @@ function start(S) {
   const fireOf = (u) => FIRE ? FIRE.units[u] || { fresh: 0, forage: 0, older: 0, burned10: 0, fires: [], nFires: 0 } : null;
   const FB = FIRE ? FIRE.bands : null;
   // Snow on the ground (NOAA SNODAS): weekly from Sep 1, per unit; per general season and draw hunt where dates are known.
+  // Water: springs and seeps (USGS NHD) and places named a wallow (USGS GNIS), per unit
+  const WATER = S.water && S.water.units && Object.keys(S.water.units).length ? S.water : null;
+  const waterOf = (u) => (WATER && WATER.units[u]) || { springs: 0, wallows: 0, perSqMi: 0 };
   // Seasonal ranges mapped by the state agency: share of each unit by class (fall, winter, crucial winter, yearlong).
   const RANGE = S.range && S.range.units && Object.keys(S.range.units).length ? S.range : null;
   const RANGE_COL = { fall: '#9CCC65', dist: '#AED581', winter: '#BA68C8', crucial: '#7B1FA2', year: '#FFB74D', conc: '#BA68C8', calving: '#F48FB1', migr: '#4DD0E1' };
@@ -355,7 +359,7 @@ function start(S) {
           capped: z && z.capped ? z.capped : '', publicShare: info.publicShare ?? null,
           mig: MIG ? (migOf(unit) ? migOf(unit).wc : 0) : null,
           fedShare: info.fedShare ?? null, stateShare: info.stateShare ?? null,
-          rFall: rFall(unit), rWin: rWin(unit),
+          rFall: rFall(unit), rWin: rWin(unit), water: WATER ? waterOf(unit).perSqMi : null,
           snow: !SNOW ? null : SNOW_SEASON ? (snowGen(unit, method) ? snowGen(unit, method).s : null) : (SNOW.units[unit] ? SNOW.units[unit].s[SNOW_WK] : null),
           trophy10: TROPHY10.has(unit) ? TROPHY10.get(unit).share : null,
           nrReg: info.nrDraw && info.nrDraw.regular ? info.nrDraw.regular.odds : null, nrWt: info.nrDraw && info.nrDraw.whitetail ? info.nrDraw.whitetail.odds : null,
@@ -421,6 +425,7 @@ function start(S) {
     { k: 'q', t: 'Low pressure', ok: () => true, v: (r) => r.pubDensity == null ? null : -r.pubDensity },
     { k: 'p', t: 'Public land', ok: () => true, v: (r) => r.publicShare },
     { k: 'b', t: 'Recent burns', ok: () => !!FIRE, v: (r) => fireOf(r.unit).forage },
+    { k: 'h', t: 'Springs', ok: () => !!WATER, v: (r) => r.water },
   ];
   const priDefault = () => HAS6 ? (ODDS() ? 'dst' : 'stq') : (ODDS() ? 'dsq' : 'sqp');
   const priOn = () => { const p = PRI.filter((x) => x.ok() && (EP.pri || priDefault()).includes(x.k)); return p.length ? p : PRI.filter((x) => x.ok() && priDefault().includes(x.k)); };
@@ -675,6 +680,7 @@ function start(S) {
     LAND && { f: 'stateShare', t: 'State land', v: (r) => pct(r.stateShare) },
     hasNrDraw && { f: 'nrReg', t: 'NR draw, regular deer (' + C.nrDrawYear + ')', v: (r) => r.nrReg == null ? 'No tag' : pct(r.nrReg) },
     hasNrDraw && { f: 'nrWt', t: 'NR draw, whitetail (' + C.nrDrawYear + ')', v: (r) => r.nrWt == null ? 'No tag' : pct(r.nrWt) },
+    WATER && { f: 'water', t: 'Springs per sq mi', v: (r) => r.water == null ? '—' : d3.format('.2f')(r.water) },
     RANGE_FALL && { f: 'rFall', t: RANGE_FALL, v: (r) => pct(r.rFall) },
     RANGE && { f: 'rWin', t: RANGE_WIN, v: (r) => pct(r.rWin) },
     SNOW && { f: 'snow', t: SNOW_SEASON ? '6+ in snow in season' : '6+ in snow, ' + snowWkLabel(SNOW_WK), v: (r) => r.snow == null ? '—' : r.snow + '%' },
@@ -1221,7 +1227,7 @@ function start(S) {
         ctl(C.methodWord || 'Weapon', seg('method', C.weapons.map((w) => [w.key, w.label]), EP.method, C.methodWord || 'Weapon')),
         ctl('Averaging window', seg('win', WINOPTS, EP.win, 'Averaging window'))),
       U_.kpis = el('div', { class: 'ep-kpis' }),
-      el('section', { class: 'ep-card' }, U_.mapTitle = el('h2'), el('p', { class: 'ep-cap', text: window.L ? 'The ' + lu + ' is outlined in orange; neighboring ' + Us + ' in white. Drag to pan, pinch or use + and − to zoom, and click a neighbor to open its page. Use the layer button at the top right to switch to topo or turn on public land by agency (BLM data; state and private land show uncolored). Satellite photos are USGS aerial imagery.' + (MIG ? ' The migration layer (same button) shows ' + MIGBY() + '-mapped ' + MIG.species + ' winter range, migration corridors and stopovers.' : '') + (FIRE ? ' The wildfire layer shows fires since ' + FIRE.first + ', colored by age.' : '') + (SNOW ? ' The snow layer shows typical snow depth for a given week; slide to change the week.' : '') + ' ' + cap(U) + ' lines are simplified, so check exact boundaries in the regulations.' : 'The ' + lu + ' is outlined in orange. Neighboring ' + Us + ' are shaded by success for the same weapon and window, ' + SHADE + ' green being better. Tap a neighbor to open its page.' }), U_.map = el('div', { class: 'ep-map ep-umap' }), U_.dl = el('p', { class: 'ep-dlrow' })),
+      el('section', { class: 'ep-card' }, U_.mapTitle = el('h2'), el('p', { class: 'ep-cap', text: window.L ? 'The ' + lu + ' is outlined in orange; neighboring ' + Us + ' in white. Drag to pan, pinch or use + and − to zoom, and click a neighbor to open its page. Use the layer button at the top right to switch to topo or turn on public land by agency (BLM data; state and private land show uncolored). Satellite photos are USGS aerial imagery.' + (MIG ? ' The migration layer (same button) shows ' + MIGBY() + '-mapped ' + MIG.species + ' winter range, migration corridors and stopovers.' : '') + (FIRE ? ' The wildfire layer shows fires since ' + FIRE.first + ', colored by age.' : '') + (SNOW ? ' The snow layer shows typical snow depth for a given week; slide to change the week.' : '') + (WATER ? ' The springs layer shows every spring and seep on USGS maps and places named a wallow: mapped water only, some dry up by late summer, and how thoroughly springs were mapped varies from one area to the next.' : '') + ' ' + cap(U) + ' lines are simplified, so check exact boundaries in the regulations.' : 'The ' + lu + ' is outlined in orange. Neighboring ' + Us + ' are shaded by success for the same weapon and window, ' + SHADE + ' green being better. Tap a neighbor to open its page.' }), U_.map = el('div', { class: 'ep-map ep-umap' }), U_.dl = el('p', { class: 'ep-dlrow' })),
       MIG ? (U_.mig = el('section', { class: 'ep-card ep-migcard' })) : null,
       FIRE ? (U_.fire = el('section', { class: 'ep-card' })) : null,
       RANGE ? (U_.range = el('section', { class: 'ep-card' })) : null,
@@ -1254,7 +1260,8 @@ function start(S) {
       info.zone ? (DRAW ? info.zone + ' ' + Z : info.zone) : '',
       info.area ? info.area : '',
       info.publicShare != null ? pct(info.publicShare) + ' public land' + (info.stateShare != null ? ' (' + pct(info.fedShare) + ' federal, ' + pct(info.stateShare) + ' state)' : '') : '',
-      info.areaKm2 ? comma(Math.round(info.areaKm2 * 0.386102)) + ' sq mi' : ''].filter(Boolean);
+      info.areaKm2 ? comma(Math.round(info.areaKm2 * 0.386102)) + ' sq mi' : '',
+      WATER ? comma(waterOf(EP.sel).springs) + ' mapped springs (' + d3.format('.2f')(waterOf(EP.sel).perSqMi || 0) + ' per sq mi)' + (waterOf(EP.sel).wallows ? ', ' + waterOf(EP.sel).wallows + ' named wallow' + (waterOf(EP.sel).wallows > 1 ? 's' : '') : '') : ''].filter(Boolean);
     U_.sub.textContent = facts.join(' · ') + '.';
     const uHunts = REGS && REGS.units && REGS.units[EP.sel] ? REGS.units[EP.sel].hunts || [] : [];
     const pickLink = uHunts.length ? el('a', { href: '#', class: 'ep-starhint', text: 'Applying in the draw? Add the hunt you want below ↓ (your plan uses hunts)' }) : null;
@@ -1650,6 +1657,7 @@ function start(S) {
       if (FIRE) addFireLayer(LF, map, ctl);
       if (SNOW) addSnowLayer(LF, map, ctl);
       if (RANGE) addRangeLayer(LF, map, ctl);
+      if (WATER) addWaterLayer(LF, map, ctl);
     }
     const map = LM.map;
     if (LM.layer) map.removeLayer(LM.layer);
@@ -1841,6 +1849,32 @@ function start(S) {
       map.on('overlayremove', (e) => { if (e.layer === lay) legend.remove(); });
       if (fireOf(EP.sel).fresh + fireOf(EP.sel).forage >= 0.05) lay.addTo(map);   // on by default where recent burns matter
     });
+  }
+  // Water layer: springs (small blue dots) and named wallows (larger tan dots), loaded when turned on.
+  let waterMapP = null;
+  function addWaterLayer(LF, map, ctl) {
+    if (!map.getPane('ep-water')) map.createPane('ep-water').style.zIndex = 450;
+    const ren = LF.canvas({ pane: 'ep-water' });
+    const lay = LF.layerGroup();
+    const legend = LF.control({ position: 'bottomright' });
+    legend.onAdd = () => {
+      const d = LF.DomUtil.create('div', 'ep-miglegend');
+      d.innerHTML = '<b>Water (USGS)</b><span><i style="background:#29B6F6;border-radius:50%"></i>Spring or seep</span><span><i style="background:#D7A86E;border-radius:50%"></i>Named wallow</span>';
+      return d;
+    };
+    ctl.addOverlay(lay, 'Springs and wallows (USGS)');
+    map.on('overlayadd', (e) => {
+      if (e.layer !== lay) return;
+      legend.addTo(map);
+      (waterMapP || (waterMapP = fetch('/data/water-' + AREAKEY + '-map.json?v=' + WATER.built).then((x) => x.ok ? x.json() : null).catch(() => null))).then((w) => {
+        if (!w || lay.getLayers().length) return;
+        for (const [x, y, n] of w.springs) LF.circleMarker([y, x], { renderer: ren, radius: 3, weight: 1, color: '#0B4F6C', fillColor: '#29B6F6', fillOpacity: 0.95 })
+          .bindTooltip(n >= 0 ? w.names[n] : 'Spring or seep (unnamed)').addTo(lay);
+        for (const [x, y, n] of w.wallows) LF.circleMarker([y, x], { renderer: ren, radius: 6, weight: 1.5, color: '#5D4037', fillColor: '#D7A86E', fillOpacity: 0.95 })
+          .bindTooltip(n + ' (named wallow)').addTo(lay);
+      });
+    });
+    map.on('overlayremove', (e) => { if (e.layer === lay) legend.remove(); });
   }
   // Seasonal range section and map layer.
   function drawRange() {
