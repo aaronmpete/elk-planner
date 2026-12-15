@@ -54,6 +54,12 @@ const creep = (h, who) => {
   }
   return { s, year: ly, now: lv, slope, n: s.length, need: (y) => Math.max(0, lv + slope * (y - ly)) };
 };
+const avgDrawn = (h, who) => {
+  const rows = h.points && h.points[who];
+  if (!rows || !rows.length) return null;
+  const d = rows.reduce((a, r) => a + r[2], 0);
+  return d ? rows.reduce((a, r) => a + r[0] * r[2], 0) / d : null;
+};
 const oddsAt = (h, who, pts) => {
   const rows = h.points && h.points[who];
   if (!rows || !rows.length) return null;
@@ -297,12 +303,13 @@ function draw(D) {
       el('td', { class: 'l', text: gName(g) }),
       el('td', { class: 'l', text: m.kind === 'pref' ? 'Preference points' : RULES[g.st][g.who] === 'bonus' ? 'Bonus points (weighted)' : RULES[g.st][g.who] === 'points' ? 'Points (weighted)' : 'Random' }),
       el('td', { text: needTxt, title: m.kind === 'pref' ? m.cr.s.map(([y, v]) => y + ': ' + v).join(', ') : null }),
+      el('td', { text: avgDrawn(x.h, g.who) == null ? '—' : fmt1(avgDrawn(x.h, g.who)) }),
       el('td', { text: RULES[g.st][g.who] === 'random' ? '—' : String(g.pts) }),
       el('td', {}, el('b', { text: outlook })));
   }));
   const sum = el('section', { class: 'ep-card' }, el('h2', { text: 'Your hunts' }),
     el('div', { class: 'ep-tablewrap' }, el('table', { 'aria-label': 'Your shortlisted draw hunts' },
-      el('thead', {}, el('tr', {}, ...['Hunt', 'Planner', 'Draw', 'Points needed now', 'Your points', 'Outlook'].map((t, i) => el('th', { class: i < 3 ? 'l' : null, text: t })))),
+      el('thead', {}, el('tr', {}, ...['Hunt', 'Planner', 'Draw', 'Points needed now', 'Avg points of those who drew', 'Your points', 'Outlook'].map((t, i) => el('th', { class: i < 3 ? 'l' : null, text: t })))),
       el('tbody', {}, ...rows))));
 
   const notes = el('details', {}, el('summary', { text: 'How the plan is worked out, and what it can\'t know' }), el('ul', {},

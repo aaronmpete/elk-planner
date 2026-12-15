@@ -1429,6 +1429,13 @@ function start(S) {
     for (let k = 0; k < 30; k++) if (pts + k >= cr.need(from + k) - 1e-9) return from + k;
     return Infinity;
   };
+  // Average points held by the applicants who drew, from the latest draw's results by point level
+  const avgDrawn = (h, who) => {
+    const rows = h.points && h.points[who];
+    if (!rows || !rows.length) return null;
+    const d = d3.sum(rows, (r) => r[2]);
+    return d ? { avg: d3.sum(rows, (r) => r[0] * r[2]) / d, n: d, max: d3.max(rows.filter((r) => r[2]), (r) => r[0]), min: d3.min(rows.filter((r) => r[2]), (r) => r[0]) } : null;
+  };
   const trendTxt = (cr) => cr.n < 3 ? '' : cr.slope >= 0.15 ? ' · +' + d3.format('.1~f')(cr.slope) + '/yr' : cr.slope <= -0.15 ? ' · ' + d3.format('.1~f')(cr.slope) + '/yr' : ' · steady';
   const cutTip = (cr) => 'Points needed to draw by points, by year: ' + cr.s.map(([y, v]) => y + ': ' + v).join(', ') + '.'
     + (cr.n >= 3 ? ' Next year about ' + d3.format('.1~f')(cr.need(cr.year + 1)) + ' if the trend holds.' : ' Too few years for a trend.');
@@ -2015,6 +2022,7 @@ function start(S) {
       nr: h.draw && h.draw.nrApps ? Math.min(1, (h.draw.nrDrew || 0) / h.draw.nrApps) : null,
       apps: h.draw ? h.draw.apps : h.last ? h.last.apps : null, success: succ, combo: odds != null && succ != null ? odds * succ : null,
       start: (h.dates[0] || [''])[0], snow: sn ? sn.s : null, snowF: sn,
+      avgF: avgDrawn(h, MY.res), avgPts: (avgDrawn(h, MY.res) || {}).avg ?? null,
       cutF: cr, cut: cr ? cr.now : null, likely: ly == null ? null : ly === Infinity ? 9999 : ly,
       ...(() => {   // the hunt's units together: public share by area, and permits per square mile of public land
         const us = h.units.map((u) => unitInfo.get(u)).filter((u) => u && u.areaKm2);
@@ -2155,6 +2163,7 @@ function start(S) {
       { f: 'odds', t: 'Draw odds', v: (r) => el('b', { text: oneIn(r.odds) }) },
       BYPTS && MY.pts != null && { f: 'mine', t: 'Your odds (' + (MY.res === 'res' ? 'resident' : 'nonresident') + ', ' + MY.pts + ' pts)', v: (r) => r.mineAt ? el('span', {}, el('b', { text: oneIn(r.mine) }), el('div', { class: 'ep-sub', text: (r.mineAt.exact ? '' : 'at ' + r.mineAt.at + ' pts: ') + comma(r.mineAt.drew) + ' of ' + comma(r.mineAt.apps) })) : '—' },
       all.some((r) => r.nr != null) && { f: 'nr', t: 'Nonresident odds', v: (r) => oneIn(r.nr) },
+      all.some((r) => r.avgF) && { f: 'avgPts', asc: true, t: 'Avg points of those who drew (' + (MY.res === 'res' ? 'resident' : 'nonresident') + ', ' + R.year + ')', v: (r) => r.avgF ? el('span', { title: comma(r.avgF.n) + ' ' + (MY.res === 'res' ? 'residents' : 'nonresidents') + ' drew, holding ' + d3.format('.1~f')(r.avgF.min) + ' to ' + d3.format('.1~f')(r.avgF.max) + ' points.' + (R.agency === 'WGFD' || R.agency === 'ODFW' ? ' Includes the estimated random-draw winners, who can hold few points.' : ''), text: d3.format('.1f')(r.avgF.avg) }) : '—' },
       all.some((r) => r.cutF) && { f: 'cut', asc: true, t: 'Points needed (' + (MY.res === 'res' ? 'resident' : 'nonresident') + ', ' + R.year + ')', v: (r) => r.cutF ? el('span', { title: cutTip(r.cutF), text: d3.format('.1~f')(r.cutF.now) + trendTxt(r.cutF) }) : '—' },
       all.some((r) => r.cutF) && MY.pts != null && { f: 'likely', asc: true, t: 'Your likely draw (' + MY.pts + ' pts)', v: (r) => r.likely == null ? '—' : r.likely === 9999 ? el('span', { class: 'ep-sub', title: 'Points needed are climbing at least as fast as you earn them.', text: 'Not at this pace' }) : el('b', { text: r.likely === R.year + 1 ? 'Next draw (' + r.likely + ')' : String(r.likely) }) },
       { f: 'success', t: 'Success' + (EP.win === '1' ? ' (latest)' : ', ' + EP.win + '-yr'), v: (r) => r.success != null ? pct(r.success) : '—' },
