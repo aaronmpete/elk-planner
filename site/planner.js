@@ -1219,7 +1219,9 @@ function start(S) {
       el('header', { class: 'band' }, el('p', { class: 'ep-crumb' }, el('a', { href: '/', text: 'Big Game Planner' }), ' / ', U_.back, slLink()), U_.title, U_.star = el('div', { class: 'ep-starrow' }), U_.tabs, U_.sub, U_.flags = el('div', { class: 'ep-flags' })),
       el('div', { class: 'ep-controls' },
         ctl(C.methodWord || 'Weapon', seg('method', C.weapons.map((w) => [w.key, w.label]), EP.method, C.methodWord || 'Weapon')),
-        ctl('Averaging window', seg('win', WINOPTS, EP.win, 'Averaging window'))),
+        ctl('Averaging window', seg('win', WINOPTS, EP.win, 'Averaging window')),
+        DRAW && !NOTAG ? ctl('Draw odds for', seg('tag', tagOpts, EP.tag, 'Draw odds for')) : null,
+        DRAW && C.residency ? resSwitch() : null),
       U_.kpis = el('div', { class: 'ep-kpis' }),
       el('section', { class: 'ep-card' }, U_.mapTitle = el('h2'), el('p', { class: 'ep-cap', text: window.L ? 'The ' + lu + ' is outlined in orange; neighboring ' + Us + ' in white. Drag to pan, pinch or use + and − to zoom, and click a neighbor to open its page. Use the layer button at the top right to switch to topo or turn on public land by agency (BLM data; state and private land show uncolored). Satellite photos are USGS aerial imagery.' + (MIG ? ' The migration layer (same button) shows ' + MIGBY() + '-mapped ' + MIG.species + ' winter range, migration corridors and stopovers.' : '') + (FIRE ? ' The wildfire layer shows fires since ' + FIRE.first + ', colored by age.' : '') + (SNOW ? ' The snow layer shows typical snow depth for a given week; slide to change the week.' : '') + ' ' + cap(U) + ' lines are simplified, so check exact boundaries in the regulations.' : 'The ' + lu + ' is outlined in orange. Neighboring ' + Us + ' are shaded by success for the same weapon and window, ' + SHADE + ' green being better. Tap a neighbor to open its page.' }), U_.map = el('div', { class: 'ep-map ep-umap' }), U_.dl = el('p', { class: 'ep-dlrow' })),
       MIG ? (U_.mig = el('section', { class: 'ep-card ep-migcard' })) : null,
@@ -1394,12 +1396,21 @@ function start(S) {
     let big = null, lbl = 'Draw odds';
     const z = zoneInfo.get(info.zone || zoneOfUnit.get(EP.sel) || '');
     if (DRAW && z && z.draw) {
-      const g = C.tagOptions.filter((t) => z.draw[t] != null).map((t) => t + ' tag ' + pct(+z.draw[t]));
-      if (g.length) { lines.push('Nonresident general tag draw (' + C.drawYear + '): ' + g.join(', ') + '. Residents buy OTC.'); big = +z.draw[C.tagOptions.find((t) => z.draw[t] != null)]; lbl = 'Nonresident tag draw, ' + C.drawYear; }
+      const tags = C.tagOptions.filter((t) => z.draw[t] != null);
+      if (tags.length && C.residency && EP.res === 'r') {
+        lines.push('Residents buy ' + tags.join(' and ') + ' tags for the ' + z.zone + ' zone over the counter: no draw. Switch to Nonresident above for the draw odds.');
+        big = null; lbl = 'Resident tags, ' + z.zone + ' zone';
+      } else if (tags.length) {
+        const t = tags.includes(EP.tag) ? EP.tag : tags[0], others = tags.filter((x) => x !== t);
+        lines.push('Of nonresidents who picked the ' + z.zone + ' zone ' + t + ' tag first in IDFG\'s ' + C.drawYear + ' draw, ' + pct(+z.draw[t]) + ' drew one.'
+          + (others.length ? ' ' + others.map((x) => x + ' tag: ' + pct(+z.draw[x])).join(', ') + '.' : '')
+          + (z.nrTags ? ' ' + comma(z.nrTags) + ' nonresident ' + tags[0] + ' tags in the zone.' : '') + ' The tags cover different seasons: check which one has your weapon\'s season below.');
+        big = +z.draw[t]; lbl = 'Nonresident draw odds, ' + z.zone + ' zone ' + t + ' tag (' + C.drawYear + ')';
+      }
     }
     if (info.nrDraw) {
-      const g = [info.nrDraw.regular && 'regular ' + pct(info.nrDraw.regular.odds), info.nrDraw.whitetail && 'whitetail ' + pct(info.nrDraw.whitetail.odds)].filter(Boolean);
-      if (g.length) { lines.push('Nonresident general tag draw (' + C.nrDrawYear + '): ' + g.join(', ') + '. Residents buy OTC.'); if (big == null) { big = (info.nrDraw.regular || info.nrDraw.whitetail).odds; lbl = 'Nonresident tag draw, ' + C.nrDrawYear; } }
+      const g = [info.nrDraw.regular && pct(info.nrDraw.regular.odds) + ' drew a regular deer tag', info.nrDraw.whitetail && pct(info.nrDraw.whitetail.odds) + ' a whitetail-only tag'].filter(Boolean);
+      if (g.length) { lines.push('Of nonresidents who picked ' + lu + ' ' + EP.sel + ' first in IDFG\'s ' + C.nrDrawYear + ' draw, ' + g.join(' and ') + '. Residents buy deer tags over the counter.'); if (big == null) { big = (info.nrDraw.regular || info.nrDraw.whitetail).odds; lbl = 'Nonresident draw odds, ' + (info.nrDraw.regular ? 'regular' : 'whitetail') + ' deer tag (' + C.nrDrawYear + ')'; } }
     }
     let go = null;
     if (REGS && REGS.units[EP.sel]) {
@@ -1423,7 +1434,7 @@ function start(S) {
       }
     } else if (!REGS) lines.push('Loading draw hunts…');
     if (!lines.length) lines.push('No draw for this ' + lu + ': general tags here are OTC.');
-    return el('div', { class: 'ep-card' }, el('p', { class: 'ep-kl', text: lbl }), el('div', { class: 'ep-big', text: big == null ? (lines[0].startsWith('No draw') ? 'OTC' : '—') : oneIn(big) }),
+    return el('div', { class: 'ep-card' }, el('p', { class: 'ep-kl', text: lbl }), el('div', { class: 'ep-big', text: big == null ? (lines[0].startsWith('No draw') || /over the counter/.test(lines[0]) ? 'OTC' : '—') : oneIn(big) }),
       el('div', { class: 'ep-sub', text: lines.join(' ') }), go);
   }
 
