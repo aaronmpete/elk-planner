@@ -1960,7 +1960,7 @@ function start(S) {
   }
 
   // ---------- draw-hunt view of the planner: special permits (WA) / controlled hunts (ID) ----------
-  const PF = { w: '', sex: '', open: true, unit: '', sort: 'odds', dir: 'desc', q: '', pts: '' };
+  const PF = { w: '', sex: '', open: true, unit: '', sort: 'fit', dir: 'desc', q: '', pts: '', pri: '' };
   const sexOf = (legal) => /antlerless|cow|doe/i.test(legal || '') && !/or antlered|either/i.test(legal || '') ? 'f' : /any elk|any deer|either|or antlered/i.test(legal || '') ? 'a' : 'm';
   // Hunts with no single weapon: "All Methods" (any legal weapon) fits every weapon; "Short-Range Weapons" and
   // "Archery or Muzzleloader" fit archery and muzzleloader.
@@ -2009,6 +2009,11 @@ function start(S) {
       apps: h.draw ? h.draw.apps : h.last ? h.last.apps : null, success: succ, combo: odds != null && succ != null ? odds * succ : null,
       start: (h.dates[0] || [''])[0], snow: sn ? sn.s : null, snowF: sn,
       cutF: cr, cut: cr ? cr.now : null, likely: ly == null ? null : ly === Infinity ? 9999 : ly,
+      ...(() => {   // the hunt's units together: public share by area, and permits per square mile of public land
+        const us = h.units.map((u) => unitInfo.get(u)).filter((u) => u && u.areaKm2);
+        const a = d3.sum(us, (u) => u.areaKm2), pa = d3.sum(us, (u) => u.areaKm2 * (u.publicShare || 0));
+        return { pub: a ? pa / a : null, press: pa > 1 && h.permits != null ? h.permits / (pa * 0.386102) : null };
+      })(),
       mine: (() => { const o = oddsAt(h, MY.res, MY.pts); return o ? o.odds : null; })(), mineAt: oddsAt(h, MY.res, MY.pts),
       bucks: h.last && h.last.bucks != null ? h.last.bucks : null, p4: h.last ? h.last.p4 ?? null : null, p5: h.last ? h.last.p5 ?? null : null,
       p4n: h.last ? h.last.p4n || 0 : 0, p5n: h.last ? h.last.p5n || 0 : 0,
@@ -2038,7 +2043,41 @@ function start(S) {
     ptsIn.addEventListener('change', () => { const v = ptsIn.value === '' ? null : Math.max(0, Math.round(+ptsIn.value)); MY.pts = isNaN(v) ? null : v; saveMy(); if (MY.pts != null) { PF.sort = 'mine'; PF.dir = 'desc'; } drawPermits(); });
     const rows = all.filter((r) => (!PF.w || wFits(r.h, PF.w)) && (!PF.sex || r.sex === PF.sex || (PF.sex !== 'a' && r.sex === 'a')) && (!PF.open || r.open)
       && (!PF.pts || (PF.pts === '4' ? r.p4n > 0 : r.p5n > 0)) && (!PF.unit || r.h.units.includes(PF.unit)) && (!PF.q || (r.name + ' ' + r.num + ' ' + r.units).toLowerCase().includes(PF.q.toLowerCase())));
+    // What matters to you: each pick ranks the hunts shown (0 to 1), and the match score is the average
+    const DPRI = [
+      { k: 'd', t: 'Easy draw', v: (r) => MY.pts != null && r.mine != null ? r.mine : MY.res === 'nr' && r.nr != null ? r.nr : r.odds },
+      { k: 's', t: 'High success', v: (r) => r.h.last && r.h.last.hunters >= 10 ? r.success : null },
+      { k: 't', t: 'Big ' + SP.males, v: (r) => r.p4 != null ? (r.bucks >= 10 ? r.p4 : null) : r.h.last && r.h.last.trophy != null ? r.h.last.trophy : null },
+      { k: 'p', t: 'Public land', v: (r) => r.pub },
+      { k: 'q', t: 'Few hunters per mile', v: (r) => r.press == null ? null : -r.press },
+      { k: 'n', t: 'Soon at my points', v: (r) => r.likely == null ? null : -r.likely },
+      { k: 'w', t: 'Little snow', v: (r) => r.snow == null ? null : -r.snow },
+      { k: 'x', t: 'Deep snow (late hunts)', v: (r) => r.snow }
+    ].filter((x) => all.some((r) => x.v(r) != null));
+    const dDefault = DPRI.some((x) => x.k === 'n') ? 'ns' : 'ds';
+    const dOn = () => { const p = DPRI.filter((x) => (PF.pri || dDefault).includes(x.k)); return p.length ? p : DPRI.filter((x) => 'ds'.includes(x.k)); };
+    {
+      const rank = (vals) => { const s = vals.filter((v) => v != null).sort((a, b) => a - b); return (v) => v == null || !s.length ? null : (d3.bisectLeft(s, v) + d3.bisectRight(s, v)) / 2 / s.length; };
+      const on = dOn().map((x) => ({ x, f: rank(rows.map(x.v)) }));
+      rows.forEach((r) => { const ps = on.map(({ x, f }) => f(x.v(r))).filter((v) => v != null); r.fit = ps.length && ps.length * 2 >= on.length ? d3.mean(ps) : null; });
+    }
+    const priBox = el('div', { class: 'ep-pri' }, el('span', { class: 'ep-pri-l', text: 'What matters to you (pick any):' }), ...DPRI.map((x) => {
+      const onK = new Set(dOn().map((y) => y.k));
+      const b = el('button', { type: 'button', class: onK.has(x.k) ? 'on' : null, 'aria-pressed': String(onK.has(x.k)), text: (onK.has(x.k) ? '✓ ' : '') + x.t });
+      b.addEventListener('click', () => {
+        const n = new Set(onK);
+        if (n.has(x.k)) { if (n.size > 1) n.delete(x.k); } else { n.add(x.k); if (x.k === 'w') n.delete('x'); if (x.k === 'x') n.delete('w'); }
+        PF.pri = DPRI.filter((y) => n.has(y.k)).map((y) => y.k).join('');
+        PF.sort = 'fit'; PF.dir = 'desc';
+        drawPermits();
+      });
+      return b;
+    }));
     sortRows(rows, PF.sort, PF.dir);
+    if (PF.sort === 'fit') {   // hunts with no score (too little data) go last
+      const a = rows.filter((r) => r.fit != null), b = rows.filter((r) => r.fit == null);
+      rows.splice(0, rows.length, ...a, ...b);
+    }
     const wOpts = [['', 'All'], ...['archery', 'muzzleloader', 'modern', 'rifle'].filter((w) => all.some((r) => r.w === w)).map((w) => [w, WLABEL[w]])];
     if (PF.w === 'x') PF.w = '';
     const seg2 = (opts, cur, set, aria) => {
@@ -2062,7 +2101,7 @@ function start(S) {
       BYPTS ? ctl('Your ' + (R.pointsWord || 'points'), ptsIn) : null,
       PTS ? ctl('Bucks taken, ' + WSPAN() + ' harvest reports', seg2([['', 'Any'], ['4', '4+ pt'], ['5', '5+ pt']], PF.pts, (v) => { PF.pts = v; }, 'Point class of bucks taken')) : null,
       ctl(cap(U), unitSel), ctl('Search', q),
-      el('label', { class: 'ep-check' }, openCb, ' Open to all hunters only (hide master hunter, youth, senior, disabled and other restricted hunts)'));
+      el('label', { class: 'ep-check' }, openCb, ' Open to all hunters only (hide master hunter, youth, senior, disabled and other restricted hunts)'), priBox);
     // map: each unit shaded by the best draw odds among the hunts shown
     const best = new Map();
     rows.forEach((r) => r.h.units.forEach((u) => { const b = best.get(u); if (!b || (r.odds ?? -1) > (b.odds ?? -1)) best.set(u, { odds: r.odds, r, n: (b ? b.n : 0) + 1, permits: (b ? b.permits : 0) + (r.permits || 0) }); else { b.n += 1; b.permits += r.permits || 0; } }));
@@ -2070,7 +2109,9 @@ function start(S) {
     const tableBody = el('tbody');
     const cols = [
       { f: 'num', t: 'Hunt', l: 1, v: (r) => el('span', { class: 'nowrap' }, starBtn(huntItem(r.h), true), r.h.url ? el('a', { href: r.h.url, target: '_blank', rel: 'noopener', text: r.num }) : r.num) },
+      { f: 'fit', t: 'Match', v: (r) => r.fit == null ? '—' : el('b', { title: 'How this hunt ranks on what you picked (' + dOn().map((x) => x.t.toLowerCase()).join(', ') + '), among the hunts shown: 100 is the best.', text: Math.round(r.fit * 100) + '/100' }) },
       { f: 'name', t: 'Name', l: 1, v: (r) => el('span', {}, el('b', { text: r.name }), r.h.category ? el('div', { class: 'ep-sub', text: r.h.category }) : null) },
+      { f: 'pub', t: 'Public land', v: (r) => r.pub == null ? '—' : pct(r.pub) },
       { f: 'units', t: cap(Us), l: 1, v: (r) => r.h.units.length > 6 ? r.h.units.slice(0, 6).join(', ') + ' +' + (r.h.units.length - 6) : r.units },
       { f: 'w', t: 'Weapon', l: 1, v: (r) => WLABEL[r.w] || r.h.method || '' },
       { f: 'start', t: 'Dates', l: 1, v: (r) => ranges(r.dates) },

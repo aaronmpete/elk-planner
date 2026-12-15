@@ -21,7 +21,7 @@ const fmt1 = (v) => (Math.round(v * 10) / 10).toString();
 const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? d; } catch (e) { return d; } };
 const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage off */ } };
 
-const SET = Object.assign({ home: '', budget: null, years: 5 }, get('bgp-plan', {}));
+const SET = Object.assign({ home: '', budget: null, years: 5, view: '' }, get('bgp-plan', {}));
 const saveSet = () => put('bgp-plan', SET);
 const points = () => (get('bgp-points', {}) || {}).by || {};
 const setPoints = (code, v) => {
@@ -200,8 +200,16 @@ function draw(D) {
       return lab(STATES[g.st] + ' ' + g.sp + (g.who === 'res' ? ' (resident)' : ' (nonresident)') + (RULES[g.st][g.who] === 'random' ? ': no points ' : ''), RULES[g.st][g.who] === 'random' ? el('span', { class: 'ep-sub', text: 'Random draw' }) : i);
     })));
 
-  // simulate and lay out by year
-  const sims = groups.map((g) => ({ g, ...simulate(g, fees, Y0, H) }));
+  // simulate, then lay out one state at a time (tabs), or all states together
+  const allSims = groups.map((g) => ({ g, ...simulate(g, fees, Y0, H) }));
+  const stList = [...new Set(groups.map((g) => g.st))];
+  if (SET.view !== 'all' && !stList.includes(SET.view)) SET.view = stList[0];
+  const sims = SET.view === 'all' ? allSims : allSims.filter((x) => x.g.st === SET.view);
+  const tabs = el('div', { class: 'ep-seg', role: 'group', 'aria-label': 'State' }, ...[...stList.map((st) => [st, STATES[st]]), ...(stList.length > 1 ? [['all', 'All states']] : [])].map(([k, t]) => {
+    const b = el('button', { type: 'button', class: SET.view === k ? 'on' : null, 'aria-pressed': String(SET.view === k), text: t });
+    b.addEventListener('click', () => { SET.view = k; saveSet(); draw(D); });
+    return b;
+  }));
   const yearRows = [];
   for (let k = 0; k < H; k++) {
     const y = Y0 + k, lines = [];
@@ -220,14 +228,16 @@ function draw(D) {
       worst += r.act === 'chance' ? r.ifDraw : cost;
       lines.push(el('li', { class: cls }, el('b', { text: name + ': ' }), txt, el('span', { class: 'ep-plancost', text: ' ' + usd(cost) + (r.act === 'chance' ? ' (' + usd(r.ifDraw) + ' if you draw)' : '') })));
     }
-    const over = SET.budget != null && tot > SET.budget, risk = SET.budget != null && !over && worst > SET.budget;
+    const useBudget = SET.budget != null && (SET.view === 'all' || stList.length === 1);   // the budget covers every state together
+    const over = useBudget && tot > SET.budget, risk = useBudget && !over && worst > SET.budget;
     yearRows.push(el('div', { class: 'ep-planyr' + (over ? ' ep-over' : '') },
       el('div', { class: 'ep-planhd' }, el('b', { text: String(y) }), el('span', { text: usd(tot) + (worst > tot ? ' · up to ' + usd(worst) + ' if every long shot draws' : '') + (over ? ' · over your ' + usd(SET.budget) + ' budget' : '') }),
         risk ? el('span', { class: 'ep-planrisk', text: 'A lucky draw would put you over budget' }) : null),
       el('ul', {}, ...lines)));
   }
-  const tl = el('section', { class: 'ep-card' }, el('h2', { text: 'Year by year' }),
-    el('p', { class: 'ep-cap', text: 'Your top choice in each state comes first: the order of your shortlist. Each year you either draw, build a point, or take your chances. Costs are what you\'d pay that year (license and tag added in the years you draw).' }),
+  const tl = el('section', { class: 'ep-card' }, el('h2', { text: 'Year by year' + (SET.view === 'all' ? ', all states' : ', ' + STATES[SET.view]) }),
+    el('div', { class: 'ep-controls ep-rtabs' }, tabs),
+    el('p', { class: 'ep-cap', text: (SET.view === 'all' ? 'Every state together, with what you\'d spend across all of them each year. ' : 'This state on its own' + (SET.budget != null && stList.length > 1 ? '; your budget is checked against all states together under All states' : '') + '. ') + 'Your top choice in each state comes first: the order of your shortlist. Each year you either draw, build a point, or take your chances. Costs are what you\'d pay that year (license and tag added in the years you draw).' }),
     ...yearRows);
 
   // hunt summary
