@@ -596,13 +596,13 @@ function start(S) {
     const NEED = { apply: 'To apply', hunt: 'To hunt', opt: 'Optional' };
     costCap.textContent = C.name + ' ' + SP.name.toLowerCase() + ' fees, ' + FEES.year + (who.length === 2 ? ', for residents and nonresidents' : who[0] === 'res' ? ', for residents' : ', for nonresidents')
       + (who.some((k) => (FEESP[k] || []).some((x) => x.upfront))
-        ? '. You send the license fee with your application, and it comes back if you don\'t draw: only the application fee is kept. "To hunt" is everything you need in the field once you draw. Prices change, and agencies add small processing fees: check before you buy.'
+        ? '. You send the license fee with your application, and it comes back if you don\'t draw: only the "To apply" items are kept. "To hunt" is everything you need in the field once you draw. Prices change, and agencies add small processing fees: check before you buy.'
         : '. "To apply" is what you pay up front and don\'t get back; "To hunt" adds the license and tag you need in the field. Prices change, and agencies add small processing fees: check before you buy.');
     costBox.replaceChildren(...who.map((k) => {
       const items = FEESP[k] || [];
       const sum = (f) => d3.sum(items.filter(f), (x) => x.$);
       const apply = sum((x) => x.need === 'apply'), hunt = apply + sum((x) => x.need === 'hunt');
-      const up = sum((x) => x.upfront);   // Wyoming: the license is paid with the application and refunded if you don't draw
+      const up = sum((x) => x.upfront);   // Wyoming and Montana nonresident combos: the license is paid with the application and refunded if you don't draw
       const url = k === 'nr' && FEES.urlNr ? FEES.urlNr : FEES.url;
       return el('div', { class: 'ep-costcol' },
         el('h3', { text: k === 'res' ? 'Residents' : 'Nonresidents' }),

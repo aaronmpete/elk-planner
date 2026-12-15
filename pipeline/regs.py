@@ -589,7 +589,7 @@ OR_DRAW = [  # newest first; the first one that loads is used
 ]
 OR_LINKS = [{"t": "ODFW controlled hunts: how the draw works", "url": "https://myodfw.com/articles/controlled-hunt-navigation"},
             {"t": "ODFW harvest statistics", "url": "https://myodfw.com/articles/big-game-hunting-harvest-statistics"}]
-OR_CODE = re.compile(r"^([A-Z]{0,3}\d{3}[A-Z]?[A-Z0-9]*)$")
+OR_CODE = re.compile(r"^([A-Z]{0,3}\d{3}[A-Z]?[A-Z0-9]*(?:-\d+)?)$")
 
 
 def or_read_report(path, year):
@@ -603,6 +603,8 @@ def or_read_report(path, year):
     items = []   # ("s", code, summary numbers, inline point row or None) or ("p", point row)
     for line in lines:
         t = line.split()
+        while t and t[-1] == "Summary":   # header words that wrap onto a summary line
+            t.pop()
         if not t:
             continue
         nums = []
@@ -615,14 +617,26 @@ def or_read_report(path, year):
             items.append(("s", t[0], nums[-16:-6] if row else nums[-10:], row, " ".join(t[1:len(t) - (16 if row else 10)])))
         elif len(t) == 6 and all(x.isdigit() for x in t):
             items.append(("p", [int(x) for x in t]))
-    rising = any(k[0] == "s" and k[3] and k[3][0] == 0 for k in items[:40])
+        elif len(nums) == 6 and len(t) > 6 and not t[0][0].isdigit() and not OR_CODE.match(t[0]):
+            items.append(("p", nums))   # a point row beside the wrapped end of a hunt name ("Habitat 2 0 1 0 0 0")
+    # Which way do the point rows run? Count rises and falls between neighbouring rows.
+    prs = [k[1][0] for k in items if k[0] == "p"]
+    rising = sum(b > a for a, b in zip(prs, prs[1:])) > sum(b < a for a, b in zip(prs, prs[1:]))
     out, groups = {}, []
     if rising:   # summary, then its point rows from 0 up
+        # A hunt's first point rows can sit a hair above its summary line, so the text puts them before it.
+        # Points only rise within a hunt: a row lower than the one before starts the next hunt's rows.
+        pending = []
         for k in items:
             if k[0] == "s":
-                groups.append([k[1], [k[3]] if k[3] else []])
-            elif groups:
+                groups.append([k[1], sorted(pending + ([k[3]] if k[3] else []))])
+                pending = []
+            elif pending:   # a fall inside pending rows means they belonged to a summary line we couldn't read
+                pending = pending + [k[1]] if k[1][0] > pending[-1][0] else [k[1]]
+            elif groups and (not groups[-1][1] or k[1][0] > groups[-1][1][-1][0]):
                 groups[-1][1].append(k[1])
+            else:
+                pending = [k[1]]
     else:        # point rows run high to low around the summary line; a rise in points starts the next hunt
         blocks, owner = [], []
         for k in items:
@@ -652,6 +666,11 @@ def or_read_report(path, year):
         # The point rows cover the preference point draw (75% of tags). The rest go to a random draw of everyone
         # still in, so spread those evenly over the applicants each class had left: an estimate of overall odds.
         dr = out[code]["draw"]
+        # Check the rows against the hunt's own totals; a row put under the wrong hunt shows up here, and wrong
+        # point tables are worse than none.
+        ok = lambda got, want: abs(got - want) <= max(2, 0.02 * want)
+        if not (ok(sum(r[2] for r in b), dr["resApps"]) and ok(sum(r[4] for r in b), dr["nrApps"])):
+            continue
         p1 = sum(rd + nd for p, a, ra, rd, na, nd in b)
         left = dr["apps"] - p1
         q = max(0.0, min(1.0, (dr["drew"] - p1) / left)) if left > 0 else 0.0

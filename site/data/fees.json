@@ -3,7 +3,7 @@
  "note": "Edited by hand from each agency's own fee pages. need: apply = paid to apply, not refunded; hunt = paid to hunt (when you draw or buy); opt = optional or an alternative to the line above it. $ is US dollars; agencies may add a small processing fee.",
  "states": {
   "id": {
-   "year": "current Idaho prices (2026)",
+   "year": "current Idaho prices (checked Dec. 14, 2026)",
    "url": "https://idfg.idaho.gov/licenses/fees-resident",
    "urlNr": "https://idfg.idaho.gov/licenses/fees-nonresident",
    "elk": {
@@ -24,7 +24,7 @@
       "t": "Controlled hunt application",
       "$": 6.25,
       "need": "opt",
-      "n": "Only for controlled hunts; not refunded."
+      "n": "$6.25; only for controlled hunts, not refunded."
      },
      {
       "t": "Elk tag",
@@ -47,10 +47,10 @@
       "n": "Charged once a year with your first license."
      },
      {
-      "t": "Controlled hunt application",
+      "t": "Draw application",
       "$": 18,
-      "need": "opt",
-      "n": "Only for controlled hunts; not refunded."
+      "need": "apply",
+      "n": "$18 per species, not refunded. From the 2027 season nonresidents apply in IDFG's draw for general tags too (Dec. 5–15 and Feb. 5–15), and the same fee applies to controlled hunts."
      },
      {
       "t": "Elk tag",
@@ -78,7 +78,7 @@
       "t": "Controlled hunt application",
       "$": 6.25,
       "need": "opt",
-      "n": "Only for controlled hunts; not refunded."
+      "n": "$6.25; only for controlled hunts, not refunded."
      },
      {
       "t": "Deer tag",
@@ -101,10 +101,10 @@
       "n": "Charged once a year with your first license."
      },
      {
-      "t": "Controlled hunt application",
+      "t": "Draw application",
       "$": 18,
-      "need": "opt",
-      "n": "Only for controlled hunts; not refunded."
+      "need": "apply",
+      "n": "$18 per species, not refunded. From the 2027 season nonresidents apply in IDFG's draw for general tags too (Dec. 5–15 and Feb. 5–15), and the same fee applies to controlled hunts."
      },
      {
       "t": "Deer tag",
@@ -141,16 +141,22 @@
       "n": "OTC."
      },
      {
-      "t": "Elk permit or Elk B application",
-      "$": 5,
+      "t": "Elk permit application",
+      "$": 9,
       "need": "opt",
-      "n": "Per drawing; not refunded. Bonus points are optional and extra."
+      "n": "Per drawing; not refunded. Includes the $4 special elk permit fee. Elk B: $5 application, included in the B license price."
      },
      {
       "t": "Elk B license (antlerless)",
       "$": 20,
       "need": "opt",
       "n": "If you draw one, or OTC where FWP sells them."
+     },
+     {
+      "t": "Bonus point (special permit)",
+      "$": 2,
+      "need": "opt",
+      "n": "Optional, per species, added to the permit application (Montana Code 87-2-113)."
      }
     ],
     "nr": [
@@ -158,29 +164,38 @@
       "t": "General elk combination license",
       "$": 1112,
       "need": "hunt",
-      "n": "Drawn. Includes the general elk license, a season fishing license and upland birds. Big game (deer and elk) combination: $1,312."
+      "n": "Drawn. Paid in full when you apply; FWP refunds the license fee if you don’t draw. Includes the general elk license, a season fishing license and upland birds. Big game (deer and elk) combination: $1,312.",
+      "upfront": true
      },
      {
       "t": "Base hunting license",
       "$": 50,
-      "need": "hunt"
+      "need": "apply",
+      "n": "Paid with the combination application and not refunded."
      },
      {
       "t": "Conservation license",
       "$": 10,
-      "need": "hunt"
+      "need": "apply",
+      "n": "Paid with the combination application and not refunded."
      },
      {
       "t": "Aquatic Invasive Species Prevention Pass",
       "$": 7.5,
-      "need": "hunt",
-      "n": "Needed because the combination license includes fishing."
+      "need": "apply",
+      "n": "Needed because the combination license includes fishing. Paid with the combination application and not refunded."
      },
      {
       "t": "Application fee",
       "$": 5,
       "need": "apply",
       "n": "Per drawing; not refunded."
+     },
+     {
+      "t": "Elk permit application",
+      "$": 9,
+      "need": "opt",
+      "n": "Only if you also apply for a special permit; not refunded. $5 application plus the $4 special elk permit fee."
      },
      {
       "t": "Preference point (combination license)",
@@ -193,6 +208,12 @@
       "$": 270,
       "need": "opt",
       "n": "If you draw one, or OTC where FWP sells them."
+     },
+     {
+      "t": "Bonus point (special permit)",
+      "$": 20,
+      "need": "opt",
+      "n": "Optional, per species, added to the permit application (Montana Code 87-2-113)."
      }
     ]
    },
@@ -215,16 +236,22 @@
       "n": "OTC."
      },
      {
-      "t": "Deer permit or Deer B application",
+      "t": "Deer permit application",
       "$": 5,
       "need": "opt",
-      "n": "Per drawing; not refunded. Bonus points are optional and extra."
+      "n": "Per drawing; not refunded. Deer B: $5 application, included in the B license price."
      },
      {
       "t": "Deer B license (antlerless)",
       "$": 10,
       "need": "opt",
       "n": "If you draw one, or OTC where FWP sells them."
+     },
+     {
+      "t": "Bonus point (special permit)",
+      "$": 2,
+      "need": "opt",
+      "n": "Optional, per species, added to the permit application (Montana Code 87-2-113)."
      }
     ],
     "nr": [
@@ -232,29 +259,38 @@
       "t": "General deer combination license",
       "$": 760,
       "need": "hunt",
-      "n": "Drawn. Includes the general deer license, a season fishing license and upland birds."
+      "n": "Drawn. Paid in full when you apply; FWP refunds the license fee if you don’t draw. Includes the general deer license, a season fishing license and upland birds.",
+      "upfront": true
      },
      {
       "t": "Base hunting license",
       "$": 50,
-      "need": "hunt"
+      "need": "apply",
+      "n": "Paid with the combination application and not refunded."
      },
      {
       "t": "Conservation license",
       "$": 10,
-      "need": "hunt"
+      "need": "apply",
+      "n": "Paid with the combination application and not refunded."
      },
      {
       "t": "Aquatic Invasive Species Prevention Pass",
       "$": 7.5,
-      "need": "hunt",
-      "n": "Needed because the combination license includes fishing."
+      "need": "apply",
+      "n": "Needed because the combination license includes fishing. Paid with the combination application and not refunded."
      },
      {
       "t": "Application fee",
       "$": 5,
       "need": "apply",
       "n": "Per drawing; not refunded."
+     },
+     {
+      "t": "Deer permit application",
+      "$": 5,
+      "need": "opt",
+      "n": "Only if you also apply for a special permit; not refunded."
      },
      {
       "t": "Preference point (combination license)",
@@ -267,11 +303,17 @@
       "$": 75,
       "need": "opt",
       "n": "If you draw one, or OTC where FWP sells them."
+     },
+     {
+      "t": "Bonus point (special permit)",
+      "$": 20,
+      "need": "opt",
+      "n": "Optional, per species, added to the permit application (Montana Code 87-2-113)."
      }
     ]
    },
    "notes": [
-    "Montana's bonus points for deer and elk permits are an optional fee added to the application; FWP lists the price when you apply."
+    "Checked Dec. 14, 2026 against FWP's resident and nonresident fee pages and Montana Code 87-2-113 (application and bonus point fees) and 87-2-704 ($4 special elk permit fee). If you draw a combination license but not the elk or deer permit you applied for, FWP offers an 80% refund of the license fee."
    ]
   },
   "or": {
@@ -509,7 +551,7 @@
       "t": "Preference point",
       "$": 75,
       "need": "opt",
-      "n": "Bought separately (July 1 to Nov. 1); unsuccessful applicants don't get one automatically. $75 from Jan. 1, 2027 (was $52)."
+      "n": "Bought separately from July 1 to Oct. 31 (Nov. 2 in 2026); unsuccessful applicants don't get one automatically. $75 from Jan. 1, 2027 (was $52)."
      },
      {
       "t": "Archery license",
@@ -569,7 +611,7 @@
       "t": "Preference point",
       "$": 75,
       "need": "opt",
-      "n": "Bought separately (July 1 to Nov. 2); unsuccessful applicants don't get one automatically."
+      "n": "Bought separately from July 1 to Oct. 31 (Nov. 2 in 2026); unsuccessful applicants don't get one automatically. $75 from Jan. 1, 2027 (was $41)."
      },
      {
       "t": "Archery license",
