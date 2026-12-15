@@ -13,7 +13,7 @@
    "opens": "2026-12-05",
    "closes": "2026-12-15",
    "confirmed": true,
-   "after": "Results in early January 2027.",
+   "after": "Results in early January 2027; successful applicants claim tags by January 20, 2027.",
    "url": "https://idfg.idaho.gov/tag/quotas-nonresident"
   },
   {
@@ -26,8 +26,8 @@
    "what": "Idaho nonresident general deer and elk tag draw, 2027 season (second application period, leftover tags)",
    "opens": "2027-02-05",
    "closes": "2027-02-15",
-   "confirmed": false,
-   "after": "Expected from the 2026 dates (February 5–15). Check IDFG.",
+   "confirmed": true,
+   "after": "Leftover tags. Successful applicants claim tags by March 20, 2027.",
    "url": "https://idfg.idaho.gov/tag/quotas-nonresident"
   },
   {
@@ -121,11 +121,11 @@
    ],
    "who": "Nonresidents",
    "what": "Wyoming nonresident elk: limited quota and region general licenses, 2027 season",
-   "opens": "2027-01-02",
+   "opens": "2027-01-04",
    "closes": "2027-02-01",
-   "confirmed": false,
-   "after": "Expected: Wyoming rule sets January 31, and WGFD moved it to the next Monday (February 2) in 2026; January 31, 2027 is a Sunday. Applications can be changed or withdrawn until early May, and results come out in late May. Check WGFD.",
-   "url": "https://wgfd.wyo.gov/apply-or-buy"
+   "confirmed": true,
+   "after": "Applications can be changed or withdrawn until May 10; results May 20.",
+   "url": "https://wgfapps.wyo.gov/elsapplication/docs/ApplicationDatesDeadlinesPrices.htm"
   },
   {
    "state": "wy",
@@ -135,11 +135,11 @@
    ],
    "who": "Everyone",
    "what": "Wyoming resident elk, and resident and nonresident deer (limited quota, and nonresident region general deer)",
-   "opens": "2027-01-02",
+   "opens": "2027-01-04",
    "closes": "2027-05-31",
-   "confirmed": false,
-   "after": "Expected: Wyoming rule sets May 31 (June 1 in 2026, when May 31 fell on a Sunday). Results in mid-June. Check WGFD.",
-   "url": "https://wgfd.wyo.gov/apply-or-buy"
+   "confirmed": true,
+   "after": "Results June 17.",
+   "url": "https://wgfapps.wyo.gov/elsapplication/docs/ApplicationDatesDeadlinesPrices.htm"
   }
  ]
 }

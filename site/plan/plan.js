@@ -93,7 +93,9 @@ function costs(fees, st, sp, who) {
   const base = sum((x) => x.need === 'apply'), app = sum((x) => /application/i.test(x.t) && x.need !== 'apply');
   const pointOnly = sum((x) => /preference point$|^preference point/i.test(x.t) && !/combination/i.test(x.t));
   const tag = sum((x) => x.need === 'hunt');
-  return { apply: base + app, point: pointOnly || base + app, draw: base + app + tag, pointOnly: !!pointOnly };
+  // Montana: the optional bonus point fee is what earns a point, so a points plan pays it every year
+  const bonus = RULES[st] && RULES[st][who] === 'bonus' ? sum((x) => /^bonus point/i.test(x.t)) : 0;
+  return { apply: base + app + bonus, point: pointOnly || base + app + bonus, draw: base + app + bonus + tag, pointOnly: !!pointOnly };
 }
 
 function simulate(group, fees, Y0, H) {

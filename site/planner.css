@@ -464,3 +464,4 @@ td.nowrap, span.nowrap { white-space: nowrap; }
 .ep-driverng input[type=range] { flex: 1; accent-color: var(--blaze); }
 .ep-drivev { white-space: nowrap; font-size: 14px; }
 .ep-topmore { margin: 4px 0 8px; }
+.ep-costtot span.ep-costup { text-transform: none; letter-spacing: 0; font-size: 12px; max-width: 200px; }
