@@ -138,8 +138,16 @@ function draw(D) {
       const key = Object.keys(R.hunts).find((k) => String(R.hunts[k].num) === String(x.id));
       return key ? { key, h: R.hunts[key], m: model(st, R.hunts[key], who), item: x } : null;
     }).filter(Boolean);
-    if (hunts.length) groups.push({ code, st, sp, who, R, hunts, pts: pts[code] ?? 0, hasPts: pts[code] != null });
+    // Washington keeps points separately for each hunt category (quality, buck, antlerless...): one pool per category
+    const pools = st === 'wa' ? [...new Set(hunts.map((x) => x.h.category || ''))] : [null];
+    for (const cat of pools) {
+      const hs = cat == null ? hunts : hunts.filter((x) => (x.h.category || '') === cat);
+      const pk = cat ? code + '|' + cat : code;
+      if (hs.length) groups.push({ code, pk, cat, st, sp, who, R, hunts: hs, pts: pts[pk] ?? 0, hasPts: pts[pk] != null });
+    }
   }
+  const catShort = (c) => c.replace(/\b(Deer|Elk) (Hunt|Hunters)\b/g, '').replace(/\s+Hunt$/, '').replace(/\s+/g, ' ').trim() || c;
+  const gName = (g) => STATES[g.st] + ' ' + g.sp + (g.cat ? ' · ' + catShort(g.cat).toLowerCase() : '');
 
   // settings
   const home = el('select', { class: 'dash-select', 'aria-label': 'Your home state' }, el('option', { value: '', text: 'Somewhere else' }),
@@ -196,8 +204,8 @@ function draw(D) {
     el('p', { class: 'ep-cap', text: 'Points you hold now, going into the ' + Y0 + ' draw. They\'re the same points the planners use for "your odds", saved in this browser (and your account, if you\'re signed in).' }),
     el('div', { class: 'ep-planpts' }, ...groups.map((g) => {
       const i = el('input', { type: 'number', min: 0, max: 40, step: 1, class: 'dash-select ep-ptsin', value: g.hasPts ? g.pts : '', placeholder: '0', 'aria-label': STATES[g.st] + ' ' + g.sp + ' points' });
-      i.addEventListener('change', () => { const v = i.value === '' ? null : Math.max(0, Math.round(+i.value)); setPoints(g.code, isNaN(v) ? null : v); draw(D); });
-      return lab(STATES[g.st] + ' ' + g.sp + (g.who === 'res' ? ' (resident)' : ' (nonresident)') + (RULES[g.st][g.who] === 'random' ? ': no points ' : ''), RULES[g.st][g.who] === 'random' ? el('span', { class: 'ep-sub', text: 'Random draw' }) : i);
+      i.addEventListener('change', () => { const v = i.value === '' ? null : Math.max(0, Math.round(+i.value)); setPoints(g.pk, isNaN(v) ? null : v); draw(D); });
+      return lab(gName(g) + (g.cat ? ' points' : '') + (g.who === 'res' ? ' (resident)' : ' (nonresident)') + (RULES[g.st][g.who] === 'random' ? ': no points ' : ''), RULES[g.st][g.who] === 'random' ? el('span', { class: 'ep-sub', text: 'Random draw' }) : i);
     })));
 
   // simulate, then lay out one state at a time (tabs), or all states together
@@ -217,7 +225,7 @@ function draw(D) {
     for (const { g, years } of sims) {
       const r = years[k];
       if (!r || r.act === 'done') continue;
-      const name = STATES[g.st] + ' ' + g.sp;
+      const name = gName(g);
       const hn = r.hunt ? 'hunt ' + r.hunt.h.num + (r.hunt.h.name && r.hunt.h.name !== r.hunt.h.num ? ' (' + r.hunt.h.name + ')' : '') : '';
       let txt, cls = null;
       if (r.act === 'draw') { txt = 'Likely draw ' + hn + ': about ' + fmt1(r.need) + ' points needed, you\'ll have ' + fmt1(r.pts) + '. Points start over after.'; cls = 'ep-good'; }
@@ -250,7 +258,7 @@ function draw(D) {
       : last ? pct(last.byNow) + ' chance by ' + last.y : 'Behind your top choice';
     return el('tr', {},
       el('td', { class: 'l' }, el('a', { href: x.item.path || ('/' + SLUG[g.st] + '/' + g.sp + '/#h=d'), text: x.h.num }), el('div', { class: 'ep-sub', text: x.h.name || '' })),
-      el('td', { class: 'l', text: STATES[g.st] + ' ' + g.sp }),
+      el('td', { class: 'l', text: gName(g) }),
       el('td', { class: 'l', text: m.kind === 'pref' ? 'Preference points' : RULES[g.st][g.who] === 'bonus' ? 'Bonus points (weighted)' : RULES[g.st][g.who] === 'points' ? 'Points (weighted)' : 'Random' }),
       el('td', { text: needTxt, title: m.kind === 'pref' ? m.cr.s.map(([y, v]) => y + ': ' + v).join(', ') : null }),
       el('td', { text: RULES[g.st][g.who] === 'random' ? '—' : String(g.pts) }),

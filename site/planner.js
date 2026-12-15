@@ -1960,7 +1960,7 @@ function start(S) {
   }
 
   // ---------- draw-hunt view of the planner: special permits (WA) / controlled hunts (ID) ----------
-  const PF = { w: '', sex: '', open: true, unit: '', sort: 'fit', dir: 'desc', q: '', pts: '', pri: '' };
+  const PF = { w: '', sex: '', open: true, unit: '', sort: 'fit', dir: 'desc', q: '', pts: '', pri: '', cat: '' };
   const sexOf = (legal) => /antlerless|cow|doe/i.test(legal || '') && !/or antlered|either/i.test(legal || '') ? 'f' : /any elk|any deer|either|or antlered/i.test(legal || '') ? 'a' : 'm';
   // Hunts with no single weapon: "All Methods" (any legal weapon) fits every weapon; "Short-Range Weapons" and
   // "Archery or Muzzleloader" fit archery and muzzleloader.
@@ -2041,7 +2041,14 @@ function start(S) {
     const BYPTS = all.some((r) => r.h.points);
     const ptsIn = el('input', { type: 'number', min: 0, max: 40, step: 1, class: 'dash-select ep-ptsin', value: MY.pts == null ? '' : MY.pts, placeholder: 'e.g. 3', 'aria-label': 'Your bonus points' });
     ptsIn.addEventListener('change', () => { const v = ptsIn.value === '' ? null : Math.max(0, Math.round(+ptsIn.value)); MY.pts = isNaN(v) ? null : v; saveMy(); if (MY.pts != null) { PF.sort = 'mine'; PF.dir = 'desc'; } drawPermits(); });
-    const rows = all.filter((r) => (!PF.w || wFits(r.h, PF.w)) && (!PF.sex || r.sex === PF.sex || (PF.sex !== 'a' && r.sex === 'a')) && (!PF.open || r.open)
+    // Hunt categories (Washington: points are kept separately for each category)
+    const CATS = [...new Set(all.map((r) => r.h.category).filter(Boolean))];
+    const useCats = R.agency === 'WDFW' && CATS.length > 1;
+    if (!useCats || !CATS.includes(PF.cat)) PF.cat = '';
+    const catShort = (c) => c.replace(/\b(Deer|Elk) (Hunt|Hunters)\b/g, '').replace(/\s+Hunt$/, '').replace(/\s+/g, ' ').trim() || c;
+    const catKey = (c) => code + '|' + c;
+    const catPts = (c) => { try { const v = JSON.parse(localStorage.getItem('bgp-points') || 'null'); return v && v.by && v.by[catKey(c)] != null ? v.by[catKey(c)] : null; } catch (e) { return null; } };
+    const rows = all.filter((r) => (!PF.cat || r.h.category === PF.cat) && (!PF.w || wFits(r.h, PF.w)) && (!PF.sex || r.sex === PF.sex || (PF.sex !== 'a' && r.sex === 'a')) && (!PF.open || r.open)
       && (!PF.pts || (PF.pts === '4' ? r.p4n > 0 : r.p5n > 0)) && (!PF.unit || r.h.units.includes(PF.unit)) && (!PF.q || (r.name + ' ' + r.num + ' ' + r.units).toLowerCase().includes(PF.q.toLowerCase())));
     // What matters to you: each pick ranks the hunts shown (0 to 1), and the match score is the average
     const DPRI = [
@@ -2099,6 +2106,25 @@ function start(S) {
       ctl(cap(SP.male) + ' or ' + SP.females.replace(/s$/, ''), seg2([['', 'Any'], ['m', cap(SP.males)], ['f', cap(SP.females)]], PF.sex, (v) => { PF.sex = v; }, 'Legal animal')),
       BYPTS ? ctl('You apply as', seg2([['res', 'Resident'], ['nr', 'Nonresident']], MY.res, (v) => { MY.res = v; saveMy(); }, 'Residency')) : null,
       BYPTS ? ctl('Your ' + (R.pointsWord || 'points'), ptsIn) : null,
+      useCats ? ctl('Hunt category (points are kept per category)', (() => {
+        const sel = el('select', { class: 'dash-select', 'aria-label': 'Hunt category' }, el('option', { value: '', text: 'All categories' }),
+          ...CATS.map((c) => el('option', { value: c, text: catShort(c) + ' (' + all.filter((r) => r.h.category === c).length + ')' })));
+        sel.value = PF.cat;
+        sel.addEventListener('change', () => { PF.cat = sel.value; drawPermits(); });
+        return sel;
+      })()) : null,
+      useCats && PF.cat ? ctl('Your ' + catShort(PF.cat).toLowerCase() + ' points', (() => {
+        const i = el('input', { type: 'number', min: 0, max: 40, step: 1, class: 'dash-select ep-ptsin', value: catPts(PF.cat) ?? '', placeholder: '0', 'aria-label': 'Your ' + catShort(PF.cat) + ' points' });
+        i.addEventListener('change', () => {
+          try {
+            const v = JSON.parse(localStorage.getItem('bgp-points') || 'null') || {}; v.by = v.by || {};
+            const n = i.value === '' ? null : Math.max(0, Math.round(+i.value));
+            if (n == null || isNaN(n)) delete v.by[catKey(PF.cat)]; else v.by[catKey(PF.cat)] = n;
+            localStorage.setItem('bgp-points', JSON.stringify(v));
+          } catch (e) { /* storage may be off */ }
+        });
+        return el('span', {}, i, el('span', { class: 'ep-sub', text: ' Saved for your plan. WDFW weights the draw by points, but doesn\'t publish odds by points, so the odds here are for all applicants.' }));
+      })()) : null,
       PTS ? ctl('Bucks taken, ' + WSPAN() + ' harvest reports', seg2([['', 'Any'], ['4', '4+ pt'], ['5', '5+ pt']], PF.pts, (v) => { PF.pts = v; }, 'Point class of bucks taken')) : null,
       ctl(cap(U), unitSel), ctl('Search', q),
       el('label', { class: 'ep-check' }, openCb, ' Open to all hunters only (hide master hunter, youth, senior, disabled and other restricted hunts)'), priBox);
