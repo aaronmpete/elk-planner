@@ -563,7 +563,9 @@ function start(S) {
   // Expandable detail under the statewide and top-unit cards: the years behind the statewide figure, and the top 5.
   const kStateB = el('div', { class: 'ep-kbody' }), kTopB = el('div', { class: 'ep-kbody' });
   const kStateD = el('details', { class: 'ep-kdet' }, el('summary', { text: 'See the numbers behind it' }), kStateB);
-  const kTopD = el('details', { class: 'ep-kdet' }, el('summary', { text: 'Show the top 5' }), kTopB);
+  let topN = 5;
+  const kTopSum = el('summary', { text: 'Show the top 5' });
+  const kTopD = el('details', { class: 'ep-kdet' }, kTopSum, kTopB);
   const kSelL = el('p', { class: 'ep-kl' });
   const kSel = el('div', { class: 'ep-big' }), kSelS = el('div', { class: 'ep-sub' }), kSelA = el('a', { class: 'ep-open' });
   root.append(el('div', { class: 'ep-kpis' },
@@ -881,13 +883,16 @@ function start(S) {
             ys.length > 1 ? el('tr', { class: 'ep-ktot' }, el('td', { class: 'l', text: 'All ' + ys.length }), el('td', { text: comma(d3.sum(ys, (x) => x[1].hunters)) }), el('td', { text: comma(d3.sum(ys, (x) => x[1].harvest)) }), el('td', { text: pct(statewide(EP.method, EP.win), '.1%') })) : null)),
         el('p', { class: 'ep-sub', text: agency ? 'From ' + C.name + '\'s own statewide ' + M + ' totals, which count each hunter once.' : 'Added up from every ' + lu + '\'s general-season ' + M + ' report, so a hunter who hunted two ' + Us + ' counts twice.' }),
         big.length ? el('p', { class: 'ep-sub' }, 'Busiest ' + Us + ' (' + W_SHORT[EP.win] + ', hunters a year): ', ...big.slice(0, 5).flatMap((x, i) => [i ? ', ' : '', el('a', { href: unitHref(x.unit), text: uname(x.unit) }), ' ' + comma(x.hunters) + (allH ? ' (' + pct(x.hunters / allH) + ')' : '')]), '. Every ' + lu + ' is in the table below.') : null);
-      const top5 = rows.slice(0, 5);
+      const top5 = rows.slice(0, topN);
+      kTopSum.textContent = 'Show the top ' + topN;
+      const more = rows.length > 5 ? el('button', { type: 'button', class: 'ep-colbtn ep-topmore', text: topN === 5 ? 'Show more (top ' + Math.min(10, rows.length) + ')' : 'Show top 5' }) : null;
+      if (more) more.addEventListener('click', (e) => { e.preventDefault(); topN = topN === 5 ? 10 : 5; redraw(); kTopD.open = true; });
       kTopB.replaceChildren(top5.length ? el('ol', { class: 'ep-ktop' }, ...top5.map((x) => {
         const a = el('a', { href: unitHref(x.unit), text: uname(x.unit) });
         const li = el('li', { class: x.unit === EP.sel ? 'on' : null }, a, el('b', { text: ' ' + (k === 'quiet' ? fmt('density', x.pubDensity) + '/sq mi' : fmt(k, x[k])) }),
           el('div', { class: 'ep-sub', text: [x.zone && DRAW ? x.zone : x.name, pct(x.success, '.1%') + ' success', comma(x.hunters) + ' hunters/yr', pct(x.publicShare) + ' public'].filter(Boolean).join(' · ') }));
         return li;
-      })) : el('p', { class: 'ep-sub', text: 'No ' + lu + ' matches these filters.' }),
+      })) : el('p', { class: 'ep-sub', text: 'No ' + lu + ' matches these filters.' }), more,
       el('p', { class: 'ep-sub', text: 'Ranked by ' + label(k).toLowerCase() + ' among ' + Us + ' with 25+ hunters a year. Tap a name for its page.' }));
     }
     kTopL.textContent = 'Top ' + U + ': ' + label(k);
