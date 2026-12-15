@@ -14,6 +14,13 @@ const el = (tag, attrs, ...kids) => {
   return e;
 };
 const STATES = { id: 'Idaho', mt: 'Montana', or: 'Oregon', wa: 'Washington', wy: 'Wyoming' };
+const WA_CATS = [   // WDFW's special permit categories, named and ordered as in the hunting pamphlet's category table
+  ['Quality Deer Hunt', 'Quality Deer'], ['Buck Deer Hunt', 'Buck Deer'], ['Antlerless Deer Hunt', 'Antlerless Deer'], ['Second Deer Hunt', 'Second Deer'],
+  ['Youth Deer Hunt', 'Deer - Youth Hunters'], ['Deer Hunters 65 Years and Over', 'Deer Hunters - 65 and Over'], ['Deer Hunters with Disabilities', 'Deer - Disabled Hunters'],
+  ['Master Hunter Deer Hunt', 'Deer - Master Hunters'],
+  ['Quality Elk Hunt', 'Quality Elk'], ['Bull Elk Hunt', 'Bull Elk'], ['Antlerless Elk Hunt', 'Antlerless Elk'], ['Youth Elk Hunt', 'Elk - Youth Hunters'],
+  ['Elk Hunters 65 Years And Older', 'Elk - Hunters 65 and Over'], ['Elk Hunters with Disabilities', 'Elk - Disabled Hunters'], ['Master Hunter Elk Hunt', 'Elk - Master Hunters']];
+const WA_CAT_NAME = Object.fromEntries(WA_CATS), WA_CAT_ORDER = WA_CATS.map((x) => x[0]);
 const SLUG = { id: 'idaho', mt: 'montana', or: 'oregon', wa: 'washington', wy: 'wyoming' };
 const usd = (v) => '$' + (Math.round(v * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 });
 const pct = (p) => p == null ? '—' : p >= 0.995 ? '100%' : p > 0 && p < 0.01 ? '<1%' : Math.round(p * 100) + '%';
@@ -21,7 +28,7 @@ const fmt1 = (v) => (Math.round(v * 10) / 10).toString();
 const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? d; } catch (e) { return d; } };
 const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage off */ } };
 
-const SET = Object.assign({ home: '', budget: null, years: 5, view: '' }, get('bgp-plan', {}));
+const SET = Object.assign({ home: '', budget: null, years: 5, view: '', ptsAll: false }, get('bgp-plan', {}));
 const saveSet = () => put('bgp-plan', SET);
 const points = () => (get('bgp-points', {}) || {}).by || {};
 const setPoints = (code, v) => {
@@ -46,6 +53,12 @@ const creep = (h, who) => {
     slope = den ? s.reduce((a, d) => a + (d[0] - mx) * (d[1] - my), 0) / den : 0;
   }
   return { s, year: ly, now: lv, slope, n: s.length, need: (y) => Math.max(0, lv + slope * (y - ly)) };
+};
+const avgDrawn = (h, who) => {
+  const rows = h.points && h.points[who];
+  if (!rows || !rows.length) return null;
+  const d = rows.reduce((a, r) => a + r[2], 0);
+  return d ? rows.reduce((a, r) => a + r[0] * r[2], 0) / d : null;
 };
 const oddsAt = (h, who, pts) => {
   const rows = h.points && h.points[who];
@@ -146,8 +159,8 @@ function draw(D) {
       if (hs.length) groups.push({ code, pk, cat, st, sp, who, R, hunts: hs, pts: pts[pk] ?? 0, hasPts: pts[pk] != null });
     }
   }
-  const catShort = (c) => c.replace(/\b(Deer|Elk) (Hunt|Hunters)\b/g, '').replace(/\s+Hunt$/, '').replace(/\s+/g, ' ').trim() || c;
-  const gName = (g) => STATES[g.st] + ' ' + g.sp + (g.cat ? ' · ' + catShort(g.cat).toLowerCase() : '');
+  const catShort = (c) => WA_CAT_NAME[c] || c;
+  const gName = (g) => STATES[g.st] + ' ' + g.sp + (g.cat ? ' · ' + catShort(g.cat) : '');
 
   // settings
   const home = el('select', { class: 'dash-select', 'aria-label': 'Your home state' }, el('option', { value: '', text: 'Somewhere else' }),
@@ -192,22 +205,51 @@ function draw(D) {
   const pickCard = picks.length ? el('section', { class: 'ep-card' }, el('h2', { text: 'Units on your shortlist' }),
     el('p', { class: 'ep-cap', text: 'The plan works from draw hunts. Pick the hunt you\'d apply for in each unit, and it joins the plan below.' }), ...picks) : null;
 
+  // Points table: every state, species and (Washington) category, whether or not it's on your list yet
+  const PTYPE = { pref: 'Preference points', bonus: 'Bonus points', points: 'Points', random: 'No points: random draw' };
+  const onList = new Set(groups.map((g) => g.pk)), listStates = new Set(groups.map((g) => g.st).concat(units.map((u) => u.code.slice(0, 2))));
+  const ptRows = [];
+  for (const st of Object.keys(STATES)) {
+    if (!SET.ptsAll && !listStates.has(st)) continue;
+    const who = SET.home === st ? 'res' : 'nr', rule = RULES[st][who];
+    ptRows.push(el('tr', { class: 'ep-ptsst' }, el('th', { class: 'l', colspan: '2' }, STATES[st], el('span', { class: 'ep-sub', text: ' · ' + (who === 'res' ? 'resident' : 'nonresident') + ' · ' + PTYPE[rule].toLowerCase() }))));
+    for (const sp of ['elk', 'deer']) {
+      const code = st + '-' + sp, Sp = sp[0].toUpperCase() + sp.slice(1);
+      const cats = st === 'wa' ? WA_CATS.filter(([k]) => (sp === 'elk') === / Elk|Elk /.test(' ' + k + ' ')) : [[null, null]];
+      if (st === 'wa') ptRows.push(el('tr', { class: 'ep-ptssp' }, el('td', { class: 'l', colspan: '2', text: Sp + ' permit categories' })));
+      cats.forEach(([cat, name]) => {
+        const pk = cat ? code + '|' + cat : code, cur = pts[pk];
+        let cell;
+        if (rule === 'random') cell = el('span', { class: 'ep-sub', text: 'No points' });
+        else {
+          cell = el('input', { type: 'number', min: 0, max: 40, step: 1, class: 'dash-select ep-ptsin', value: cur ?? '', placeholder: '0', 'aria-label': STATES[st] + ' ' + sp + (name ? ' ' + name : '') + ' points' });
+          cell.addEventListener('change', () => { const v = cell.value === '' ? null : Math.max(0, Math.round(+cell.value)); setPoints(pk, isNaN(v) ? null : v); draw(D); });
+        }
+        ptRows.push(el('tr', { class: onList.has(pk) ? 'ep-ptson' : null },
+          el('td', { class: 'l' }, name || Sp, onList.has(pk) ? el('span', { class: 'ep-ptstag', text: ' · on your plan' }) : ''),
+          el('td', {}, cell)));
+      });
+    }
+  }
+  const ptsToggle = el('div', { class: 'ep-seg', role: 'group', 'aria-label': 'Which states' }, ...[[false, 'States on my list'], [true, 'All five states']].map(([v, t]) => {
+    const b = el('button', { type: 'button', class: SET.ptsAll === v ? 'on' : null, 'aria-pressed': String(SET.ptsAll === v), text: t });
+    b.addEventListener('click', () => { SET.ptsAll = v; saveSet(); draw(D); });
+    return b;
+  }));
+  const ptsCard = el('section', { class: 'ep-card' }, el('h2', { text: 'Your points' }),
+    el('p', { class: 'ep-cap', text: 'Points you hold now, going into the ' + Y0 + ' draw, for every state, species and category. Washington keeps points separately in each permit category. Resident or nonresident follows your home state above. These are the same points the planners use for "your odds", saved in this browser (and your account, if you\'re signed in).' }),
+    el('div', { class: 'ep-controls ep-rtabs' }, ptsToggle),
+    ptRows.length ? el('table', { class: 'ep-ptstab', 'aria-label': 'Your points' },
+      el('tbody', {}, ...ptRows)) : el('p', { class: 'ep-sub', text: 'Nothing on your list yet: pick All five states to enter points anyway.' }));
+
   if (!groups.length) {
-    box.replaceChildren(...[settings, pickCard].filter(Boolean), el('section', { class: 'ep-card' }, el('h2', { text: picks.length ? 'Pick a hunt above to start' : 'Add some draw hunts first' }),
+    box.replaceChildren(...[settings, pickCard, ptsCard].filter(Boolean), el('section', { class: 'ep-card' }, el('h2', { text: picks.length ? 'Pick a hunt above to start' : 'Add some draw hunts first' }),
       el('p', { text: 'The plan works from the draw hunts on your shortlist. Open any planner, switch to its draw view (or open a unit\'s page), and tap ☆ Add next to the hunts you\'d like to hunt one day. Then come back here.' }),
       el('p', {}, ...Object.entries(SLUG).flatMap(([k, s], i) => [i ? ' · ' : '', el('a', { href: '/' + s + '/elk/#h=d', text: STATES[k] + ' elk' }), ' · ', el('a', { href: '/' + s + '/deer/#h=d', text: STATES[k] + ' deer' })]))));
     return;
   }
 
   // points
-  const ptsCard = el('section', { class: 'ep-card' }, el('h2', { text: 'Your points' }),
-    el('p', { class: 'ep-cap', text: 'Points you hold now, going into the ' + Y0 + ' draw. They\'re the same points the planners use for "your odds", saved in this browser (and your account, if you\'re signed in).' }),
-    el('div', { class: 'ep-planpts' }, ...groups.map((g) => {
-      const i = el('input', { type: 'number', min: 0, max: 40, step: 1, class: 'dash-select ep-ptsin', value: g.hasPts ? g.pts : '', placeholder: '0', 'aria-label': STATES[g.st] + ' ' + g.sp + ' points' });
-      i.addEventListener('change', () => { const v = i.value === '' ? null : Math.max(0, Math.round(+i.value)); setPoints(g.pk, isNaN(v) ? null : v); draw(D); });
-      return lab(gName(g) + (g.cat ? ' points' : '') + (g.who === 'res' ? ' (resident)' : ' (nonresident)') + (RULES[g.st][g.who] === 'random' ? ': no points ' : ''), RULES[g.st][g.who] === 'random' ? el('span', { class: 'ep-sub', text: 'Random draw' }) : i);
-    })));
-
   // simulate, then lay out one state at a time (tabs), or all states together
   const allSims = groups.map((g) => ({ g, ...simulate(g, fees, Y0, H) }));
   const stList = [...new Set(groups.map((g) => g.st))];
@@ -261,12 +303,13 @@ function draw(D) {
       el('td', { class: 'l', text: gName(g) }),
       el('td', { class: 'l', text: m.kind === 'pref' ? 'Preference points' : RULES[g.st][g.who] === 'bonus' ? 'Bonus points (weighted)' : RULES[g.st][g.who] === 'points' ? 'Points (weighted)' : 'Random' }),
       el('td', { text: needTxt, title: m.kind === 'pref' ? m.cr.s.map(([y, v]) => y + ': ' + v).join(', ') : null }),
+      el('td', { text: avgDrawn(x.h, g.who) == null ? '—' : fmt1(avgDrawn(x.h, g.who)) }),
       el('td', { text: RULES[g.st][g.who] === 'random' ? '—' : String(g.pts) }),
       el('td', {}, el('b', { text: outlook })));
   }));
   const sum = el('section', { class: 'ep-card' }, el('h2', { text: 'Your hunts' }),
     el('div', { class: 'ep-tablewrap' }, el('table', { 'aria-label': 'Your shortlisted draw hunts' },
-      el('thead', {}, el('tr', {}, ...['Hunt', 'Planner', 'Draw', 'Points needed now', 'Your points', 'Outlook'].map((t, i) => el('th', { class: i < 3 ? 'l' : null, text: t })))),
+      el('thead', {}, el('tr', {}, ...['Hunt', 'Planner', 'Draw', 'Points needed now', 'Avg points of those who drew', 'Your points', 'Outlook'].map((t, i) => el('th', { class: i < 3 ? 'l' : null, text: t })))),
       el('tbody', {}, ...rows))));
 
   const notes = el('details', {}, el('summary', { text: 'How the plan is worked out, and what it can\'t know' }), el('ul', {},

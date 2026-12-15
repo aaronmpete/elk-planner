@@ -1429,6 +1429,13 @@ function start(S) {
     for (let k = 0; k < 30; k++) if (pts + k >= cr.need(from + k) - 1e-9) return from + k;
     return Infinity;
   };
+  // Average points held by the applicants who drew, from the latest draw's results by point level
+  const avgDrawn = (h, who) => {
+    const rows = h.points && h.points[who];
+    if (!rows || !rows.length) return null;
+    const d = d3.sum(rows, (r) => r[2]);
+    return d ? { avg: d3.sum(rows, (r) => r[0] * r[2]) / d, n: d, max: d3.max(rows.filter((r) => r[2]), (r) => r[0]), min: d3.min(rows.filter((r) => r[2]), (r) => r[0]) } : null;
+  };
   const trendTxt = (cr) => cr.n < 3 ? '' : cr.slope >= 0.15 ? ' · +' + d3.format('.1~f')(cr.slope) + '/yr' : cr.slope <= -0.15 ? ' · ' + d3.format('.1~f')(cr.slope) + '/yr' : ' · steady';
   const cutTip = (cr) => 'Points needed to draw by points, by year: ' + cr.s.map(([y, v]) => y + ': ' + v).join(', ') + '.'
     + (cr.n >= 3 ? ' Next year about ' + d3.format('.1~f')(cr.need(cr.year + 1)) + ' if the trend holds.' : ' Too few years for a trend.');
@@ -1960,6 +1967,13 @@ function start(S) {
   }
 
   // ---------- draw-hunt view of the planner: special permits (WA) / controlled hunts (ID) ----------
+  const WA_CATS = [   // WDFW's special permit categories, named and ordered as in the hunting pamphlet's category table
+    ['Quality Deer Hunt', 'Quality Deer'], ['Buck Deer Hunt', 'Buck Deer'], ['Antlerless Deer Hunt', 'Antlerless Deer'], ['Second Deer Hunt', 'Second Deer'],
+    ['Youth Deer Hunt', 'Deer - Youth Hunters'], ['Deer Hunters 65 Years and Over', 'Deer Hunters - 65 and Over'], ['Deer Hunters with Disabilities', 'Deer - Disabled Hunters'],
+    ['Master Hunter Deer Hunt', 'Deer - Master Hunters'],
+    ['Quality Elk Hunt', 'Quality Elk'], ['Bull Elk Hunt', 'Bull Elk'], ['Antlerless Elk Hunt', 'Antlerless Elk'], ['Youth Elk Hunt', 'Elk - Youth Hunters'],
+    ['Elk Hunters 65 Years And Older', 'Elk - Hunters 65 and Over'], ['Elk Hunters with Disabilities', 'Elk - Disabled Hunters'], ['Master Hunter Elk Hunt', 'Elk - Master Hunters']];
+  const WA_CAT_NAME = Object.fromEntries(WA_CATS), WA_CAT_ORDER = WA_CATS.map((x) => x[0]);
   const PF = { w: '', sex: '', open: true, unit: '', sort: 'fit', dir: 'desc', q: '', pts: '', pri: '', cat: '' };
   const sexOf = (legal) => /antlerless|cow|doe/i.test(legal || '') && !/or antlered|either/i.test(legal || '') ? 'f' : /any elk|any deer|either|or antlered/i.test(legal || '') ? 'a' : 'm';
   // Hunts with no single weapon: "All Methods" (any legal weapon) fits every weapon; "Short-Range Weapons" and
@@ -2008,6 +2022,7 @@ function start(S) {
       nr: h.draw && h.draw.nrApps ? Math.min(1, (h.draw.nrDrew || 0) / h.draw.nrApps) : null,
       apps: h.draw ? h.draw.apps : h.last ? h.last.apps : null, success: succ, combo: odds != null && succ != null ? odds * succ : null,
       start: (h.dates[0] || [''])[0], snow: sn ? sn.s : null, snowF: sn,
+      avgF: avgDrawn(h, MY.res), avgPts: (avgDrawn(h, MY.res) || {}).avg ?? null,
       cutF: cr, cut: cr ? cr.now : null, likely: ly == null ? null : ly === Infinity ? 9999 : ly,
       ...(() => {   // the hunt's units together: public share by area, and permits per square mile of public land
         const us = h.units.map((u) => unitInfo.get(u)).filter((u) => u && u.areaKm2);
@@ -2042,10 +2057,10 @@ function start(S) {
     const ptsIn = el('input', { type: 'number', min: 0, max: 40, step: 1, class: 'dash-select ep-ptsin', value: MY.pts == null ? '' : MY.pts, placeholder: 'e.g. 3', 'aria-label': 'Your bonus points' });
     ptsIn.addEventListener('change', () => { const v = ptsIn.value === '' ? null : Math.max(0, Math.round(+ptsIn.value)); MY.pts = isNaN(v) ? null : v; saveMy(); if (MY.pts != null) { PF.sort = 'mine'; PF.dir = 'desc'; } drawPermits(); });
     // Hunt categories (Washington: points are kept separately for each category)
-    const CATS = [...new Set(all.map((r) => r.h.category).filter(Boolean))];
+    const CATS = [...new Set(all.map((r) => r.h.category).filter(Boolean))].sort((x, y) => ((WA_CAT_ORDER.indexOf(x) + 99) % 99) - ((WA_CAT_ORDER.indexOf(y) + 99) % 99));
     const useCats = R.agency === 'WDFW' && CATS.length > 1;
     if (!useCats || !CATS.includes(PF.cat)) PF.cat = '';
-    const catShort = (c) => c.replace(/\b(Deer|Elk) (Hunt|Hunters)\b/g, '').replace(/\s+Hunt$/, '').replace(/\s+/g, ' ').trim() || c;
+    const catShort = (c) => WA_CAT_NAME[c] || c;
     const catKey = (c) => code + '|' + c;
     const catPts = (c) => { try { const v = JSON.parse(localStorage.getItem('bgp-points') || 'null'); return v && v.by && v.by[catKey(c)] != null ? v.by[catKey(c)] : null; } catch (e) { return null; } };
     const rows = all.filter((r) => (!PF.cat || r.h.category === PF.cat) && (!PF.w || wFits(r.h, PF.w)) && (!PF.sex || r.sex === PF.sex || (PF.sex !== 'a' && r.sex === 'a')) && (!PF.open || r.open)
@@ -2113,7 +2128,7 @@ function start(S) {
         sel.addEventListener('change', () => { PF.cat = sel.value; drawPermits(); });
         return sel;
       })()) : null,
-      useCats && PF.cat ? ctl('Your ' + catShort(PF.cat).toLowerCase() + ' points', (() => {
+      useCats && PF.cat ? ctl('Your ' + catShort(PF.cat) + ' points', (() => {
         const i = el('input', { type: 'number', min: 0, max: 40, step: 1, class: 'dash-select ep-ptsin', value: catPts(PF.cat) ?? '', placeholder: '0', 'aria-label': 'Your ' + catShort(PF.cat) + ' points' });
         i.addEventListener('change', () => {
           try {
@@ -2148,6 +2163,7 @@ function start(S) {
       { f: 'odds', t: 'Draw odds', v: (r) => el('b', { text: oneIn(r.odds) }) },
       BYPTS && MY.pts != null && { f: 'mine', t: 'Your odds (' + (MY.res === 'res' ? 'resident' : 'nonresident') + ', ' + MY.pts + ' pts)', v: (r) => r.mineAt ? el('span', {}, el('b', { text: oneIn(r.mine) }), el('div', { class: 'ep-sub', text: (r.mineAt.exact ? '' : 'at ' + r.mineAt.at + ' pts: ') + comma(r.mineAt.drew) + ' of ' + comma(r.mineAt.apps) })) : '—' },
       all.some((r) => r.nr != null) && { f: 'nr', t: 'Nonresident odds', v: (r) => oneIn(r.nr) },
+      all.some((r) => r.avgF) && { f: 'avgPts', asc: true, t: 'Avg points of those who drew (' + (MY.res === 'res' ? 'resident' : 'nonresident') + ', ' + R.year + ')', v: (r) => r.avgF ? el('span', { title: comma(r.avgF.n) + ' ' + (MY.res === 'res' ? 'residents' : 'nonresidents') + ' drew, holding ' + d3.format('.1~f')(r.avgF.min) + ' to ' + d3.format('.1~f')(r.avgF.max) + ' points.' + (R.agency === 'WGFD' || R.agency === 'ODFW' ? ' Includes the estimated random-draw winners, who can hold few points.' : ''), text: d3.format('.1f')(r.avgF.avg) }) : '—' },
       all.some((r) => r.cutF) && { f: 'cut', asc: true, t: 'Points needed (' + (MY.res === 'res' ? 'resident' : 'nonresident') + ', ' + R.year + ')', v: (r) => r.cutF ? el('span', { title: cutTip(r.cutF), text: d3.format('.1~f')(r.cutF.now) + trendTxt(r.cutF) }) : '—' },
       all.some((r) => r.cutF) && MY.pts != null && { f: 'likely', asc: true, t: 'Your likely draw (' + MY.pts + ' pts)', v: (r) => r.likely == null ? '—' : r.likely === 9999 ? el('span', { class: 'ep-sub', title: 'Points needed are climbing at least as fast as you earn them.', text: 'Not at this pace' }) : el('b', { text: r.likely === R.year + 1 ? 'Next draw (' + r.likely + ')' : String(r.likely) }) },
       { f: 'success', t: 'Success' + (EP.win === '1' ? ' (latest)' : ', ' + EP.win + '-yr'), v: (r) => r.success != null ? pct(r.success) : '—' },
