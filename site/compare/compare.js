@@ -28,6 +28,7 @@ const range = (a, b) => {
   if (!y || a === b) return x.t;
   return (x.m === y.m && x.y === y.y ? x.t + '–' + y.d : x.t + ' – ' + y.t) + (y.y !== x.y ? ', ' + y.y : '');
 };
+const STATES = { id: 'Idaho', mt: 'Montana', or: 'Oregon', wa: 'Washington', wy: 'Wyoming' };
 const WCLASS = { archery: 'archery', muzzleloader: 'muzzleloader', modern: 'rifle', rifle: 'rifle' };
 const WNAME = { archery: 'Archery', muzzleloader: 'Muzzleloader', rifle: 'Rifle / modern firearm' };
 
@@ -50,7 +51,7 @@ async function loadCode(code) {
 // 5-year figures for one unit and weapon class, pooled the same way as the planner.
 function unitFigures(d, unit, wclass) {
   const C = d.config, last = C.lastYear, cols = d.harvest.cols;
-  const w = C.weapons.find((x) => WCLASS[x.key] === wclass);
+  const w = C.weapons.find((x) => WCLASS[x.key] === wclass) || (C.methodWord ? C.weapons.find((x) => x.key === 'all') || C.weapons[0] : null);   // Wyoming, Montana: by residency, not weapon
   if (!w) return null;
   const rows = d.harvest.rows.map((a) => Object.fromEntries(cols.map((c, i) => [c, a[i]])))
     .filter((r) => r.unit === unit && r.method === w.key && r.year > last - 5);
@@ -96,13 +97,15 @@ async function draw() {
   };
   const out = [...head];
 
-  if (units.length) {
-    const wseg = el('span', { class: 'ep-seg', role: 'group', 'aria-label': 'Weapon' });
-    Object.entries(WNAME).forEach(([k, t]) => {
-      const b = el('button', { type: 'button', class: k === weapon ? 'on' : null, 'aria-pressed': String(k === weapon), text: t });
-      b.addEventListener('click', () => { weapon = k; draw(); });
-      wseg.append(b);
-    });
+  const wseg = el('span', { class: 'ep-seg', role: 'group', 'aria-label': 'Weapon' });
+  Object.entries(WNAME).forEach(([k, t]) => {
+    const b = el('button', { type: 'button', class: k === weapon ? 'on' : null, 'aria-pressed': String(k === weapon), text: t });
+    b.addEventListener('click', () => { weapon = k; draw(); });
+    wseg.append(b);
+  });
+  if (units.length) out.push(el('div', { class: 'ep-controls ep-rtabs' }, el('label', {}, el('span', { class: 'ep-lbl', text: 'Unit figures for' }), wseg)),
+    el('p', { class: 'ep-cap', text: 'Unit figures are five-season averages for the weapon picked (rifle means any-weapon seasons in Idaho and modern firearm in Washington). Trophy per hunter counts 6+ point bulls for elk and 4+ point bucks for deer. General seasons lists the unit-wide seasons open to all hunters; open a unit for area seasons and restrictions.' }));
+  const unitTable = (units) => {
     const cols = ['', 'Unit', 'Success', 'Males per hunter', 'Trophy per hunter', 'Hunters/yr', 'Hunters per sq mi', 'Public land', 'Migration habitat', 'General seasons', 'Tag'];
     const tb = el('tbody');
     units.forEach((it) => {
@@ -133,17 +136,16 @@ async function draw() {
         el('td', { class: 'l', text: seasons.length ? seasons.map((s) => range(s.open, s.close) + ' ' + (s.legal || '')).join('; ') : '—' }),
         el('td', { class: 'l', text: tag || '—' })));
     });
-    out.push(el('section', { class: 'ep-card' }, el('h2', { text: 'Units' }),
-      el('div', { class: 'ep-controls ep-rtabs' }, wseg),
-      el('p', { class: 'ep-cap', text: 'Five-season averages for the weapon picked (rifle means any-weapon seasons in Idaho and modern firearm in Washington). Trophy per hunter counts 6+ point bulls for elk and 4+ point bucks for deer. General seasons lists the unit-wide seasons open to all hunters; open a unit for area seasons and restrictions.' }),
-      el('div', { class: 'ep-tablewrap' }, el('table', { class: 'ep-rtable' }, el('thead', {}, el('tr', {}, ...cols.map((t, i) => el('th', { class: i <= 1 || i >= 9 ? 'l' : null, text: t })))), tb))));
-  }
+    return [el('h3', { text: 'Units' }),
+      el('div', { class: 'ep-tablewrap' }, el('table', { class: 'ep-rtable' }, el('thead', {}, el('tr', {}, ...cols.map((t, i) => el('th', { class: i <= 1 || i >= 9 ? 'l' : null, text: t })))), tb))];
+  };
 
-  if (hunts.length) {
+  const huntTable = (hunts) => {
     const cols = ['', 'Hunt', 'Units', 'Dates', 'Legal', 'Permits', 'Draw odds', 'Success', 'Odds × success'];
     const tb = el('tbody');
     hunts.forEach((it) => {
-      const D = data[it.code] || {}, R = D.regs, h = R && R.hunts ? R.hunts[it.id] : null;
+      const D = data[it.code] || {}, R = D.regs;
+      const h = R && R.hunts ? R.hunts[it.id] || Object.values(R.hunts).find((x) => String(x.num) === String(it.id)) : null;   // saved by hunt number
       if (!h) { tb.append(el('tr', {}, el('td', {}, remove(it)), el('td', { class: 'l', colspan: cols.length - 1, text: it.label + ' is not in this year\'s hunt list' }))); return; }
       const odds = h.draw && h.draw.odds != null ? h.draw.odds : h.last && h.last.odds != null ? h.last.odds : null;
       const succ = h.last && h.last.success != null ? h.last.success : null;
@@ -160,9 +162,23 @@ async function draw() {
         el('td', {}, pct(succ), h.last && h.last.p4 != null ? el('div', { class: 'ep-sub', text: pct(h.last.p4) + ' of bucks 4+ pt' }) : null),
         el('td', { text: odds != null && succ != null ? pct(odds * succ, '.1%') : '—' })));
     });
-    out.push(el('section', { class: 'ep-card' }, el('h2', { text: 'Draw hunts' }),
-      el('p', { class: 'ep-cap', text: 'Washington odds are last season\'s permits ÷ applications for the same hunt; the draw is weighted by your points (points squared), so your own odds can be well above or below that. Idaho odds are first-choice applicants who drew in the current year\'s draw. Success is last season\'s.' }),
-      el('div', { class: 'ep-tablewrap' }, el('table', { class: 'ep-rtable' }, el('thead', {}, el('tr', {}, ...cols.map((t, i) => el('th', { class: i <= 4 ? 'l' : null, text: t })))), tb))));
+    const st = hunts[0].code.slice(0, 2);
+    const cap = st === 'wa' ? 'Odds are last season\'s permits ÷ applications for the same hunt; the draw is weighted by your points (points squared), so your own odds can be well above or below that.'
+      : st === 'id' ? 'Odds are first-choice applicants who drew in the current year\'s draw.'
+      : st === 'wy' ? 'Odds are first-choice applicants who drew in the latest draw (nonresidents shown separately).'
+      : st === 'or' ? 'Odds are first-choice applicants who drew in ODFW\'s latest preference point draw.'
+      : 'Odds are applicants who drew in FWP\'s latest drawing.';
+    return [el('h3', { text: 'Draw hunts' }), el('p', { class: 'ep-cap', text: cap + ' Success is last season\'s. ' }, el('a', { href: '/plan/', text: 'See when you\'d likely draw them →' })),
+      el('div', { class: 'ep-tablewrap' }, el('table', { class: 'ep-rtable' }, el('thead', {}, el('tr', {}, ...cols.map((t, i) => el('th', { class: i <= 4 ? 'l' : null, text: t })))), tb))];
+  };
+
+  // One card per state, units then draw hunts
+  const byState = Object.keys(STATES).filter((st) => list.some((x) => x.code.slice(0, 2) === st));
+  for (const st of byState) {
+    const us = units.filter((x) => x.code.slice(0, 2) === st), hs = hunts.filter((x) => x.code.slice(0, 2) === st);
+    const n = us.length + hs.length;
+    out.push(el('section', { class: 'ep-card' }, el('h2', { text: STATES[st] + ' · ' + n + (n === 1 ? ' item' : ' items') }),
+      ...(us.length ? unitTable(us) : []), ...(hs.length ? huntTable(hs) : [])));
   }
 
   const share = el('button', { type: 'button', class: 'ep-colbtn', text: 'Copy a link to this list' });
