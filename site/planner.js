@@ -595,20 +595,24 @@ function start(S) {
     const who = costWho();
     const NEED = { apply: 'To apply', hunt: 'To hunt', opt: 'Optional' };
     costCap.textContent = C.name + ' ' + SP.name.toLowerCase() + ' fees, ' + FEES.year + (who.length === 2 ? ', for residents and nonresidents' : who[0] === 'res' ? ', for residents' : ', for nonresidents')
-      + '. "To apply" is what you pay up front and don\'t get back; "To hunt" adds the license and tag you need in the field. Prices change, and agencies add small processing fees: check before you buy.';
+      + (who.some((k) => (FEESP[k] || []).some((x) => x.upfront))
+        ? '. You send the license fee with your application, and it comes back if you don\'t draw: only the application fee is kept. "To hunt" is everything you need in the field once you draw. Prices change, and agencies add small processing fees: check before you buy.'
+        : '. "To apply" is what you pay up front and don\'t get back; "To hunt" adds the license and tag you need in the field. Prices change, and agencies add small processing fees: check before you buy.');
     costBox.replaceChildren(...who.map((k) => {
       const items = FEESP[k] || [];
       const sum = (f) => d3.sum(items.filter(f), (x) => x.$);
       const apply = sum((x) => x.need === 'apply'), hunt = apply + sum((x) => x.need === 'hunt');
+      const up = sum((x) => x.upfront);   // Wyoming: the license is paid with the application and refunded if you don't draw
       const url = k === 'nr' && FEES.urlNr ? FEES.urlNr : FEES.url;
       return el('div', { class: 'ep-costcol' },
         el('h3', { text: k === 'res' ? 'Residents' : 'Nonresidents' }),
         el('div', { class: 'ep-costtot' },
-          apply ? el('div', {}, el('span', { text: 'To apply' }), el('b', { text: usd(apply) })) : null,
+          apply ? el('div', {}, el('span', { text: up ? 'Send when you apply' : 'To apply' }), el('b', { text: usd(apply + up) }),
+            up ? el('span', { class: 'ep-costup', text: usd(up) + ' back if you don\'t draw, so ' + usd(apply) + ' is what it costs you' }) : null) : null,
           el('div', {}, el('span', { text: 'To hunt' }), el('b', { text: usd(hunt) }))),
         el('div', { class: 'ep-costtab' }, ...items.map((x) => el('div', { class: 'ep-costrow ep-cost-' + x.need },
           el('div', { class: 'ep-costitem' }, el('div', { text: x.t }), x.n ? el('div', { class: 'ep-costnote', text: x.n }) : null),
-          el('div', { class: 'ep-costneed', text: NEED[x.need] || '' }),
+          el('div', { class: 'ep-costneed', text: x.upfront ? 'With the application, refundable' : NEED[x.need] || '' }),
           el('div', { class: 'ep-costamt', text: usd(x.$) })))),
         el('p', { class: 'ep-costsrc' }, el('a', { href: url, target: '_blank', rel: 'noopener', text: AG.fw + ' fee list' })));
     }).concat((FEES.notes || []).length ? [el('p', { class: 'ep-costnotes', text: FEES.notes.join(' ') })] : []));
