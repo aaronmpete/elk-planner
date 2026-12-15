@@ -1,0 +1,1 @@
+ZIP code centers from the us-zips package (MIT license), based on the US Census Bureau ZIP Code Tabulation Areas, rounded to 0.01 degree.
