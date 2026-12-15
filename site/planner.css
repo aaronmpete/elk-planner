@@ -455,3 +455,12 @@ td.nowrap, span.nowrap { white-space: nowrap; }
 .ep-ptstab .ep-ptsin { width: 80px; }
 .ep-ptstab tr.ep-ptson td:first-child { font-weight: 600; }
 .ep-ptstag { font-size: 12px; font-weight: 500; color: var(--blaze); }
+.ep-planmore { flex-basis: 100%; }
+.ep-planmore > summary { cursor: pointer; font-size: 14px; color: var(--color-fg-muted); }
+.ep-planmore .ep-controls { margin-top: 8px; padding: 0; border: 0; background: none; }
+.ep-drive { display: flex; flex-direction: column; gap: 6px; min-width: 220px; }
+.ep-zipin { width: 110px; }
+.ep-driverng { display: flex; align-items: center; gap: 10px; }
+.ep-driverng input[type=range] { flex: 1; accent-color: var(--blaze); }
+.ep-drivev { white-space: nowrap; font-size: 14px; }
+.ep-topmore { margin: 4px 0 8px; }

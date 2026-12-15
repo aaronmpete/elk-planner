@@ -208,6 +208,63 @@ function start(S) {
     const parts = [m.winter > 0 ? migPct(m.winter) + ' winter range' : '', m.corridor > 0 ? migPct(m.corridor) + ' corridor' : '', !m.winter && !m.corridor && m.stopover > 0 ? migPct(m.stopover) + ' stopover' : ''].filter(Boolean);
     return parts.join(', ') + ' (' + m.herds.map((r) => MIG.herds[r.h].name).join(', ') + ')';
   };
+  // ---------- drive time: a ZIP code to a rough number of hours to each unit ----------
+  // Straight-line miles to the unit's nearest edge (sampled along its boundary; 0 when the ZIP is inside it),
+  // times 1.25 for roads, at 55 mph (tuned against real drives, e.g. Seattle to Wyoming's areas ~19 h). An estimate, not a route.
+  const DRIVE = Object.assign({ zip: '', hrs: 0, ll: null }, (() => { try { return JSON.parse(localStorage.getItem('bgp-drive') || '{}') || {}; } catch (e) { return {}; } })());
+  const saveDrive = () => { try { localStorage.setItem('bgp-drive', JSON.stringify(DRIVE)); } catch (e) { /* storage may be off */ } };
+  const DRIVE_MAX = 12;   // the slider's top stop means any distance
+  const unitPts = new Map();
+  for (const f of S.geo.features) {
+    const all = [];
+    const walk = (c) => { if (typeof c[0] === 'number') all.push(c); else c.forEach(walk); };
+    if (f.geometry) walk(f.geometry.coordinates);
+    const step = Math.max(1, Math.floor(all.length / 80));
+    const pts = all.filter((_, i) => i % step === 0);
+    const u = f.properties.unit;
+    unitPts.set(u, { f, pts: (unitPts.get(u) ? unitPts.get(u).pts : []).concat(pts) });
+  }
+  const miles = (a, b) => { const R = 3958.8, r = Math.PI / 180, dLa = (b[1] - a[1]) * r, dLo = (b[0] - a[0]) * r;
+    const h = Math.sin(dLa / 2) ** 2 + Math.cos(a[1] * r) * Math.cos(b[1] * r) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
+  let driveMemo = new Map();
+  const driveH = (u) => {
+    if (!DRIVE.ll) return null;
+    if (driveMemo.has(u)) return driveMemo.get(u);
+    const g = unitPts.get(u);
+    let v = null;
+    if (g) {
+      const here = [DRIVE.ll[1], DRIVE.ll[0]];
+      v = d3.geoContains(g.f, here) ? 0 : d3.min(g.pts, (p) => miles(here, p)) * 1.25 / 55;
+    }
+    driveMemo.set(u, v);
+    return v;
+  };
+  const huntDrive = (h) => DRIVE.ll ? d3.min(h.units, (u) => driveH(u)) ?? null : null;
+  const drivePass = (v) => !DRIVE.ll || !DRIVE.hrs || DRIVE.hrs >= DRIVE_MAX || (v != null && v <= DRIVE.hrs);
+  const hrsTxt = (v) => v == null ? '—' : v < 0.25 ? 'You\'re in it' : '≈ ' + (v < 10 ? d3.format('.1f')(v) : Math.round(v)) + ' h';
+  function driveCtl(onChange) {
+    const zip = el('input', { type: 'text', inputmode: 'numeric', maxlength: '5', pattern: '[0-9]{5}', class: 'dash-select ep-zipin', placeholder: 'ZIP', value: DRIVE.zip || '', 'aria-label': 'Your ZIP code' });
+    const note = el('span', { class: 'ep-sub' });
+    const rng = el('input', { type: 'range', min: 1, max: DRIVE_MAX, step: 0.5, value: DRIVE.hrs || DRIVE_MAX, 'aria-label': 'Hours of driving', disabled: !DRIVE.ll });
+    const val = el('b', { class: 'ep-drivev' });
+    const paint = () => { val.textContent = !DRIVE.ll ? 'Enter a ZIP' : !DRIVE.hrs || DRIVE.hrs >= DRIVE_MAX ? 'Any distance' : 'Within ' + DRIVE.hrs + ' h'; rng.disabled = !DRIVE.ll; };
+    paint();
+    zip.addEventListener('change', async () => {
+      const z = zip.value.trim();
+      if (!z) { DRIVE.zip = ''; DRIVE.ll = null; DRIVE.hrs = 0; note.textContent = ''; }
+      else if (!/^\d{5}$/.test(z)) { note.textContent = ' Five digits, please.'; return; }
+      else {
+        const d = await fetch('/data/zip/' + z[0] + '.json').then((r) => r.ok ? r.json() : null).catch(() => null);
+        if (!d || !d[z]) { note.textContent = ' ZIP not found.'; return; }
+        DRIVE.zip = z; DRIVE.ll = d[z]; note.textContent = '';
+      }
+      driveMemo = new Map(); saveDrive(); paint(); onChange();
+    });
+    rng.addEventListener('input', () => { DRIVE.hrs = +rng.value; paint(); });
+    rng.addEventListener('change', () => { saveDrive(); onChange(); });
+    return el('div', { class: 'ep-drive' }, el('div', {}, zip, note), el('div', { class: 'ep-driverng' }, rng, val),
+      el('div', { class: 'ep-sub', text: 'Rough drive: straight line to the nearest edge × 1.25 for roads, at 55 mph. Mountain roads run slower.' }));
+  }
   const migPass = (u) => {
     if (!EP.mig || !MIG) return true;
     const m = migOf(u);
@@ -217,7 +274,7 @@ function start(S) {
   // ---------- state, kept in the URL hash so a view can be shared ----------
   const EP = { method: C.weapons[0].key, win: '5', tag: DRAW ? C.tagOptions[0] : '', zone: '', max: 0, pub: C.pubDefault, sort: 'fit', dir: 'desc', zsort: 'success', zdir: 'desc', sel: C.defaultSel, res: 'nr', mig: '', mode: 'g', pri: '' };
   let PICKED = false;
-  const SAVE_KEYS = ['method', 'win', 'tag', 'res', 'pri', 'pub', 'sort', 'dir'];   // planner settings remembered per planner
+  const SAVE_KEYS = ['method', 'win', 'tag', 'res', 'pri', 'pub'];   // planner settings remembered per planner (not the sort: it always opens on your priorities)
   const HK = { method: 'w', win: 'y', tag: 't', zone: 'z', max: 'm', pub: 'p', sort: 's', dir: 'd', sel: 'u', res: 'r', mig: 'g', mode: 'h', pri: 'k' };
   try {
     const h = new URLSearchParams(location.hash.slice(1));
@@ -406,7 +463,8 @@ function start(S) {
   const shown = () => {
     unitStats.forEach((r) => { r.fit = r.quiet = null; });
     const rows = unitStats.filter((r) => r.win === EP.win && r.method === EP.method
-      && (DRAW || !EP.tag || r.area === EP.tag) && (!EP.zone || r.zone === EP.zone) && (!EP.max || r.hunters <= EP.max) && migPass(r.unit));
+      && (DRAW || !EP.tag || r.area === EP.tag) && (!EP.zone || r.zone === EP.zone) && (!EP.max || r.hunters <= EP.max) && migPass(r.unit) && drivePass(driveH(r.unit)));
+    rows.forEach((r) => { r.drive = driveH(r.unit); });
     scoreRows(rows);
     const k = key(EP.sort), out = sortRows(rows, k, EP.dir);
     // Rates from a handful of hunters swing wildly, so tiny units go below the rest when ranking best-first.
@@ -488,8 +546,8 @@ function start(S) {
   // Zone and crowding filters sit in a collapsed "More filters" box; it opens on its own when one is in use.
   const moreSum = el('summary', {});
   const moreBox = el('details', { class: 'ep-more', open: !!(EP.zone || EP.max) }, moreSum,
-    el('div', { class: 'ep-more-body' }, ZONES ? ctl(cap(Z), zoneSel) : null, ctl('Max. hunters per year', maxSel)));
-  const moreCount = () => { const n = [EP.zone, EP.max].filter(Boolean).length; moreSum.textContent = 'More filters' + (n ? ' (' + n + ' on)' : ''); };
+    el('div', { class: 'ep-more-body' }, ZONES ? ctl(cap(Z), zoneSel) : null, ctl('Max. hunters per year', maxSel), ctl('Drive time from your ZIP', driveCtl(() => { moreCount(); redraw(); }))));
+  const moreCount = () => { const n = [EP.zone, EP.max, DRIVE.ll && DRIVE.hrs && DRIVE.hrs < DRIVE_MAX].filter(Boolean).length; moreSum.textContent = 'More filters' + (n ? ' (' + n + ' on)' : ''); };
   moreCount();
   [zoneSel, maxSel].forEach((x) => x.addEventListener('change', moreCount));
   root.append(el('div', { class: 'ep-controls' },
@@ -505,7 +563,9 @@ function start(S) {
   // Expandable detail under the statewide and top-unit cards: the years behind the statewide figure, and the top 5.
   const kStateB = el('div', { class: 'ep-kbody' }), kTopB = el('div', { class: 'ep-kbody' });
   const kStateD = el('details', { class: 'ep-kdet' }, el('summary', { text: 'See the numbers behind it' }), kStateB);
-  const kTopD = el('details', { class: 'ep-kdet' }, el('summary', { text: 'Show the top 5' }), kTopB);
+  let topN = 5;
+  const kTopSum = el('summary', { text: 'Show the top 5' });
+  const kTopD = el('details', { class: 'ep-kdet' }, kTopSum, kTopB);
   const kSelL = el('p', { class: 'ep-kl' });
   const kSel = el('div', { class: 'ep-big' }), kSelS = el('div', { class: 'ep-sub' }), kSelA = el('a', { class: 'ep-open' });
   root.append(el('div', { class: 'ep-kpis' },
@@ -627,7 +687,8 @@ function start(S) {
     { f: 'density', t: 'Hunters per sq mi', v: (r) => r.density == null ? '—' : d3.format(r.density < 1 ? '.2f' : '.1f')(r.density) },
     { f: 'elk', t: cap(SP.plural) + '/yr', v: (r) => d3.format('.1f')(r.elk) },
     ZONES && { f: 'zone', t: cap(Z), l: L, v: (r) => r.zone },
-    hasCapped && { f: 'capped', t: 'Capped', l: L, v: (r) => r.capped }
+    hasCapped && { f: 'capped', t: 'Capped', l: L, v: (r) => r.capped },
+    DRIVE.ll && { f: 'drive', t: 'Drive from ' + DRIVE.zip + ' (est.)', v: (r) => hrsTxt(r.drive) }
   ].filter(Boolean);
   const zoneCols = () => [
     { f: 'zone', t: cap(Z), l: L, v: (r) => r.zone },
@@ -644,7 +705,7 @@ function start(S) {
     hasCapped && { f: 'capped', t: 'Capped', l: L, v: (r) => r.capped },
     !DRAW && { f: 'area', t: C.areaColumn || 'Tag', l: L, v: (r) => r.area }
   ].filter(Boolean);
-  const ASC_FIRST = ['unit', 'name', 'area', 'legal', 'zone', 'units', 'capped', 'daysPer', 'density'];
+  const ASC_FIRST = ['unit', 'name', 'area', 'legal', 'zone', 'units', 'capped', 'daysPer', 'density', 'drive'];
   const trophyCell = (c, r) => {
     const w = trophyWarn(r, c.tw), td = el('td', { text: (w.length ? '⚑ ' : '') + c.v(r) });
     if (w.length) { td.className = 'ep-tw'; td.title = w.join(' '); }
@@ -822,13 +883,16 @@ function start(S) {
             ys.length > 1 ? el('tr', { class: 'ep-ktot' }, el('td', { class: 'l', text: 'All ' + ys.length }), el('td', { text: comma(d3.sum(ys, (x) => x[1].hunters)) }), el('td', { text: comma(d3.sum(ys, (x) => x[1].harvest)) }), el('td', { text: pct(statewide(EP.method, EP.win), '.1%') })) : null)),
         el('p', { class: 'ep-sub', text: agency ? 'From ' + C.name + '\'s own statewide ' + M + ' totals, which count each hunter once.' : 'Added up from every ' + lu + '\'s general-season ' + M + ' report, so a hunter who hunted two ' + Us + ' counts twice.' }),
         big.length ? el('p', { class: 'ep-sub' }, 'Busiest ' + Us + ' (' + W_SHORT[EP.win] + ', hunters a year): ', ...big.slice(0, 5).flatMap((x, i) => [i ? ', ' : '', el('a', { href: unitHref(x.unit), text: uname(x.unit) }), ' ' + comma(x.hunters) + (allH ? ' (' + pct(x.hunters / allH) + ')' : '')]), '. Every ' + lu + ' is in the table below.') : null);
-      const top5 = rows.slice(0, 5);
+      const top5 = rows.slice(0, topN);
+      kTopSum.textContent = 'Show the top ' + topN;
+      const more = rows.length > 5 ? el('button', { type: 'button', class: 'ep-colbtn ep-topmore', text: topN === 5 ? 'Show more (top ' + Math.min(10, rows.length) + ')' : 'Show top 5' }) : null;
+      if (more) more.addEventListener('click', (e) => { e.preventDefault(); topN = topN === 5 ? 10 : 5; redraw(); kTopD.open = true; });
       kTopB.replaceChildren(top5.length ? el('ol', { class: 'ep-ktop' }, ...top5.map((x) => {
         const a = el('a', { href: unitHref(x.unit), text: uname(x.unit) });
         const li = el('li', { class: x.unit === EP.sel ? 'on' : null }, a, el('b', { text: ' ' + (k === 'quiet' ? fmt('density', x.pubDensity) + '/sq mi' : fmt(k, x[k])) }),
           el('div', { class: 'ep-sub', text: [x.zone && DRAW ? x.zone : x.name, pct(x.success, '.1%') + ' success', comma(x.hunters) + ' hunters/yr', pct(x.publicShare) + ' public'].filter(Boolean).join(' · ') }));
         return li;
-      })) : el('p', { class: 'ep-sub', text: 'No ' + lu + ' matches these filters.' }),
+      })) : el('p', { class: 'ep-sub', text: 'No ' + lu + ' matches these filters.' }), more,
       el('p', { class: 'ep-sub', text: 'Ranked by ' + label(k).toLowerCase() + ' among ' + Us + ' with 25+ hunters a year. Tap a name for its page.' }));
     }
     kTopL.textContent = 'Top ' + U + ': ' + label(k);
@@ -2022,6 +2086,7 @@ function start(S) {
       nr: h.draw && h.draw.nrApps ? Math.min(1, (h.draw.nrDrew || 0) / h.draw.nrApps) : null,
       apps: h.draw ? h.draw.apps : h.last ? h.last.apps : null, success: succ, combo: odds != null && succ != null ? odds * succ : null,
       start: (h.dates[0] || [''])[0], snow: sn ? sn.s : null, snowF: sn,
+      drive: huntDrive(h),
       avgF: avgDrawn(h, MY.res), avgPts: (avgDrawn(h, MY.res) || {}).avg ?? null,
       cutF: cr, cut: cr ? cr.now : null, likely: ly == null ? null : ly === Infinity ? 9999 : ly,
       ...(() => {   // the hunt's units together: public share by area, and permits per square mile of public land
@@ -2063,7 +2128,7 @@ function start(S) {
     const catShort = (c) => WA_CAT_NAME[c] || c;
     const catKey = (c) => code + '|' + c;
     const catPts = (c) => { try { const v = JSON.parse(localStorage.getItem('bgp-points') || 'null'); return v && v.by && v.by[catKey(c)] != null ? v.by[catKey(c)] : null; } catch (e) { return null; } };
-    const rows = all.filter((r) => (!PF.cat || r.h.category === PF.cat) && (!PF.w || wFits(r.h, PF.w)) && (!PF.sex || r.sex === PF.sex || (PF.sex !== 'a' && r.sex === 'a')) && (!PF.open || r.open)
+    const rows = all.filter((r) => drivePass(r.drive) && (!PF.cat || r.h.category === PF.cat) && (!PF.w || wFits(r.h, PF.w)) && (!PF.sex || r.sex === PF.sex || (PF.sex !== 'a' && r.sex === 'a')) && (!PF.open || r.open)
       && (!PF.pts || (PF.pts === '4' ? r.p4n > 0 : r.p5n > 0)) && (!PF.unit || r.h.units.includes(PF.unit)) && (!PF.q || (r.name + ' ' + r.num + ' ' + r.units).toLowerCase().includes(PF.q.toLowerCase())));
     // What matters to you: each pick ranks the hunts shown (0 to 1), and the match score is the average
     const DPRI = [
@@ -2141,7 +2206,7 @@ function start(S) {
         return el('span', {}, i, el('span', { class: 'ep-sub', text: ' Saved for your plan. WDFW weights the draw by points, but doesn\'t publish odds by points, so the odds here are for all applicants.' }));
       })()) : null,
       PTS ? ctl('Bucks taken, ' + WSPAN() + ' harvest reports', seg2([['', 'Any'], ['4', '4+ pt'], ['5', '5+ pt']], PF.pts, (v) => { PF.pts = v; }, 'Point class of bucks taken')) : null,
-      ctl(cap(U), unitSel), ctl('Search', q),
+      ctl(cap(U), unitSel), ctl('Search', q), ctl('Drive time from your ZIP', driveCtl(() => drawPermits())),
       el('label', { class: 'ep-check' }, openCb, ' Open to all hunters only (hide master hunter, youth, senior, disabled and other restricted hunts)'), priBox);
     // map: each unit shaded by the best draw odds among the hunts shown
     const best = new Map();
@@ -2153,6 +2218,7 @@ function start(S) {
       { f: 'fit', t: 'Match', v: (r) => r.fit == null ? '—' : el('b', { title: 'How this hunt ranks on what you picked (' + dOn().map((x) => x.t.toLowerCase()).join(', ') + '), among the hunts shown: 100 is the best.', text: Math.round(r.fit * 100) + '/100' }) },
       { f: 'name', t: 'Name', l: 1, v: (r) => el('span', {}, el('b', { text: r.name }), r.h.category ? el('div', { class: 'ep-sub', text: r.h.category }) : null) },
       { f: 'pub', t: 'Public land', v: (r) => r.pub == null ? '—' : pct(r.pub) },
+      DRIVE.ll && { f: 'drive', asc: true, t: 'Drive from ' + DRIVE.zip + ' (est.)', v: (r) => hrsTxt(r.drive) },
       { f: 'units', t: cap(Us), l: 1, v: (r) => r.h.units.length > 6 ? r.h.units.slice(0, 6).join(', ') + ' +' + (r.h.units.length - 6) : r.units },
       { f: 'w', t: 'Weapon', l: 1, v: (r) => WLABEL[r.w] || r.h.method || '' },
       { f: 'start', t: 'Dates', l: 1, v: (r) => ranges(r.dates) },

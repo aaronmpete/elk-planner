@@ -28,7 +28,8 @@ const fmt1 = (v) => (Math.round(v * 10) / 10).toString();
 const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? d; } catch (e) { return d; } };
 const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage off */ } };
 
-const SET = Object.assign({ home: '', budget: null, years: 5, view: '', ptsAll: false }, get('bgp-plan', {}));
+const SET = Object.assign({ home: '', budgets: {}, years: 5, view: '', sp: '' }, get('bgp-plan', {}));
+if (!SET.budgets || typeof SET.budgets !== 'object') SET.budgets = {};
 const saveSet = () => put('bgp-plan', SET);
 const points = () => (get('bgp-points', {}) || {}).by || {};
 const setPoints = (code, v) => {
@@ -162,19 +163,39 @@ function draw(D) {
   const catShort = (c) => WA_CAT_NAME[c] || c;
   const gName = (g) => STATES[g.st] + ' ' + g.sp + (g.cat ? ' · ' + catShort(g.cat) : '');
 
-  // settings
-  const home = el('select', { class: 'dash-select', 'aria-label': 'Your home state' }, el('option', { value: '', text: 'Somewhere else' }),
-    ...Object.entries(STATES).map(([k, n]) => el('option', { value: k, text: n, selected: SET.home === k })));
-  home.addEventListener('change', () => { SET.home = home.value; saveSet(); draw(D); });
-  const budget = el('input', { type: 'number', min: 0, step: 50, class: 'dash-select', value: SET.budget ?? '', placeholder: 'e.g. 1500', 'aria-label': 'Yearly budget in dollars' });
-  budget.addEventListener('change', () => { SET.budget = budget.value === '' ? null : Math.max(0, +budget.value); saveSet(); draw(D); });
+  // settings: the state you're planning (the whole page follows it), resident or not, budget, years
+  const listSt = [...new Set(sl.concat(units).map((x) => x.code.slice(0, 2)))];
+  if (!STATES[SET.view]) SET.view = listSt[0] || SET.home || 'wa';
+  const ST = SET.view, RES = SET.home === ST;
+  const spOnList = (sp) => sl.concat(units).some((x) => x.code === ST + '-' + sp);
+  if (SET.sp !== 'elk' && SET.sp !== 'deer') SET.sp = spOnList('elk') || !spOnList('deer') ? 'elk' : 'deer';
+  const SP = SET.sp, CODE = ST + '-' + SP, SPN = SP === 'elk' ? 'Elk' : 'Deer';
+  const spSeg = el('div', { class: 'ep-seg', role: 'group', 'aria-label': 'Species' }, ...[['elk', 'Elk'], ['deer', 'Deer']].map(([v, t]) => {
+    const b = el('button', { type: 'button', class: SP === v ? 'on' : null, 'aria-pressed': String(SP === v), text: t + (spOnList(v) ? ' ★' : '') });
+    b.addEventListener('click', () => { SET.sp = v; saveSet(); draw(D); });
+    return b;
+  }));
+  const stSel = el('select', { class: 'dash-select', 'aria-label': 'State' },
+    ...Object.entries(STATES).map(([k, n]) => el('option', { value: k, text: n + (listSt.includes(k) ? ' ★' : ''), selected: ST === k })));
+  stSel.addEventListener('change', () => { SET.view = stSel.value; SET.sp = ''; saveSet(); draw(D); });
+  const resSeg = el('div', { class: 'ep-seg', role: 'group', 'aria-label': 'You apply as' }, ...[[true, 'Resident'], [false, 'Nonresident']].map(([v, t]) => {
+    const b = el('button', { type: 'button', class: RES === v ? 'on' : null, 'aria-pressed': String(RES === v), text: t });
+    b.addEventListener('click', () => { if (v) SET.home = ST; else if (SET.home === ST) SET.home = ''; saveSet(); draw(D); });
+    return b;
+  }));
+  const BUDGET = SET.budgets[ST] ?? null;
+  const budget = el('input', { type: 'number', min: 0, step: 50, class: 'dash-select', value: BUDGET ?? '', placeholder: 'e.g. 1500', 'aria-label': 'Yearly budget for ' + STATES[ST] });
+  budget.addEventListener('change', () => { if (budget.value === '') delete SET.budgets[ST]; else SET.budgets[ST] = Math.max(0, +budget.value); saveSet(); draw(D); });
   const yrs = el('div', { class: 'ep-seg', role: 'group', 'aria-label': 'Years to plan' }, ...[3, 5, 10].map((n) => {
     const b = el('button', { type: 'button', class: SET.years === n ? 'on' : null, 'aria-pressed': String(SET.years === n), text: n + ' years' });
     b.addEventListener('click', () => { SET.years = n; saveSet(); draw(D); });
     return b;
   }));
   const lab = (t, c) => el('label', {}, el('span', { class: 'ep-lbl', text: t }), c);
-  const settings = el('div', { class: 'ep-controls' }, lab('Home state', home), lab('Yearly budget ($)', budget), lab('Plan ahead', yrs));
+  const settings = el('div', { class: 'ep-controls' }, lab('State', stSel), lab('Species', spSeg), lab('You apply as', resSeg),
+    el('details', { class: 'ep-planmore' }, el('summary', { text: 'Budget and years ahead' + (BUDGET != null ? ' · ' + usd(BUDGET) + '/yr' : '') + ' · ' + SET.years + ' years' }),
+      el('div', { class: 'ep-controls' }, lab('Yearly budget in ' + STATES[ST] + ' ($)', budget), lab('Plan ahead', yrs))));
+  const G = groups.filter((g) => g.code === CODE);
 
   // Units on the shortlist: pick the draw hunt you'd apply for in each (the plan works from hunts)
   const slKey = (it) => it.code + '|' + it.k + '|' + it.id;
@@ -184,7 +205,7 @@ function draw(D) {
     put('bgp-shortlist', a);
     load().then(draw);
   };
-  const picks = units.map((u) => {
+  const picks = units.filter((u) => u.code === CODE).map((u) => {
     const R = regs[u.code];
     if (!R || !R.units || !R.units[u.id]) return null;
     const st = u.code.slice(0, 2), sp = u.code.slice(3), who = SET.home === st ? 'res' : 'nr';
@@ -203,20 +224,19 @@ function draw(D) {
     return el('div', { class: 'ep-unitpick' }, el('b', { text: name }), el('div', { class: 'ep-sub', text: 'Tap the hunt you\'d apply for' + (hk.length > 12 ? ' (12 of ' + hk.length + ' shown; the rest are in the planner\'s draw view)' : '') + '.' }), el('div', { class: 'ep-chips' }, ...chips));
   }).filter(Boolean);
   const pickCard = picks.length ? el('section', { class: 'ep-card' }, el('h2', { text: 'Units on your shortlist' }),
-    el('p', { class: 'ep-cap', text: 'The plan works from draw hunts. Pick the hunt you\'d apply for in each unit, and it joins the plan below.' }), ...picks) : null;
+    el('p', { class: 'ep-cap', text: 'Tap the hunt you\'d apply for in each unit.' }), ...picks) : null;
 
   // Points table: every state, species and (Washington) category, whether or not it's on your list yet
   const PTYPE = { pref: 'Preference points', bonus: 'Bonus points', points: 'Points', random: 'No points: random draw' };
-  const onList = new Set(groups.map((g) => g.pk)), listStates = new Set(groups.map((g) => g.st).concat(units.map((u) => u.code.slice(0, 2))));
+  const onList = new Set(G.map((g) => g.pk));
   const ptRows = [];
-  for (const st of Object.keys(STATES)) {
-    if (!SET.ptsAll && !listStates.has(st)) continue;
+  for (const st of [ST]) {
     const who = SET.home === st ? 'res' : 'nr', rule = RULES[st][who];
-    ptRows.push(el('tr', { class: 'ep-ptsst' }, el('th', { class: 'l', colspan: '2' }, STATES[st], el('span', { class: 'ep-sub', text: ' · ' + (who === 'res' ? 'resident' : 'nonresident') + ' · ' + PTYPE[rule].toLowerCase() }))));
-    for (const sp of ['elk', 'deer']) {
+
+    for (const sp of [SP]) {
       const code = st + '-' + sp, Sp = sp[0].toUpperCase() + sp.slice(1);
       const cats = st === 'wa' ? WA_CATS.filter(([k]) => (sp === 'elk') === / Elk|Elk /.test(' ' + k + ' ')) : [[null, null]];
-      if (st === 'wa') ptRows.push(el('tr', { class: 'ep-ptssp' }, el('td', { class: 'l', colspan: '2', text: Sp + ' permit categories' })));
+
       cats.forEach(([cat, name]) => {
         const pk = cat ? code + '|' + cat : code, cur = pts[pk];
         let cell;
@@ -231,35 +251,19 @@ function draw(D) {
       });
     }
   }
-  const ptsToggle = el('div', { class: 'ep-seg', role: 'group', 'aria-label': 'Which states' }, ...[[false, 'States on my list'], [true, 'All five states']].map(([v, t]) => {
-    const b = el('button', { type: 'button', class: SET.ptsAll === v ? 'on' : null, 'aria-pressed': String(SET.ptsAll === v), text: t });
-    b.addEventListener('click', () => { SET.ptsAll = v; saveSet(); draw(D); });
-    return b;
-  }));
-  const ptsCard = el('section', { class: 'ep-card' }, el('h2', { text: 'Your points' }),
-    el('p', { class: 'ep-cap', text: 'Points you hold now, going into the ' + Y0 + ' draw, for every state, species and category. Washington keeps points separately in each permit category. Resident or nonresident follows your home state above. These are the same points the planners use for "your odds", saved in this browser (and your account, if you\'re signed in).' }),
-    el('div', { class: 'ep-controls ep-rtabs' }, ptsToggle),
-    ptRows.length ? el('table', { class: 'ep-ptstab', 'aria-label': 'Your points' },
-      el('tbody', {}, ...ptRows)) : el('p', { class: 'ep-sub', text: 'Nothing on your list yet: pick All five states to enter points anyway.' }));
+  const rule0 = RULES[ST][RES ? 'res' : 'nr'];
+  const ptsCard = el('section', { class: 'ep-card' }, el('h2', { text: 'Your ' + STATES[ST] + ' ' + SP + ' points' }),
+    el('p', { class: 'ep-cap', text: rule0 === 'random' ? 'Random draw: no points to track.' : PTYPE[rule0] + ' you hold going into the ' + Y0 + ' draw' + (ST === 'wa' ? ', kept separately for each permit category' : '') + '.' }),
+    el('table', { class: 'ep-ptstab', 'aria-label': 'Your ' + STATES[ST] + ' points' }, el('tbody', {}, ...ptRows)));
 
-  if (!groups.length) {
-    box.replaceChildren(...[settings, pickCard, ptsCard].filter(Boolean), el('section', { class: 'ep-card' }, el('h2', { text: picks.length ? 'Pick a hunt above to start' : 'Add some draw hunts first' }),
-      el('p', { text: 'The plan works from the draw hunts on your shortlist. Open any planner, switch to its draw view (or open a unit\'s page), and tap ☆ Add next to the hunts you\'d like to hunt one day. Then come back here.' }),
-      el('p', {}, ...Object.entries(SLUG).flatMap(([k, s], i) => [i ? ' · ' : '', el('a', { href: '/' + s + '/elk/#h=d', text: STATES[k] + ' elk' }), ' · ', el('a', { href: '/' + s + '/deer/#h=d', text: STATES[k] + ' deer' })]))));
+  if (!G.length) {
+    box.replaceChildren(...[settings, pickCard, ptsCard].filter(Boolean), el('section', { class: 'ep-card' }, el('h2', { text: picks.length ? 'Pick a hunt above to start' : 'No ' + STATES[ST] + ' ' + SP + ' draw hunts on your list' }),
+      el('p', {}, 'Tap ☆ Add next to a hunt in the ', el('a', { href: '/' + SLUG[ST] + '/' + SP + '/#h=d', text: STATES[ST] + ' ' + SP + ' draw view' }), ', then come back.' + (listSt.length ? ' ★ marks what\'s on your list.' : ''))));
     return;
   }
 
   // points
-  // simulate, then lay out one state at a time (tabs), or all states together
-  const allSims = groups.map((g) => ({ g, ...simulate(g, fees, Y0, H) }));
-  const stList = [...new Set(groups.map((g) => g.st))];
-  if (SET.view !== 'all' && !stList.includes(SET.view)) SET.view = stList[0];
-  const sims = SET.view === 'all' ? allSims : allSims.filter((x) => x.g.st === SET.view);
-  const tabs = el('div', { class: 'ep-seg', role: 'group', 'aria-label': 'State' }, ...[...stList.map((st) => [st, STATES[st]]), ...(stList.length > 1 ? [['all', 'All states']] : [])].map(([k, t]) => {
-    const b = el('button', { type: 'button', class: SET.view === k ? 'on' : null, 'aria-pressed': String(SET.view === k), text: t });
-    b.addEventListener('click', () => { SET.view = k; saveSet(); draw(D); });
-    return b;
-  }));
+  const sims = G.map((g) => ({ g, ...simulate(g, fees, Y0, H) }));
   const yearRows = [];
   for (let k = 0; k < H; k++) {
     const y = Y0 + k, lines = [];
@@ -268,26 +272,23 @@ function draw(D) {
       const r = years[k];
       if (!r || r.act === 'done') continue;
       const name = gName(g);
-      const hn = r.hunt ? 'hunt ' + r.hunt.h.num + (r.hunt.h.name && r.hunt.h.name !== r.hunt.h.num ? ' (' + r.hunt.h.name + ')' : '') : '';
+      const hn = r.hunt ? 'Hunt ' + r.hunt.h.num + (r.hunt.h.name && r.hunt.h.name !== r.hunt.h.num ? ' ' + r.hunt.h.name : '') : '';
       let txt, cls = null;
-      if (r.act === 'draw') { txt = 'Likely draw ' + hn + ': about ' + fmt1(r.need) + ' points needed, you\'ll have ' + fmt1(r.pts) + '. Points start over after.'; cls = 'ep-good'; }
-      else if (r.act === 'point') txt = (r.pointOnly ? 'Buy a preference point toward ' + hn : 'Apply for ' + hn + ' to build a point') + ' (' + fmt1(r.pts) + ' → ' + fmt1(r.pts + 1) + ' points; about ' + fmt1(r.need) + ' needed to draw this year)';
-      else txt = 'Apply for ' + hn + ': ' + pct(r.p) + ' chance' + (r.hunt.m.kind === 'table' ? ' at ' + r.pts + ' points' : '') + ' · ' + pct(r.byNow) + ' chance you\'ve drawn by now';
+      if (r.act === 'draw') { txt = 'Likely draw: ' + hn + ' (' + fmt1(r.pts) + ' pts, ~' + fmt1(r.need) + ' needed; points reset)'; cls = 'ep-good'; }
+      else if (r.act === 'point') txt = (r.pointOnly ? 'Buy a point' : 'Apply to build a point') + ' toward ' + hn + ': ' + fmt1(r.pts) + ' → ' + fmt1(r.pts + 1) + ' pts (~' + fmt1(r.need) + ' needed)';
+      else txt = hn + ': ' + pct(r.p) + ' this year' + (r.hunt.m.kind === 'table' ? ' at ' + r.pts + ' pts' : '') + ' · ' + pct(r.byNow) + ' drawn by now';
       const cost = r.cost;
       tot += cost;
       worst += r.act === 'chance' ? r.ifDraw : cost;
-      lines.push(el('li', { class: cls }, el('b', { text: name + ': ' }), txt, el('span', { class: 'ep-plancost', text: ' ' + usd(cost) + (r.act === 'chance' ? ' (' + usd(r.ifDraw) + ' if you draw)' : '') })));
+      lines.push(el('li', { class: cls }, g.cat ? el('b', { text: catShort(g.cat) + ': ' }) : null, txt, el('span', { class: 'ep-plancost', text: ' · ' + usd(cost) + (r.act === 'chance' ? ' (' + usd(r.ifDraw) + ' if drawn)' : '') })));
     }
-    const useBudget = SET.budget != null && (SET.view === 'all' || stList.length === 1);   // the budget covers every state together
-    const over = useBudget && tot > SET.budget, risk = useBudget && !over && worst > SET.budget;
+    const over = BUDGET != null && tot > BUDGET, risk = BUDGET != null && !over && worst > BUDGET;
     yearRows.push(el('div', { class: 'ep-planyr' + (over ? ' ep-over' : '') },
-      el('div', { class: 'ep-planhd' }, el('b', { text: String(y) }), el('span', { text: usd(tot) + (worst > tot ? ' · up to ' + usd(worst) + ' if every long shot draws' : '') + (over ? ' · over your ' + usd(SET.budget) + ' budget' : '') }),
+      el('div', { class: 'ep-planhd' }, el('b', { text: String(y) }), el('span', { text: usd(tot) + (worst > tot ? ' · up to ' + usd(worst) + ' if you draw' : '') + (over ? ' · over your ' + usd(BUDGET) + ' budget' : '') }),
         risk ? el('span', { class: 'ep-planrisk', text: 'A lucky draw would put you over budget' }) : null),
       el('ul', {}, ...lines)));
   }
-  const tl = el('section', { class: 'ep-card' }, el('h2', { text: 'Year by year' + (SET.view === 'all' ? ', all states' : ', ' + STATES[SET.view]) }),
-    el('div', { class: 'ep-controls ep-rtabs' }, tabs),
-    el('p', { class: 'ep-cap', text: (SET.view === 'all' ? 'Every state together, with what you\'d spend across all of them each year. ' : 'This state on its own' + (SET.budget != null && stList.length > 1 ? '; your budget is checked against all states together under All states' : '') + '. ') + 'Your top choice in each state comes first: the order of your shortlist. Each year you either draw, build a point, or take your chances. Costs are what you\'d pay that year (license and tag added in the years you draw).' }),
+  const tl = el('section', { class: 'ep-card' }, el('h2', { text: 'Year by year' }),
     ...yearRows);
 
   // hunt summary
@@ -300,7 +301,7 @@ function draw(D) {
       : last ? pct(last.byNow) + ' chance by ' + last.y : 'Behind your top choice';
     return el('tr', {},
       el('td', { class: 'l' }, el('a', { href: x.item.path || ('/' + SLUG[g.st] + '/' + g.sp + '/#h=d'), text: x.h.num }), el('div', { class: 'ep-sub', text: x.h.name || '' })),
-      el('td', { class: 'l', text: gName(g) }),
+      ST === 'wa' ? el('td', { class: 'l', text: g.cat ? catShort(g.cat) : '—' }) : null,
       el('td', { class: 'l', text: m.kind === 'pref' ? 'Preference points' : RULES[g.st][g.who] === 'bonus' ? 'Bonus points (weighted)' : RULES[g.st][g.who] === 'points' ? 'Points (weighted)' : 'Random' }),
       el('td', { text: needTxt, title: m.kind === 'pref' ? m.cr.s.map(([y, v]) => y + ': ' + v).join(', ') : null }),
       el('td', { text: avgDrawn(x.h, g.who) == null ? '—' : fmt1(avgDrawn(x.h, g.who)) }),
@@ -309,7 +310,7 @@ function draw(D) {
   }));
   const sum = el('section', { class: 'ep-card' }, el('h2', { text: 'Your hunts' }),
     el('div', { class: 'ep-tablewrap' }, el('table', { 'aria-label': 'Your shortlisted draw hunts' },
-      el('thead', {}, el('tr', {}, ...['Hunt', 'Planner', 'Draw', 'Points needed now', 'Avg points of those who drew', 'Your points', 'Outlook'].map((t, i) => el('th', { class: i < 3 ? 'l' : null, text: t })))),
+      el('thead', {}, el('tr', {}, ...['Hunt', ...(ST === 'wa' ? ['Category'] : []), 'Draw', 'Points needed now', 'Avg points of those who drew', 'Your points', 'Outlook'].map((t, i, a) => el('th', { class: i < a.indexOf('Draw') + 1 ? 'l' : null, text: t })))),
       el('tbody', {}, ...rows))));
 
   const notes = el('details', {}, el('summary', { text: 'How the plan is worked out, and what it can\'t know' }), el('ul', {},
