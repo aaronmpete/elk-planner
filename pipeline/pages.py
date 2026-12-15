@@ -72,13 +72,13 @@ def build():
     s = re.sub(r"data/(west|states)\.json\?v=\d+", lambda m: f"data/{m.group(1)}.json?v={v}", s)
     with open(idx, "w") as f:
         f.write(s)
-    for page in ("compare", "deadlines", "account"):
+    for page in ("compare", "deadlines", "account", "plan"):
         cmp = os.path.join(SITE, page, "index.html")
         if not os.path.exists(cmp):
             continue
         with open(cmp) as f:
             c = f.read()
-        c = re.sub(r"(planner\.css|compare\.js|deadlines\.js|account\.js|account/account\.js|nav\.js)\?v=\d+", lambda m: f"{m.group(1)}?v={v}", c)
+        c = re.sub(r"(planner\.css|compare\.js|deadlines\.js|plan\.js|account\.js|account/account\.js|nav\.js)\?v=\d+", lambda m: f"{m.group(1)}?v={v}", c)
         with open(cmp, "w") as f:
             f.write(c)
     print("  wrote pages:", made)

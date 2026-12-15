@@ -1406,6 +1406,29 @@ function start(S) {
     if (!r) r = rows[0];
     return r[1] ? { odds: r[2] / r[1], at: r[0], apps: r[1], drew: r[2], exact } : null;
   };
+  // Point creep: the points needed to draw each year (preference-point draws), its trend, and a projection.
+  const creepOf = (h, who) => {
+    const c = h.cut && h.cut[who];
+    if (!c) return null;
+    const s = Object.entries(c).filter(([, v]) => v != null).map(([y, v]) => [+y, +v]).sort((a, b) => a[0] - b[0]);
+    if (!s.length) return null;
+    const [ly, lv] = s[s.length - 1];
+    let slope = 0;
+    if (s.length >= 3) {   // least-squares trend over the years on record
+      const mx = d3.mean(s, (d) => d[0]), my = d3.mean(s, (d) => d[1]), den = d3.sum(s, (d) => (d[0] - mx) ** 2);
+      slope = den ? d3.sum(s, (d) => (d[0] - mx) * (d[1] - my)) / den : 0;
+    }
+    return { s, year: ly, now: lv, slope, n: s.length, need: (y) => Math.max(0, lv + slope * (y - ly)) };
+  };
+  // First draw year you'd likely draw in, holding `pts` points going into the draw of year `from` and earning one a year.
+  const likelyYear = (cr, pts, from) => {
+    if (!cr || pts == null) return null;
+    for (let k = 0; k < 30; k++) if (pts + k >= cr.need(from + k) - 1e-9) return from + k;
+    return Infinity;
+  };
+  const trendTxt = (cr) => cr.n < 3 ? '' : cr.slope >= 0.15 ? ' · +' + d3.format('.1~f')(cr.slope) + '/yr' : cr.slope <= -0.15 ? ' · ' + d3.format('.1~f')(cr.slope) + '/yr' : ' · steady';
+  const cutTip = (cr) => 'Points needed to draw by points, by year: ' + cr.s.map(([y, v]) => y + ': ' + v).join(', ') + '.'
+    + (cr.n >= 3 ? ' Next year about ' + d3.format('.1~f')(cr.need(cr.year + 1)) + ' if the trend holds.' : ' Too few years for a trend.');
   const pointsLine = (h, res) => (h.points && h.points[res] || []).filter((x) => x[1] >= 3).slice(0, 12).map((x) => x[0] + ' pts ' + (x[1] ? (x[2] / x[1] >= 0.995 ? '100%' : x[2] / x[1] > 0 && x[2] / x[1] < 0.01 ? '<1%' : pct(x[2] / x[1])) : '—')).join(' · ');
   const loadRegs = () => regsP || (regsP = fetch(regsUrl).then((x) => x.ok ? x.json() : null).catch(() => null).then((d) => { REGS = d; return d; }));
   // Units with no general season, only draw hunts (e.g. Idaho's Owyhee and Hells Canyon elk units). Harvest reports
@@ -1974,12 +1997,15 @@ function start(S) {
   const huntOdds = (h) => h.draw && h.draw.odds != null ? h.draw.odds : h.last && h.last.odds != null ? h.last.odds : null;
   const huntRows = () => Object.keys(REGS.hunts).map((k) => [k, H_(k)]).map(([k, h]) => {
     const sn = SNOW && SNOW.hunts ? SNOW.hunts[k] || null : null;
+    const cr = creepOf(h, MY.res);
+    const ly = likelyYear(cr, MY.pts, REGS.year + 1);
     const odds = huntOdds(h), succ = h.last && h.last.success != null ? h.last.success : null;
     return { h, num: h.num, name: h.name, units: h.units.join(', '), w: h.w, dates: h.dates, legal: h.legal || '', who: h.who || '',
       open: !h.who || /open to all/i.test(h.who), sex: sexOf(h.legal), permits: h.permits, odds,
       nr: h.draw && h.draw.nrApps ? Math.min(1, (h.draw.nrDrew || 0) / h.draw.nrApps) : null,
       apps: h.draw ? h.draw.apps : h.last ? h.last.apps : null, success: succ, combo: odds != null && succ != null ? odds * succ : null,
       start: (h.dates[0] || [''])[0], snow: sn ? sn.s : null, snowF: sn,
+      cutF: cr, cut: cr ? cr.now : null, likely: ly == null ? null : ly === Infinity ? 9999 : ly,
       mine: (() => { const o = oddsAt(h, MY.res, MY.pts); return o ? o.odds : null; })(), mineAt: oddsAt(h, MY.res, MY.pts),
       bucks: h.last && h.last.bucks != null ? h.last.bucks : null, p4: h.last ? h.last.p4 ?? null : null, p5: h.last ? h.last.p5 ?? null : null,
       p4n: h.last ? h.last.p4n || 0 : 0, p5n: h.last ? h.last.p5n || 0 : 0,
@@ -2052,6 +2078,8 @@ function start(S) {
       { f: 'odds', t: 'Draw odds', v: (r) => el('b', { text: oneIn(r.odds) }) },
       BYPTS && MY.pts != null && { f: 'mine', t: 'Your odds (' + (MY.res === 'res' ? 'resident' : 'nonresident') + ', ' + MY.pts + ' pts)', v: (r) => r.mineAt ? el('span', {}, el('b', { text: oneIn(r.mine) }), el('div', { class: 'ep-sub', text: (r.mineAt.exact ? '' : 'at ' + r.mineAt.at + ' pts: ') + comma(r.mineAt.drew) + ' of ' + comma(r.mineAt.apps) })) : '—' },
       all.some((r) => r.nr != null) && { f: 'nr', t: 'Nonresident odds', v: (r) => oneIn(r.nr) },
+      all.some((r) => r.cutF) && { f: 'cut', asc: true, t: 'Points needed (' + (MY.res === 'res' ? 'resident' : 'nonresident') + ', ' + R.year + ')', v: (r) => r.cutF ? el('span', { title: cutTip(r.cutF), text: d3.format('.1~f')(r.cutF.now) + trendTxt(r.cutF) }) : '—' },
+      all.some((r) => r.cutF) && MY.pts != null && { f: 'likely', asc: true, t: 'Your likely draw (' + MY.pts + ' pts)', v: (r) => r.likely == null ? '—' : r.likely === 9999 ? el('span', { class: 'ep-sub', title: 'Points needed are climbing at least as fast as you earn them.', text: 'Not at this pace' }) : el('b', { text: r.likely === R.year + 1 ? 'Next draw (' + r.likely + ')' : String(r.likely) }) },
       { f: 'success', t: 'Success' + (EP.win === '1' ? ' (latest)' : ', ' + EP.win + '-yr'), v: (r) => r.success != null ? pct(r.success) : '—' },
       PTS && { f: 'p4s', t: '4+ pt bucks', v: (r) => ptCell(r.p4, r.p4n, r.bucks) },
       PTS && { f: 'p5s', t: '5+ pt bucks', v: (r) => ptCell(r.p5, r.p5n, r.bucks) },
@@ -2060,7 +2088,7 @@ function start(S) {
     const headRow = el('tr', {}, ...cols.map((c) => {
       const on = PF.sort === c.f;
       const th = el('th', { class: [c.l ? 'l' : '', on ? 'ep-' + PF.dir : ''].join(' ').trim() || null, tabindex: 0, 'aria-sort': on ? (PF.dir === 'asc' ? 'ascending' : 'descending') : 'none', text: c.t });
-      const go = () => { PF.dir = PF.sort === c.f ? (PF.dir === 'asc' ? 'desc' : 'asc') : (c.l ? 'asc' : 'desc'); PF.sort = c.f; drawPermits(); };
+      const go = () => { PF.dir = PF.sort === c.f ? (PF.dir === 'asc' ? 'desc' : 'asc') : (c.l || c.asc ? 'asc' : 'desc'); PF.sort = c.f; drawPermits(); };
       th.addEventListener('click', go); th.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
       return th;
     }));
