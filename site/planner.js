@@ -2021,7 +2021,7 @@ function start(S) {
   });
   // Point classes of bucks taken, as WDFW's deer harvest reports count them (4+ = the 4 and 5+ classes).
   const ptCell = (share, n, bucks) => share == null ? '—' : el('span', {}, el('b', { text: pct(share) }), el('div', { class: 'ep-sub', text: comma(n) + ' of ' + comma(bucks) + ' bucks' }));
-  function setMode(m) { EP.mode = m; redraw(); if (m === 'g') window.scrollTo({ top: 0 }); }
+  function setMode(m) { EP.mode = m; drawModeBar(); redraw(); if (m === 'g') window.scrollTo({ top: 0 }); }
   function drawModeBar() {
     if (!REGS || !Object.keys(REGS.hunts || {}).length) { modeBar.replaceChildren(); return; }
     const s = el('span', { class: 'ep-seg ep-modeseg', role: 'group', 'aria-label': 'Hunt type' });
