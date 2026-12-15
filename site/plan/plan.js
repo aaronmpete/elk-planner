@@ -115,15 +115,16 @@ function simulate(group, fees, Y0, H) {
 
 // ---- page ----
 async function load() {
-  const sl = (get('bgp-shortlist', []) || []).filter((x) => x.k === 'h');
+  const all = get('bgp-shortlist', []) || [];
+  const sl = all.filter((x) => x.k === 'h'), units = all.filter((x) => x.k === 'u');
   const [fees] = await Promise.all([fetch('/data/fees.json').then((r) => r.ok ? r.json() : { states: {} }).catch(() => ({ states: {} }))]);
-  const codes = [...new Set(sl.map((x) => x.code))];
+  const codes = [...new Set(sl.concat(units).map((x) => x.code))];
   const regs = Object.fromEntries(await Promise.all(codes.map((c) => fetch('/data/' + c + '-regs.json').then((r) => r.ok ? r.json() : null).catch(() => null).then((d) => [c, d]))));
-  return { sl, fees, regs };
+  return { sl, units, fees, regs };
 }
 
 function draw(D) {
-  const { sl, fees, regs } = D;
+  const { sl, units, fees, regs } = D;
   const pts = points();
   const Y0 = Math.max(...Object.values(regs).filter(Boolean).map((r) => r.year), new Date().getFullYear()) + 1;
   const H = SET.years;
@@ -154,9 +155,38 @@ function draw(D) {
   const lab = (t, c) => el('label', {}, el('span', { class: 'ep-lbl', text: t }), c);
   const settings = el('div', { class: 'ep-controls' }, lab('Home state', home), lab('Yearly budget ($)', budget), lab('Plan ahead', yrs));
 
+  // Units on the shortlist: pick the draw hunt you'd apply for in each (the plan works from hunts)
+  const slKey = (it) => it.code + '|' + it.k + '|' + it.id;
+  const toggleHunt = (it) => {
+    const a = get('bgp-shortlist', []) || [], i = a.findIndex((x) => slKey(x) === slKey(it));
+    if (i >= 0) a.splice(i, 1); else a.push(it);
+    put('bgp-shortlist', a);
+    load().then(draw);
+  };
+  const picks = units.map((u) => {
+    const R = regs[u.code];
+    if (!R || !R.units || !R.units[u.id]) return null;
+    const st = u.code.slice(0, 2), sp = u.code.slice(3), who = SET.home === st ? 'res' : 'nr';
+    const hk = (R.units[u.id].hunts || []).filter((k) => R.hunts[k]);
+    const name = STATES[st] + ' ' + sp + ', ' + (u.label || u.id);
+    if (!hk.length) return el('div', { class: 'ep-unitpick' }, el('b', { text: name }), el('div', { class: 'ep-sub', text: 'No draw hunts here: general tags are over the counter, so there\'s nothing to plan.' }));
+    const odds = (h) => { const m = model(st, h, who); return m.kind === 'pref' ? null : m.kind === 'table' ? oddsAt(h, who, points()[u.code] ?? 0) : m.p; };
+    const chips = hk.map((k) => R.hunts[k]).sort((a, b) => (odds(b) ?? -1) - (odds(a) ?? -1)).slice(0, 12).map((h) => {
+      const it = { k: 'h', code: u.code, id: String(h.num), label: 'Hunt ' + h.num + ' ' + (h.name || ''), state: STATES[st], species: sp === 'elk' ? 'Elk' : 'Deer', path: '/' + SLUG[st] + '/' + sp + '/#h=d' };
+      const on = sl.some((x) => slKey(x) === slKey(it));
+      const cr = creep(h, who), o = odds(h);
+      const b = el('button', { type: 'button', 'aria-pressed': String(on), text: (on ? '★ ' : '☆ ') + h.num + (h.name && h.name !== h.num ? ' · ' + h.name : '') + (cr ? ' · ' + fmt1(cr.now) + ' pts needed' : o != null ? ' · ' + pct(o) + ' odds' : '') });
+      b.addEventListener('click', () => toggleHunt(it));
+      return b;
+    });
+    return el('div', { class: 'ep-unitpick' }, el('b', { text: name }), el('div', { class: 'ep-sub', text: 'Tap the hunt you\'d apply for' + (hk.length > 12 ? ' (12 of ' + hk.length + ' shown; the rest are in the planner\'s draw view)' : '') + '.' }), el('div', { class: 'ep-chips' }, ...chips));
+  }).filter(Boolean);
+  const pickCard = picks.length ? el('section', { class: 'ep-card' }, el('h2', { text: 'Units on your shortlist' }),
+    el('p', { class: 'ep-cap', text: 'The plan works from draw hunts. Pick the hunt you\'d apply for in each unit, and it joins the plan below.' }), ...picks) : null;
+
   if (!groups.length) {
-    box.replaceChildren(settings, el('section', { class: 'ep-card' }, el('h2', { text: 'Add some draw hunts first' }),
-      el('p', { text: 'The plan works from the draw hunts on your shortlist. Open any planner, switch to its draw view, and tap ☆ next to the hunts you\'d like to hunt one day. Then come back here.' }),
+    box.replaceChildren(...[settings, pickCard].filter(Boolean), el('section', { class: 'ep-card' }, el('h2', { text: picks.length ? 'Pick a hunt above to start' : 'Add some draw hunts first' }),
+      el('p', { text: 'The plan works from the draw hunts on your shortlist. Open any planner, switch to its draw view (or open a unit\'s page), and tap ☆ Add next to the hunts you\'d like to hunt one day. Then come back here.' }),
       el('p', {}, ...Object.entries(SLUG).flatMap(([k, s], i) => [i ? ' · ' : '', el('a', { href: '/' + s + '/elk/#h=d', text: STATES[k] + ' elk' }), ' · ', el('a', { href: '/' + s + '/deer/#h=d', text: STATES[k] + ' deer' })]))));
     return;
   }
@@ -226,7 +256,7 @@ function draw(D) {
     el('li', {}, el('b', { text: 'Weighted and random draws (Montana, Washington, Idaho, Wyoming residents): ' }), 'there\'s no cutoff, so the plan uses the share of applicants at your points who drew in the latest draw (Montana), or the overall odds for residents or nonresidents (Washington, Idaho, Wyoming residents), and adds up the chance you\'ve drawn by each year. Montana\'s odds rise as your bonus points do, but the plan holds each level\'s odds at the latest year\'s.'),
     el('li', {}, el('b', { text: 'Costs: ' }), 'from the fee list on each planner (current prices, not inflated). "Build a point" uses the point-only fee where the state sells one (Wyoming nonresidents), otherwise what you pay to apply. Draw years add the license and tag.'),
     el('li', {}, el('b', { text: 'Not counted: ' }), 'second-choice draws, party applications, landowner tags, special (higher fee) Wyoming licenses, and rule changes. Wyoming and Oregon also give a share of tags by random draw, so you might draw sooner than the plan says.')));
-  box.replaceChildren(settings, ptsCard, tl, sum, notes);
+  box.replaceChildren(...[settings, pickCard, ptsCard, tl, sum, notes].filter(Boolean));
 }
 
 load().then(draw).catch((e) => { box.replaceChildren(el('p', { class: 'ep-flag', text: 'Couldn\'t load the plan: ' + e.message })); });

@@ -1192,7 +1192,10 @@ function start(S) {
       info.publicShare != null ? pct(info.publicShare) + ' public land' + (info.stateShare != null ? ' (' + pct(info.fedShare) + ' federal, ' + pct(info.stateShare) + ' state)' : '') : '',
       info.areaKm2 ? comma(Math.round(info.areaKm2 * 0.386102)) + ' sq mi' : ''].filter(Boolean);
     U_.sub.textContent = facts.join(' · ') + '.';
-    U_.star.replaceChildren(starBtn(unitItem(EP.sel)));
+    const uHunts = REGS && REGS.units && REGS.units[EP.sel] ? REGS.units[EP.sel].hunts || [] : [];
+    const pickLink = uHunts.length ? el('a', { href: '#', class: 'ep-starhint', text: 'Applying in the draw? Add the hunt you want below ↓ (your plan uses hunts)' }) : null;
+    if (pickLink) pickLink.addEventListener('click', (e) => { e.preventDefault(); ruleTab = 'd'; drawRules(); U_.rules.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    U_.star.replaceChildren(starBtn(unitItem(EP.sel)), pickLink);
     const feat0 = S.geo.features.find((f) => f.properties.unit === EP.sel);
     const fname = (C.name + ' ' + U + ' ' + EP.sel).replace(/[^A-Za-z0-9 ._-]/g, '').replace(/\s+/g, ' ');
     const dlBtn = (t, fn) => { const b = el('button', { type: 'button', class: 'ep-colbtn', text: t }); b.addEventListener('click', fn); return b; };
