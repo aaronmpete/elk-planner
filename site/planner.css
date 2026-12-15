@@ -445,3 +445,13 @@ td.nowrap, span.nowrap { white-space: nowrap; }
 .ep-unitpick .ep-chips button { font: 500 13px/1.2 var(--font-sans); border: 1.5px solid var(--blaze); color: var(--blaze); background: none; border-radius: 15px; padding: 5px 10px; cursor: pointer; text-align: left; }
 .ep-unitpick .ep-chips button[aria-pressed="true"] { background: var(--blaze); color: #fff; }
 #cmp .ep-card h3 { margin: 14px 0 6px; font-size: 17px; }
+.ep-ptstab td, .ep-ptstab th { padding: 6px 10px; vertical-align: middle; }
+.ep-ptstab { width: 100%; max-width: 520px; }
+.ep-ptstab tr.ep-ptsst th { padding-top: 16px; font-size: 16px; border-bottom: 2px solid var(--color-border-line); }
+.ep-ptstab tr.ep-ptsst:first-child th { padding-top: 4px; }
+.ep-ptstab tr.ep-ptssp td { font-size: 13px; color: var(--color-fg-muted); padding-top: 10px; }
+.ep-ptstab td:last-child { text-align: right; width: 100px; }
+.ep-ptstab tr.ep-ptssp td { text-align: left; width: auto; }
+.ep-ptstab .ep-ptsin { width: 80px; }
+.ep-ptstab tr.ep-ptson td:first-child { font-weight: 600; }
+.ep-ptstag { font-size: 12px; font-weight: 500; color: var(--blaze); }
