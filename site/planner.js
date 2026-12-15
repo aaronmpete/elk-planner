@@ -274,7 +274,7 @@ function start(S) {
   // ---------- state, kept in the URL hash so a view can be shared ----------
   const EP = { method: C.weapons[0].key, win: '5', tag: DRAW ? C.tagOptions[0] : '', zone: '', max: 0, pub: C.pubDefault, sort: 'fit', dir: 'desc', zsort: 'success', zdir: 'desc', sel: C.defaultSel, res: 'nr', mig: '', mode: 'g', pri: '' };
   let PICKED = false;
-  const SAVE_KEYS = ['method', 'win', 'tag', 'res', 'pri', 'pub', 'sort', 'dir'];   // planner settings remembered per planner
+  const SAVE_KEYS = ['method', 'win', 'tag', 'res', 'pri', 'pub'];   // planner settings remembered per planner (not the sort: it always opens on your priorities)
   const HK = { method: 'w', win: 'y', tag: 't', zone: 'z', max: 'm', pub: 'p', sort: 's', dir: 'd', sel: 'u', res: 'r', mig: 'g', mode: 'h', pri: 'k' };
   try {
     const h = new URLSearchParams(location.hash.slice(1));
