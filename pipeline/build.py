@@ -38,6 +38,8 @@ if __name__ == "__main__":
         print("  WARNING: wildfire history not rebuilt, keeping the existing files:", e)
     import regs
     regs.build(codes)   # keeps the last files for a state whose agency can't be reached
+    import water
+    water.build(codes)   # springs (USGS NHD) and named wallows (USGS GNIS) by unit; keeps the last files if USGS is down
     import ranges
     ranges.build(codes)   # agency seasonal ranges (fall, winter, crucial winter, yearlong); keeps the last files if a source is down
     import snow

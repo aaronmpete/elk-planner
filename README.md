@@ -242,6 +242,14 @@ once you enter your points, the year you'd likely draw.
 home state (resident or nonresident in each state) and a yearly budget: when you'd likely draw, where to build
 points meanwhile, the chance of drawing weighted and random hunts by each year, and each year's cost from fees.json.
 
+## Water: springs and wallows
+
+`pipeline/water.py` pulls every spring and seep in the USGS National Hydrography Dataset (NHDPoint, FType 458)
+and every place named a wallow in USGS GNIS (e.g. "Elk Wallow Spring"; Wallowa names left out), counts them per
+unit (`site/data/water-<key>.json`: springs, wallows, springs per square mile) and writes the points for the unit
+map's "Springs and wallows" layer (`water-<key>-map.json`, loaded only when the layer is turned on). Mapped water
+only: some springs dry up by late summer, and how thoroughly USGS mapped springs varies from one area to the next.
+
 ## Seasonal ranges
 
 `pipeline/ranges.py` brings in the seasonal ranges each state agency maps for elk and deer, generalized
