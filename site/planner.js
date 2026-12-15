@@ -32,7 +32,7 @@ const starBtn = (it, small) => {
   const b = el('button', { type: 'button', class: 'ep-star' + (small ? ' sm' : '') });
   const paint = () => {
     const on = slHas(it);
-    b.textContent = (on ? '★' : '☆') + (small ? '' : on ? ' On your shortlist' : ' Add to shortlist');
+    b.textContent = small ? (on ? '★ Saved' : '☆ Add') : (on ? '★ On your shortlist' : '☆ Add to shortlist');
     b.setAttribute('aria-pressed', String(on));
     b.title = on ? 'Remove ' + it.label + ' from your shortlist' : 'Add ' + it.label + ' to your shortlist';
     b.setAttribute('aria-label', b.title);
@@ -2100,6 +2100,7 @@ function start(S) {
     const top = withOdds.slice().sort((a, b) => (b.combo ?? -1) - (a.combo ?? -1))[0];
     permBox.replaceChildren(
       controls,
+      el('p', { class: 'ep-note' }, 'Tap ☆ Add next to a hunt to put it on your shortlist. ', el('a', { href: '/plan/', text: 'Your plan' }), ' uses those hunts to work out when you\'ll likely draw and what each year costs.'),
       el('p', { class: 'ep-note', text: EP.win === '1' ? 'Showing each hunt\'s latest season. Pick 5, 10 or 20 years above to average odds, success and buck sizes over more seasons.' : 'Odds, success and buck sizes are pooled over each hunt\'s last ' + EP.win + ' seasons on record (all applicants ÷ all permits, all kills ÷ all hunters), so one odd year counts for less. Hunts with fewer seasons on record use what there is. Odds by points use the latest draw.' }),
       el('p', { class: 'ep-note', text: R.agency === 'WDFW'
         ? 'Washington\'s special permits are drawn each spring, and you apply by hunt number. Draw odds here are permits ÷ applications for the same hunt, so they show how crowded a hunt is, not your own chance: the draw is weighted by your points. Success is the share of permit holders who reported a kill. Odds × success is a rough chance of drawing and then filling the tag.' + (PTS ? ' 4+ pt and 5+ pt bucks are shares of the bucks permit holders reported taking in ' + (R.year - 1) + ', in WDFW\'s harvest-report point classes (1, 2, 3, 4 and 5+ points; 4+ counts the 4 and 5+ classes). Many hunts took only a few bucks, so one buck swings these a lot.' : '')
