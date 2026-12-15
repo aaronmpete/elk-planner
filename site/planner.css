@@ -444,3 +444,4 @@ td.nowrap, span.nowrap { white-space: nowrap; }
 .ep-unitpick .ep-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .ep-unitpick .ep-chips button { font: 500 13px/1.2 var(--font-sans); border: 1.5px solid var(--blaze); color: var(--blaze); background: none; border-radius: 15px; padding: 5px 10px; cursor: pointer; text-align: left; }
 .ep-unitpick .ep-chips button[aria-pressed="true"] { background: var(--blaze); color: #fff; }
+#cmp .ep-card h3 { margin: 14px 0 6px; font-size: 17px; }
