@@ -1960,6 +1960,13 @@ function start(S) {
   }
 
   // ---------- draw-hunt view of the planner: special permits (WA) / controlled hunts (ID) ----------
+  const WA_CATS = [   // WDFW's special permit categories, named and ordered as in the hunting pamphlet's category table
+    ['Quality Deer Hunt', 'Quality Deer'], ['Buck Deer Hunt', 'Buck Deer'], ['Antlerless Deer Hunt', 'Antlerless Deer'], ['Second Deer Hunt', 'Second Deer'],
+    ['Youth Deer Hunt', 'Deer - Youth Hunters'], ['Deer Hunters 65 Years and Over', 'Deer Hunters - 65 and Over'], ['Deer Hunters with Disabilities', 'Deer - Disabled Hunters'],
+    ['Master Hunter Deer Hunt', 'Deer - Master Hunters'],
+    ['Quality Elk Hunt', 'Quality Elk'], ['Bull Elk Hunt', 'Bull Elk'], ['Antlerless Elk Hunt', 'Antlerless Elk'], ['Youth Elk Hunt', 'Elk - Youth Hunters'],
+    ['Elk Hunters 65 Years And Older', 'Elk - Hunters 65 and Over'], ['Elk Hunters with Disabilities', 'Elk - Disabled Hunters'], ['Master Hunter Elk Hunt', 'Elk - Master Hunters']];
+  const WA_CAT_NAME = Object.fromEntries(WA_CATS), WA_CAT_ORDER = WA_CATS.map((x) => x[0]);
   const PF = { w: '', sex: '', open: true, unit: '', sort: 'fit', dir: 'desc', q: '', pts: '', pri: '', cat: '' };
   const sexOf = (legal) => /antlerless|cow|doe/i.test(legal || '') && !/or antlered|either/i.test(legal || '') ? 'f' : /any elk|any deer|either|or antlered/i.test(legal || '') ? 'a' : 'm';
   // Hunts with no single weapon: "All Methods" (any legal weapon) fits every weapon; "Short-Range Weapons" and
@@ -2042,10 +2049,10 @@ function start(S) {
     const ptsIn = el('input', { type: 'number', min: 0, max: 40, step: 1, class: 'dash-select ep-ptsin', value: MY.pts == null ? '' : MY.pts, placeholder: 'e.g. 3', 'aria-label': 'Your bonus points' });
     ptsIn.addEventListener('change', () => { const v = ptsIn.value === '' ? null : Math.max(0, Math.round(+ptsIn.value)); MY.pts = isNaN(v) ? null : v; saveMy(); if (MY.pts != null) { PF.sort = 'mine'; PF.dir = 'desc'; } drawPermits(); });
     // Hunt categories (Washington: points are kept separately for each category)
-    const CATS = [...new Set(all.map((r) => r.h.category).filter(Boolean))];
+    const CATS = [...new Set(all.map((r) => r.h.category).filter(Boolean))].sort((x, y) => ((WA_CAT_ORDER.indexOf(x) + 99) % 99) - ((WA_CAT_ORDER.indexOf(y) + 99) % 99));
     const useCats = R.agency === 'WDFW' && CATS.length > 1;
     if (!useCats || !CATS.includes(PF.cat)) PF.cat = '';
-    const catShort = (c) => c.replace(/\b(Deer|Elk) (Hunt|Hunters)\b/g, '').replace(/\s+Hunt$/, '').replace(/\s+/g, ' ').trim() || c;
+    const catShort = (c) => WA_CAT_NAME[c] || c;
     const catKey = (c) => code + '|' + c;
     const catPts = (c) => { try { const v = JSON.parse(localStorage.getItem('bgp-points') || 'null'); return v && v.by && v.by[catKey(c)] != null ? v.by[catKey(c)] : null; } catch (e) { return null; } };
     const rows = all.filter((r) => (!PF.cat || r.h.category === PF.cat) && (!PF.w || wFits(r.h, PF.w)) && (!PF.sex || r.sex === PF.sex || (PF.sex !== 'a' && r.sex === 'a')) && (!PF.open || r.open)
@@ -2113,7 +2120,7 @@ function start(S) {
         sel.addEventListener('change', () => { PF.cat = sel.value; drawPermits(); });
         return sel;
       })()) : null,
-      useCats && PF.cat ? ctl('Your ' + catShort(PF.cat).toLowerCase() + ' points', (() => {
+      useCats && PF.cat ? ctl('Your ' + catShort(PF.cat) + ' points', (() => {
         const i = el('input', { type: 'number', min: 0, max: 40, step: 1, class: 'dash-select ep-ptsin', value: catPts(PF.cat) ?? '', placeholder: '0', 'aria-label': 'Your ' + catShort(PF.cat) + ' points' });
         i.addEventListener('change', () => {
           try {

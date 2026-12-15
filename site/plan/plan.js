@@ -14,6 +14,13 @@ const el = (tag, attrs, ...kids) => {
   return e;
 };
 const STATES = { id: 'Idaho', mt: 'Montana', or: 'Oregon', wa: 'Washington', wy: 'Wyoming' };
+const WA_CATS = [   // WDFW's special permit categories, named and ordered as in the hunting pamphlet's category table
+  ['Quality Deer Hunt', 'Quality Deer'], ['Buck Deer Hunt', 'Buck Deer'], ['Antlerless Deer Hunt', 'Antlerless Deer'], ['Second Deer Hunt', 'Second Deer'],
+  ['Youth Deer Hunt', 'Deer - Youth Hunters'], ['Deer Hunters 65 Years and Over', 'Deer Hunters - 65 and Over'], ['Deer Hunters with Disabilities', 'Deer - Disabled Hunters'],
+  ['Master Hunter Deer Hunt', 'Deer - Master Hunters'],
+  ['Quality Elk Hunt', 'Quality Elk'], ['Bull Elk Hunt', 'Bull Elk'], ['Antlerless Elk Hunt', 'Antlerless Elk'], ['Youth Elk Hunt', 'Elk - Youth Hunters'],
+  ['Elk Hunters 65 Years And Older', 'Elk - Hunters 65 and Over'], ['Elk Hunters with Disabilities', 'Elk - Disabled Hunters'], ['Master Hunter Elk Hunt', 'Elk - Master Hunters']];
+const WA_CAT_NAME = Object.fromEntries(WA_CATS), WA_CAT_ORDER = WA_CATS.map((x) => x[0]);
 const SLUG = { id: 'idaho', mt: 'montana', or: 'oregon', wa: 'washington', wy: 'wyoming' };
 const usd = (v) => '$' + (Math.round(v * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 });
 const pct = (p) => p == null ? '—' : p >= 0.995 ? '100%' : p > 0 && p < 0.01 ? '<1%' : Math.round(p * 100) + '%';
@@ -146,8 +153,8 @@ function draw(D) {
       if (hs.length) groups.push({ code, pk, cat, st, sp, who, R, hunts: hs, pts: pts[pk] ?? 0, hasPts: pts[pk] != null });
     }
   }
-  const catShort = (c) => c.replace(/\b(Deer|Elk) (Hunt|Hunters)\b/g, '').replace(/\s+Hunt$/, '').replace(/\s+/g, ' ').trim() || c;
-  const gName = (g) => STATES[g.st] + ' ' + g.sp + (g.cat ? ' · ' + catShort(g.cat).toLowerCase() : '');
+  const catShort = (c) => WA_CAT_NAME[c] || c;
+  const gName = (g) => STATES[g.st] + ' ' + g.sp + (g.cat ? ' · ' + catShort(g.cat) : '');
 
   // settings
   const home = el('select', { class: 'dash-select', 'aria-label': 'Your home state' }, el('option', { value: '', text: 'Somewhere else' }),
