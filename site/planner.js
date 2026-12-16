@@ -198,6 +198,7 @@ function start(S) {
   const MALES = cap(SP.males), FEMALES = cap(SP.females), TROPHY_M = SP.trophyM || (SP.trophy + ' ' + SP.males);
   const TROPHY_LC = TROPHY_M[0].toLowerCase() + TROPHY_M.slice(1);
   const SPNAME = (C.species && C.species.name) || 'Elk';
+  try { localStorage.setItem('bgp-last', JSON.stringify({ st: C.name, slug: C.state, sp: SP.key, spName: SPNAME })); } catch (e) { /* storage off */ }
   const unitItem = (u) => ({ k: 'u', code, id: u, label: uname(u), state: C.name, species: SPNAME, path: '/' + C.state + '/' + SP.key + '/unit/#u=' + encodeURIComponent(u) });
   const huntItem = (h) => ({ k: 'h', code, id: String(h.num), label: 'Hunt ' + h.num + ' ' + h.name, state: C.name, species: SPNAME, path: '/' + C.state + '/' + SP.key + '/#h=d' });
   // Migration habitat from the USGS Corridor Mapping Team, when the file is there.
@@ -487,7 +488,7 @@ function start(S) {
   const take = el('p', { class: 'ep-take', 'aria-live': 'polite' });
   const spTabs = el('nav', { class: 'ep-sptabs', 'aria-label': C.name + ' species' });
   const modeBar = el('div', { class: 'ep-modebar' });
-  root.append(el('header', { class: 'band' }, el('p', { class: 'ep-crumb' }, el('a', { href: '/', text: 'Big Game Planner' }), ' / ' + C.name, slLink()), el('h1', { text: C.title }), spTabs, modeBar, take));
+  root.append(el('header', { class: 'band' }, el('p', { class: 'ep-crumb' }, el('a', { href: '/', text: 'Big Game Planner' }), ' / ', el('a', { href: '/#species=' + SP.key, text: C.name }), ' / ' + SPNAME, slLink()), el('h1', { text: C.title }), spTabs, modeBar, take));
   take.classList.add('ep-gen');
   fetch('/data/nav.json?v=' + (document.currentScript ? '' : '') + Date.now().toString(36).slice(0, -3)).then((r) => r.json()).then((nav) => {
     const st = nav.find((n) => n.slug === C.state);
@@ -1226,7 +1227,7 @@ function start(S) {
     U_.tabs = el('nav', { class: 'ep-sptabs', 'aria-label': 'This ' + lu + ' for other species' });
     U_.back = el('a', { href: '../' });
     root.replaceChildren(...[
-      el('header', { class: 'band' }, el('p', { class: 'ep-crumb' }, el('a', { href: '/', text: 'Big Game Planner' }), ' / ', U_.back, slLink()), U_.title, U_.star = el('div', { class: 'ep-starrow' }), U_.tabs, U_.sub, U_.flags = el('div', { class: 'ep-flags' })),
+      el('header', { class: 'band' }, el('p', { class: 'ep-crumb' }, el('a', { href: '/', text: 'Big Game Planner' }), ' / ', el('a', { href: '/#species=' + SP.key, text: C.name }), ' / ', U_.back, U_.crumbUnit = el('span'), slLink()), U_.title, U_.star = el('div', { class: 'ep-starrow' }), U_.tabs, U_.sub, U_.flags = el('div', { class: 'ep-flags' })),
       el('div', { class: 'ep-controls' },
         ctl(C.methodWord || 'Weapon', seg('method', C.weapons.map((w) => [w.key, w.label]), EP.method, C.methodWord || 'Weapon')),
         ctl('Averaging window', seg('win', WINOPTS, EP.win, 'Averaging window')),
@@ -1260,7 +1261,8 @@ function start(S) {
     const M = MNAME[EP.method];
     document.title = uname(EP.sel) + ' | ' + C.title + ' | Big Game Planner';
     U_.title.textContent = uname(EP.sel);
-    U_.back.textContent = C.title;
+    U_.back.textContent = SPNAME;
+    U_.crumbUnit.textContent = ' / ' + uname(EP.sel);
     U_.back.href = '../#' + hashFor(EP.sel);
     const facts = [C.name + ' ' + SP.plural,
       info.zone ? (DRAW ? info.zone + ' ' + Z : info.zone) : '',
