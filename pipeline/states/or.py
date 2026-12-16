@@ -206,7 +206,8 @@ ELK_CONFIG = {
     "tags": "General seasons OTC for residents and nonresidents · controlled hunts by draw",
     "pubDefault": 0,
     "defaultSel": "16",
-    "intro": ("Oregon's general elk seasons are OTC for residents and nonresidents: archery statewide, and rifle "
+    "intro": ("Oregon's general elk seasons are OTC for residents and nonresidents: archery in most units (much of the "
+              "northeast is controlled bow hunts instead), and rifle "
               "Coast, Cascade and Rocky Mountain bull seasons by unit. Much of eastern Oregon is controlled hunts only, "
               "so those units show up dotted on the map: switch to Controlled hunts above to see them."),
     "notes": [

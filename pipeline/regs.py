@@ -117,6 +117,22 @@ def points(x):
     return {"bucks": b, "p4n": p4, "p5n": p5, "p4": round(p4 / b, 4) if b else None, "p5": round(p5 / b, 4) if b else None}
 
 
+# WDFW's 2026 pamphlet corrections (April 16 and 22, 2026) that its Hunt Planner data doesn't carry yet.
+# Checked by hand; add more as they're confirmed. {(species, hunt number): fields to set}
+WA_FIXES = {
+    ("elk", "2085"): {"dates": [["2026-09-30", "2026-10-06"]]},   # Bethel (quality, muzzleloader)
+    ("elk", "2086"): {"dates": [["2026-09-30", "2026-10-06"]]},   # Rimrock
+    ("elk", "2087"): {"dates": [["2026-09-30", "2026-10-06"]]},   # Cowiche
+    ("elk", "2238"): {"permits": 20},                             # Mallis: 20 permits, not 10
+}
+
+
+def wa_fix(sp, hunts):
+    for (s, num), fix in WA_FIXES.items():
+        if s == sp and num in hunts:
+            hunts[num].update(fix)
+
+
 def wa_build(path, d):
     C = d["config"]
     sp = C["species"]["key"]
@@ -211,6 +227,7 @@ def wa_build(path, d):
     for u, x in units.items():
         x["general"].sort(key=lambda s: (["archery", "muzzleloader", "modern", "rifle", ""].index(s["w"]), s["open"] or "", s["where"] or ""))
         x["hunts"].sort(key=lambda k: (["archery", "muzzleloader", "modern", "rifle", ""].index(hunts[k]["w"]), (hunts[k]["dates"] or [[""]])[0][0]))
+    wa_fix(sp, hunts)
     return {"year": WA_YEAR, "agency": "WDFW", "drawWord": "Special permit", "links": WA_LINKS, "units": units, "hunts": hunts}
 
 
@@ -571,8 +588,18 @@ def cutoff(rows):
     return cut
 
 
+def note_stale(data):
+    """Flag hunts whose newest draw results are more than a year older than the rest, so old odds don't pass as current."""
+    for h in data["hunts"].values():
+        y = (h.get("draw") or {}).get("year")
+        note = f"Latest draw results for this hunt are from {y}; the agency hasn't posted newer ones."
+        if y and data.get("year") and y < data["year"] - 1 and note not in h["notes"]:
+            h["notes"].append(note)
+
+
 def write(name, data):
     add_flags(name[:2], data["units"], data["hunts"])
+    note_stale(data)
     data = {"built": datetime.date.today().isoformat(), **data}
     path = os.path.join(SITE_DATA, name + ".json")
     with open(path, "w") as f:
@@ -677,8 +704,10 @@ def or_read_report(path, year):
         est = lambda apps, drew: min(apps, round(drew + (apps - drew) * q))
         out[code]["points"] = {"res": sorted([[p, ra, est(ra, rd)] for p, a, ra, rd, na, nd in b if ra]),
                                "nr": sorted([[p, na, est(na, nd)] for p, a, ra, rd, na, nd in b if na])}
-        out[code]["cut"] = {"res": cutoff([[p, ra, rd] for p, a, ra, rd, na, nd in b]),
-                            "nr": cutoff([[p, na, nd] for p, a, ra, rd, na, nd in b])}
+        # everyone who applied drew (points or random): no points needed, whatever the points phase alone shows
+        allin = lambda k: dr[k + "Apps"] and dr[k + "Drew"] >= dr[k + "Apps"]
+        out[code]["cut"] = {"res": 0 if allin("res") else cutoff([[p, ra, rd] for p, a, ra, rd, na, nd in b]),
+                            "nr": 0 if allin("nr") else cutoff([[p, na, nd] for p, a, ra, rd, na, nd in b])}
     return out
 
 
