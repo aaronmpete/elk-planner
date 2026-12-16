@@ -207,10 +207,23 @@ function draw(D) {
     return b;
   }));
   const lab = (t, c) => el('label', {}, el('span', { class: 'ep-lbl', text: t }), c);
-  const settings = el('div', { class: 'ep-controls' }, lab('State', stSel), lab('Species', spSeg), lab('You apply as', resSeg),
+  // Hunt type (Washington's permit categories: quality, buck, antlerless...): pick one or more, like the priority bubbles
+  const RC = regs[CODE];
+  const catsHere = RC ? [...new Set(Object.values(RC.hunts).map((h) => h.category).filter(Boolean))]
+    .sort((a, b) => (WA_CAT_ORDER.indexOf(a) + 1 || 99) - (WA_CAT_ORDER.indexOf(b) + 1 || 99)) : [];
+  SET.cats = SET.cats || {};
+  const CATSEL = (SET.cats[CODE] || []).filter((c) => catsHere.includes(c));
+  const catOk = (c) => !CATSEL.length || !c || CATSEL.includes(c);
+  const catBox = catsHere.length > 1 ? el('div', { class: 'ep-pri' }, el('span', { class: 'ep-pri-l', text: 'Hunt type (pick any; none picked shows all):' }), ...catsHere.map((c) => {
+    const on = CATSEL.includes(c);
+    const b = el('button', { type: 'button', class: on ? 'on' : null, 'aria-pressed': String(on), text: (on ? '✓ ' : '') + (WA_CAT_NAME[c] || c) });
+    b.addEventListener('click', () => { const n = new Set(CATSEL); if (on) n.delete(c); else n.add(c); SET.cats[CODE] = catsHere.filter((x) => n.has(x)); saveSet(); draw(D); });
+    return b;
+  })) : null;
+  const settings = el('div', { class: 'ep-controls' }, lab('State', stSel), lab('Species', spSeg), lab('You apply as', resSeg), catBox,
     el('details', { class: 'ep-planmore' }, el('summary', { text: 'Budget and years ahead' + (BUDGET != null ? ' · ' + usd(BUDGET) + '/yr' : '') + ' · ' + SET.years + ' years' }),
       el('div', { class: 'ep-controls' }, lab('Yearly budget in ' + STATES[ST] + ' ($)', budget), lab('Plan ahead', yrs))));
-  const G = groups.filter((g) => g.code === CODE);
+  const G = groups.filter((g) => g.code === CODE && catOk(g.cat));
 
   // Units on the shortlist: pick the draw hunt you'd apply for in each (the plan works from hunts)
   const slKey = (it) => it.code + '|' + it.k + '|' + it.id;
@@ -224,8 +237,9 @@ function draw(D) {
     const R = regs[u.code];
     if (!R || !R.units || !R.units[u.id]) return null;
     const st = u.code.slice(0, 2), sp = u.code.slice(3), who = SET.home === st ? 'res' : 'nr';
-    const hk = (R.units[u.id].hunts || []).filter((k) => R.hunts[k]);
+    const hk = (R.units[u.id].hunts || []).filter((k) => R.hunts[k] && catOk(R.hunts[k].category));
     const name = STATES[st] + ' ' + sp + ', ' + (u.label || u.id);
+    if (!hk.length && CATSEL.length) return el('div', { class: 'ep-unitpick' }, el('b', { text: name }), el('div', { class: 'ep-sub', text: 'None of the hunt types picked above in this unit.' }));
     if (!hk.length) return el('div', { class: 'ep-unitpick' }, el('b', { text: name }), el('div', { class: 'ep-sub', text: 'No draw hunts here: general tags are over the counter, so there\'s nothing to plan.' }));
     const odds = (h) => { const m = model(st, h, who); return m.kind === 'pref' ? null : m.kind === 'table' ? oddsAt(h, who, points()[u.code] ?? 0) : m.p; };
     const chips = hk.map((k) => R.hunts[k]).sort((a, b) => (odds(b) ?? -1) - (odds(a) ?? -1)).slice(0, 12).map((h) => {
@@ -250,7 +264,7 @@ function draw(D) {
 
     for (const sp of [SP]) {
       const code = st + '-' + sp, Sp = sp[0].toUpperCase() + sp.slice(1);
-      const cats = st === 'wa' ? WA_CATS.filter(([k]) => (sp === 'elk') === / Elk|Elk /.test(' ' + k + ' ')) : [[null, null]];
+      const cats = st === 'wa' ? WA_CATS.filter(([k]) => (sp === 'elk') === / Elk|Elk /.test(' ' + k + ' ') && catOk(k)) : [[null, null]];
 
       cats.forEach(([cat, name]) => {
         const pk = cat ? code + '|' + cat : code, cur = pts[pk];
