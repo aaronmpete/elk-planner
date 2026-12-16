@@ -30,4 +30,14 @@
   document.addEventListener('click', (e) => { if (!drop.contains(e.target)) drop.open = false; if (!bar.contains(e.target)) close(); });
   window.addEventListener('storage', () => { sl.lastChild.textContent = ' (' + count() + ')'; });
   document.body.prepend(bar);
+
+  // Shortlist, Plan, Deadlines and Account: the crumb trail shows the state and species you came from, to go back
+  if (!/^\/(idaho|montana|oregon|washington|wyoming)\//.test(here)) {
+    let last = null;
+    try { last = JSON.parse(localStorage.getItem('bgp-last') || 'null'); } catch (e) { /* ignore */ }
+    const home = document.querySelector('.ep-crumb a[href="/"]');
+    if (last && last.slug && home) {
+      home.after(' / ', mk('a', { href: '/#species=' + last.sp, text: last.st }), ' / ', mk('a', { href: '/' + last.slug + '/' + last.sp + '/', text: last.spName }));
+    }
+  }
 })();
