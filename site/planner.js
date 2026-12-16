@@ -1271,7 +1271,7 @@ function start(S) {
     U_.sub.textContent = facts.join(' · ') + '.';
     const uHunts = REGS && REGS.units && REGS.units[EP.sel] ? REGS.units[EP.sel].hunts || [] : [];
     const pickLink = uHunts.length ? el('a', { href: '#', class: 'ep-starhint', text: 'Applying in the draw? Add the hunt you want below ↓ (your plan uses hunts)' }) : null;
-    if (pickLink) pickLink.addEventListener('click', (e) => { e.preventDefault(); ruleTab = 'd'; drawRules(); U_.rules.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    if (pickLink) pickLink.addEventListener('click', (e) => { e.preventDefault(); setMode('d', true); U_.rules.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     U_.star.replaceChildren(starBtn(unitItem(EP.sel)), pickLink);
     const feat0 = S.geo.features.find((f) => f.properties.unit === EP.sel);
     const fname = (C.name + ' ' + U + ' ' + EP.sel).replace(/[^A-Za-z0-9 ._-]/g, '').replace(/\s+/g, ' ');
@@ -1441,7 +1441,7 @@ function start(S) {
       } else if (all.length) lines.push(Dn(all.length) + (all.length === 1 ? ' covers' : ' cover') + ' this ' + lu + ', none for ' + MNAME[EP.method] + '.');
       if (all.length) {
         go = el('a', { href: '#', class: 'ep-kgo', text: 'See the ' + D + ' ↓' });
-        go.addEventListener('click', (e) => { e.preventDefault(); ruleTab = 'd'; drawRules(); U_.rules.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+        go.addEventListener('click', (e) => { e.preventDefault(); setMode('d', true); U_.rules.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
       }
     } else if (!REGS) lines.push('Loading draw hunts…');
     if (!lines.length) lines.push('No draw for this ' + lu + ': general tags here are OTC.');
@@ -1451,6 +1451,7 @@ function start(S) {
 
   // ---------- seasons and rules (pipeline/regs.py): general seasons, draw hunts, agency links ----------
   const regsUrl = dataUrl.replace('.json', '-regs.json');
+  let rulesAllW = false;
   let REGS = null, regsP = null, ruleTab = EP.mode === 'd' ? 'd' : null;
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const day = (iso) => { const [y, m, d] = iso.split('-').map(Number); return { y, m, d, t: MON[m - 1] + ' ' + d }; };
@@ -1566,24 +1567,41 @@ function start(S) {
       return;
     }
     const R = REGS, ru = R.units[EP.sel] || { general: [], hunts: [] };
-    if (!ruleTab) ruleTab = R.noGeneral || drawOnly(EP.sel) ? 'd' : 'g';
-    const hunts = ru.hunts.map(H_).filter(Boolean);
+    // follows the General/Draw switch at the top (units with only draw hunts always show draws)
+    ruleTab = R.noGeneral || drawOnly(EP.sel) || EP.mode === 'd' ? 'd' : 'g';
+    // follow the weapon picked above: that weapon's seasons, plus any-weapon ones (which it can hunt too)
+    const WSET = ['archery', 'muzzleloader', 'modern', 'rifle'];
+    const wPick = WSET.includes(EP.method) && !rulesAllW ? EP.method : null;
+    const wOk = (w) => !wPick || w === wPick || w === '' || w === 'rifle';
+    const huntsAll = ru.hunts.map(H_).filter(Boolean), hunts = huntsAll.filter((h) => wOk(h.w));
+    const genAll = ru.general, gen = genAll.filter((x) => wOk(x.w));
     const drawName = R.drawWord + 's';
     const tabs = el('span', { class: 'ep-seg', role: 'group', 'aria-label': 'Season type' });
-    [['g', 'General seasons' + (R.agency === 'WDFW' ? ' (OTC)' : '') + (R.noGeneral ? '' : ' · ' + ru.general.length)], ['d', drawName + ' (draw) · ' + hunts.length]].forEach(([v, t]) => {
+    [['g', 'General seasons' + (R.agency === 'WDFW' ? ' (OTC)' : '') + (R.noGeneral ? '' : ' · ' + gen.length)], ['d', drawName + ' (draw) · ' + hunts.length]].forEach(([v, t]) => {
       const b = el('button', { type: 'button', class: ruleTab === v ? 'on' : null, 'aria-pressed': String(ruleTab === v), text: t });
-      b.addEventListener('click', () => { ruleTab = v; drawRules(); });
+      b.addEventListener('click', () => {
+        if (v === ruleTab) return;
+        const y0 = U_.rules.getBoundingClientRect().top;   // keep this card where it is on screen
+        setMode(v, true);
+        window.scrollBy(0, U_.rules.getBoundingClientRect().top - y0);
+      });
       tabs.append(b);
     });
     const body = el('div', { class: 'ep-rules' });
+    const hidden = (ruleTab === 'g' ? genAll.length - gen.length : huntsAll.length - hunts.length);
+    if (WSET.includes(EP.method) && (hidden || rulesAllW)) {
+      const t = el('button', { type: 'button', class: 'ep-linkbtn', text: rulesAllW ? 'Show only ' + MNAME[EP.method].toLowerCase() : 'Show all weapons (' + hidden + ' more)' });
+      t.addEventListener('click', () => { rulesAllW = !rulesAllW; drawRules(); });
+      body.append(el('p', { class: 'ep-cap' }, rulesAllW ? 'Showing every weapon. ' : 'Showing ' + MNAME[EP.method].toLowerCase() + ' seasons, plus any that allow every weapon, to match the weapon picked above. ', t));
+    }
     const noteList = (arr) => arr && arr.length ? el('ul', { class: 'ep-rnotes' }, ...arr.map((t) => el('li', { text: t }))) : null;
     if (ruleTab === 'g') {
       // Idaho zone tag facts stay at the top (draw odds for nonresidents, caps).
       const keep = (U_.items || []).filter(([a]) => !/legal/i.test(a));
       if (keep.length) body.append(el('dl', { class: 'ep-dl' }, ...keep.flatMap(([a, b]) => [el('dt', { text: a }), el('dd', { text: b })])));
       if (R.noGeneral) body.append(el('p', {}, 'General season dates and legal ' + SP.plural + ' for this ' + lu + ' aren\'t loaded here yet: see ', ru.url ? el('a', { href: ru.url, target: '_blank', rel: 'noopener', text: R.agency + '\'s hunting guide for ' + U + ' ' + EP.sel }) : R.agency + '\'s regulations', '.'));
-      else if (!ru.general.length) body.append(el('p', { text: 'No general ' + SP.singular + ' season in this ' + lu + ' in ' + R.year + '. Check the draw hunts.' }));
-      weaponGroups(ru.general, (s) => s.w).forEach(([w, ss]) => {
+      else if (!gen.length) body.append(el('p', { text: 'No general ' + SP.singular + ' season in this ' + lu + ' in ' + R.year + '. Check the draw hunts.' }));
+      weaponGroups(gen, (s) => s.w).forEach(([w, ss]) => {
         body.append(el('h3', { text: WLABEL[w] || cap(ss[0].method || 'Other') }));
         const tb = el('tbody', {}, ...ss.map((s) => el('tr', {},
           el('td', { class: 'l nowrap', text: range(s.open, s.close) }),
@@ -2157,7 +2175,7 @@ function start(S) {
   });
   // Point classes of bucks taken, as WDFW's deer harvest reports count them (4+ = the 4 and 5+ classes).
   const ptCell = (share, n, bucks) => share == null ? '—' : el('span', {}, el('b', { text: pct(share) }), el('div', { class: 'ep-sub', text: comma(n) + ' of ' + comma(bucks) + ' bucks' }));
-  function setMode(m) { EP.mode = m; drawModeBar(); redraw(); if (m === 'g') window.scrollTo({ top: 0 }); }
+  function setMode(m, keep) { EP.mode = m; drawModeBar(); redraw(); if (m === 'g' && !keep) window.scrollTo({ top: 0 }); }
   function drawModeBar() {
     if (!REGS || !Object.keys(REGS.hunts || {}).length) { modeBar.replaceChildren(); return; }
     const s = el('span', { class: 'ep-seg ep-modeseg', role: 'group', 'aria-label': 'Hunt type' });
