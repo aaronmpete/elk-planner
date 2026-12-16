@@ -336,7 +336,7 @@ function draw(D) {
     el('li', {}, el('b', { text: 'Not counted: ' }), 'second-choice draws, party applications, landowner tags, special (higher fee) Wyoming licenses, and rule changes.')));
   const also = elsewhere(), miss = missNote();
   if (also || miss) sum.append(...[also, miss].filter(Boolean));
-  box.replaceChildren(...[settings, pickCard, ptsCard, tl, sum, notes].filter(Boolean));
+  box.replaceChildren(...[settings, pickCard, ptsCard, sum, tl, notes].filter(Boolean));
 }
 
 load().then(draw).catch((e) => { box.replaceChildren(el('p', { class: 'ep-flag', text: 'Couldn\'t load the plan: ' + e.message })); });
