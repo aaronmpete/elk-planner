@@ -93,6 +93,9 @@ function sortableTable(which, cols, rows) {
   return el('div', { class: 'ep-tablewrap' }, el('table', { class: 'ep-rtable' }, el('thead', {}, head), el('tbody', {}, ...rows.map((r) => r.tr))));
 }
 
+let FILT = { st: '', sp: '' };
+try { FILT = Object.assign(FILT, JSON.parse(localStorage.getItem('bgp-cmp') || '{}')); } catch (e) { /* off */ }
+
 async function draw() {
   const list = shared || slGet();
   const head = [];
@@ -114,13 +117,28 @@ async function draw() {
   box.replaceChildren(...head, el('p', { class: 'ep-loading', text: 'Loading…' }));
   const codes = [...new Set(list.map((x) => x.code))];
   const data = Object.fromEntries(await Promise.all(codes.map(async (c) => [c, await loadCode(c)])));
-  const units = list.filter((x) => x.k === 'u'), hunts = list.filter((x) => x.k === 'h');
+  // state, then species: filters at the top (remembered in this browser)
+  const stOn = Object.keys(STATES).filter((st) => list.some((x) => x.code.slice(0, 2) === st));
+  if (FILT.st && !stOn.includes(FILT.st)) FILT.st = '';
+  const spOn = ['elk', 'deer'].filter((sp) => list.some((x) => x.code.slice(3) === sp && (!FILT.st || x.code.slice(0, 2) === FILT.st)));
+  if (FILT.sp && !spOn.includes(FILT.sp)) FILT.sp = '';
+  const keep = (x) => (!FILT.st || x.code.slice(0, 2) === FILT.st) && (!FILT.sp || x.code.slice(3) === FILT.sp);
+  const seg = (aria, opts, cur, set) => el('span', { class: 'ep-seg', role: 'group', 'aria-label': aria }, ...opts.map(([v, t]) => {
+    const b = el('button', { type: 'button', class: v === cur ? 'on' : null, 'aria-pressed': String(v === cur), text: t });
+    b.addEventListener('click', () => { set(v); try { localStorage.setItem('bgp-cmp', JSON.stringify(FILT)); } catch (e) { /* off */ } draw(); });
+    return b;
+  }));
+  const count = (f) => list.filter(f).length;
+  const filters = el('div', { class: 'ep-controls ep-rtabs' },
+    el('label', {}, el('span', { class: 'ep-lbl', text: 'State' }), seg('State', [['', 'All · ' + list.length], ...stOn.map((st) => [st, STATES[st] + ' · ' + count((x) => x.code.slice(0, 2) === st)])], FILT.st, (v) => { FILT.st = v; })),
+    spOn.length > 1 || FILT.sp ? el('label', {}, el('span', { class: 'ep-lbl', text: 'Species' }), seg('Species', [['', 'Both'], ...spOn.map((sp) => [sp, (sp === 'elk' ? 'Elk' : 'Deer') + ' · ' + count((x) => x.code.slice(3) === sp && (!FILT.st || x.code.slice(0, 2) === FILT.st))])], FILT.sp, (v) => { FILT.sp = v; })) : null);
+  const units = list.filter((x) => x.k === 'u' && keep(x)), hunts = list.filter((x) => x.k === 'h' && keep(x));
   const remove = (it) => {
     const b = el('button', { type: 'button', class: 'ep-star sm', 'aria-pressed': 'true', title: 'Remove from shortlist', 'aria-label': 'Remove ' + it.label + ' from shortlist', text: '★' });
     b.addEventListener('click', () => { if (shared) shared = shared.filter((x) => slKey(x) !== slKey(it)); else slSet(slGet().filter((x) => slKey(x) !== slKey(it))); draw(); });
     return b;
   };
-  const out = [...head];
+  const out = [...head, filters];
 
   const wseg = el('span', { class: 'ep-seg', role: 'group', 'aria-label': 'Weapon' });
   Object.entries(WNAME).forEach(([k, t]) => {
@@ -206,7 +224,7 @@ async function draw() {
   };
 
   // One card per state, units then draw hunts
-  const byState = Object.keys(STATES).filter((st) => list.some((x) => x.code.slice(0, 2) === st));
+  const byState = Object.keys(STATES).filter((st) => units.concat(hunts).some((x) => x.code.slice(0, 2) === st));
   for (const st of byState) {
     const us = units.filter((x) => x.code.slice(0, 2) === st), hs = hunts.filter((x) => x.code.slice(0, 2) === st);
     const n = us.length + hs.length;
