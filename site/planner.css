@@ -99,6 +99,8 @@ a { color: inherit; }
 .ep-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover);
   border-radius: var(--cds-radius); padding: 9px 11px; font-size: var(--cds-font-size-caption); line-height: 1.45; color: var(--color-fg); white-space: nowrap; z-index: 2; }
 .ep-tip b { font-weight: 600; }
+.ep-tip .ep-tipodds { font-weight: 700; font-size: 1.05em; color: var(--blaze); }
+.ep-tip .ep-sub { opacity: 0.75; }
 
 .ep-tablewrap { overflow: auto; max-height: 580px; border-top: 1px solid var(--color-border-line); }
 .ep table { border-collapse: collapse; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; }

@@ -2052,7 +2052,14 @@ function start(S) {
         const r = rows.get(f.properties.unit);
         tip.style('display', null).html('');
         tip.append('div').append('b').text(uname(f.properties.unit));
-        tip.append('div').text(r ? 'Success ' + pct(r.success, '.1%') + ' · ' + comma(r.hunters) + ' hunters/yr' : 'No ' + MNAME[EP.method] + ' data');
+        if (EP.mode === 'd' && REGS && REGS.units[f.properties.unit]) {
+          const hs = REGS.units[f.properties.unit].hunts.map(H_).filter(Boolean)
+            .map((h) => ({ h, o: MY.res === 'nr' && h.draw && h.draw.nrApps ? Math.min(1, (h.draw.nrDrew || 0) / h.draw.nrApps) : huntOdds(h) }))
+            .filter((x) => x.o != null).sort((x, y) => y.o - x.o);
+          tip.append('div').attr('class', 'ep-tipodds').text(hs.length ? 'Best odds: ' + oneIn(hs[0].o) + (MY.res === 'nr' ? ' (nonresident)' : '') : 'No draw odds here');
+          hs.slice(0, 3).forEach((x) => tip.append('div').text(oneIn(x.o) + ' · ' + x.h.num + ' ' + (x.h.name || '')));
+        }
+        else tip.append('div').text(r ? 'Success ' + pct(r.success, '.1%') + ' · ' + comma(r.hunters) + ' hunters/yr' : 'No ' + MNAME[EP.method] + ' data');
         if (f.properties.unit !== EP.sel) tip.append('div').text('Tap to open its page');
         tipAt(tip, ev, box, 70);
       })
@@ -2259,7 +2266,14 @@ function start(S) {
       el('label', { class: 'ep-check' }, openCb, ' Open to all hunters only (hide master hunter, youth, senior, disabled and other restricted hunts)'), priBox);
     // map: each unit shaded by the best draw odds among the hunts shown
     const best = new Map();
-    rows.forEach((r) => r.h.units.forEach((u) => { const b = best.get(u); if (!b || (r.odds ?? -1) > (b.odds ?? -1)) best.set(u, { odds: r.odds, r, n: (b ? b.n : 0) + 1, permits: (b ? b.permits : 0) + (r.permits || 0) }); else { b.n += 1; b.permits += r.permits || 0; } }));
+    // your odds: at your points if you've entered them, else for your residency
+    const myOdds = (r) => MY.pts != null && r.mine != null ? r.mine : MY.res === 'nr' && r.nr != null ? r.nr : r.odds;
+    const oddsWho = MY.pts != null ? 'at your ' + MY.pts + ' pts' : MY.res === 'nr' ? 'nonresident' : 'all applicants';
+    rows.forEach((r) => r.h.units.forEach((u) => {
+      const o = myOdds(r), b = best.get(u);
+      if (!b) best.set(u, { odds: o, r, n: 1, permits: r.permits || 0, all: [r] });
+      else { b.n += 1; b.permits += r.permits || 0; b.all.push(r); if ((o ?? -1) > (b.odds ?? -1)) { b.odds = o; b.r = r; } }
+    }));
     const mapBox2 = el('div', { class: 'ep-map' });
     const tableBody = el('tbody');
     const cols = [
@@ -2313,7 +2327,7 @@ function start(S) {
         el('div', { class: 'ep-card' }, el('p', { class: 'ep-kl', text: cap(word) + ' shown' }), el('div', { class: 'ep-big', text: comma(rows.length) }), el('div', { class: 'ep-sub', text: comma(d3.sum(rows, (r) => r.permits || 0)) + ' permits in ' + R.year })),
         el('div', { class: 'ep-card' }, el('p', { class: 'ep-kl', text: 'Best odds × success' }), el('div', { class: 'ep-big', text: top ? pct(top.combo, '.1%') : '—' }), el('div', { class: 'ep-sub', text: top ? 'Hunt ' + top.num + ' ' + top.name + ': ' + oneIn(top.odds) + ' odds, ' + pct(top.success) + ' success' : 'No draw results for these hunts' })),
         el('div', { class: 'ep-card' }, el('p', { class: 'ep-kl', text: 'Applications' }), el('div', { class: 'ep-big', text: comma(d3.sum(rows, (r) => r.apps || 0)) }), el('div', { class: 'ep-sub', text: R.agency === 'WDFW' ? 'For these hunts in ' + (R.year - 1) : 'First-choice, ' + R.year + ' draw' }))),
-      el('section', { class: 'ep-card' }, el('h2', { text: 'Map: best draw odds in each ' + lu }), el('p', { class: 'ep-cap', text: 'Each ' + lu + ' is shaded by the best draw odds among the hunts shown that cover it: ' + SHADE + ' is easier to draw. ' + (SHADE === 'lighter' ? 'Unshaded' : 'Gray') + ' ' + Us + ' have none of these hunts. Point at a ' + lu + ' for its hunts; tap it to list only those.' }), mapBox2),
+      el('section', { class: 'ep-card' }, el('h2', { text: 'Map: best draw odds in each ' + lu }), el('p', { class: 'ep-cap', text: 'Each ' + lu + ' is shaded by the best draw odds among the hunts shown that cover it (' + oddsWho + '): ' + SHADE + ' is easier to draw. ' + (SHADE === 'lighter' ? 'Unshaded' : 'Gray') + ' ' + Us + ' have none of these hunts. Point at a ' + lu + ' for its hunts; tap it to list only those.' }), mapBox2),
       el('section', { class: 'ep-card' }, el('div', { class: 'ep-tablehead' }, el('h2', { text: cap(word) })),
         el('p', { class: 'ep-cap', text: comma(rows.length) + ' hunts' + (rows.length > 400 ? ' (first 400 shown; narrow the filters to see the rest)' : '') + '. Tap a heading to sort. Hunt numbers link to the agency\'s page where it has one.' }),
         el('div', { class: 'ep-tablewrap' }, el('table', { class: 'ep-rtable', 'aria-label': cap(word) }, el('thead', {}, headRow), tableBody))));
@@ -2342,8 +2356,11 @@ function start(S) {
         tip.append('div').append('b').text(uname(u));
         if (!b) tip.append('div').text('No ' + word + ' match your filters');
         else {
-          tip.append('div').text(b.n + ' hunt' + (b.n === 1 ? '' : 's') + ', ' + comma(b.permits) + ' permits');
-          tip.append('div').text('Best odds: ' + oneIn(b.odds) + ' (hunt ' + b.r.num + ' ' + b.r.name + ')');
+          tip.append('div').attr('class', 'ep-tipodds').text('Best odds: ' + oneIn(b.odds) + ' (' + oddsWho + ')');
+          const top = b.all.slice().sort((x, y) => (myOdds(y) ?? -1) - (myOdds(x) ?? -1));
+          top.slice(0, 5).forEach((r) => tip.append('div').text(oneIn(myOdds(r)) + ' · ' + r.num + ' ' + (r.name || '') + (r.w ? ' · ' + (WLABEL[r.w] || r.w).toLowerCase() : '')));
+          if (top.length > 5) tip.append('div').text('+ ' + (top.length - 5) + ' more');
+          tip.append('div').attr('class', 'ep-sub').text(b.n + ' hunt' + (b.n === 1 ? '' : 's') + ', ' + comma(b.permits) + ' permits');
           tip.append('div').attr('class', 'ep-tiphint').text('Tap to list only this ' + lu + '\'s hunts');
         }
         tipAt(tip, ev, mapBox2, 80);
