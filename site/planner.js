@@ -1452,6 +1452,7 @@ function start(S) {
   // ---------- seasons and rules (pipeline/regs.py): general seasons, draw hunts, agency links ----------
   const regsUrl = dataUrl.replace('.json', '-regs.json');
   let rulesAllW = false;
+  const RSORT = { f: null, dir: 'desc' };   // unit page draw tables: tap a heading to sort
   let REGS = null, regsP = null, ruleTab = EP.mode === 'd' ? 'd' : null;
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const day = (iso) => { const [y, m, d] = iso.split('-').map(Number); return { y, m, d, t: MON[m - 1] + ' ' + d }; };
@@ -1622,7 +1623,22 @@ function start(S) {
       const UPTS = hunts.some((h) => h.last && h.last.p4 != null);
       const HDATES = hunts.some((h) => h.dates && h.dates.length), HSUCC = hunts.some((h) => h.last);
       if (UPTS) body.append(el('p', { class: 'ep-cap', text: '4+ pt and 5+ pt are shares of the bucks taken over the ' + WSPAN() + ' harvest reports, in WDFW\'s harvest-report point classes (4+ counts the 4 and 5+ classes).' }));
-      weaponGroups(hunts, (h) => h.w).forEach(([w, hs]) => {
+      const rv = (h, f) => {
+        const d = h.draw, l = h.last;
+        return f === 'num' ? String(h.num) : f === 'name' ? h.name || '' : f === 'legal' ? h.legal || '' : f === 'start' ? (h.dates && h.dates[0] && h.dates[0][0]) || null
+          : f === 'permits' ? h.permits : f === 'odds' ? (d ? d.odds : l ? l.odds : null) : f === 'success' ? (l ? l.success : null)
+          : f === 'p4' ? (l ? l.p4 : null) : f === 'p5' ? (l ? l.p5 : null) : null;
+      };
+      const rsort = (hs) => {
+        if (!RSORT.f) return hs;
+        const k = RSORT.dir === 'asc' ? 1 : -1;
+        return hs.slice().sort((a, b) => {
+          const x = rv(a, RSORT.f), y = rv(b, RSORT.f);
+          if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1;   // blanks last
+          return (typeof x === 'string' ? x.localeCompare(y, undefined, { numeric: true }) : x - y) * k;
+        });
+      };
+      weaponGroups(hunts, (h) => h.w).map(([w, hs]) => [w, rsort(hs)]).forEach(([w, hs]) => {
         body.append(el('h3', { text: WLABEL[w] || cap(hs[0].method || 'Other') }));
         const tb = el('tbody');
         hs.forEach((h) => {
@@ -1643,7 +1659,13 @@ function start(S) {
             h.points && h.points.res ? 'Residents by bonus points: ' + pointsLine(h, 'res') : '', h.points && h.points.nr && pointsLine(h, 'nr') ? 'Nonresidents: ' + pointsLine(h, 'nr') : ''].filter(Boolean);
           if (extra.length || (h.notes && h.notes.length)) tb.append(el('tr', { class: 'ep-rsub' }, el('td', {}), el('td', { class: 'l', colspan: (UPTS ? 8 : 6) - (HDATES ? 0 : 1) - (HSUCC ? 0 : 1) }, extra.length ? el('div', { text: extra.join('. ') }) : null, noteList(h.notes))));
         });
-        body.append(el('div', { class: 'ep-tablewrap' }, el('table', { class: 'ep-rtable' }, el('thead', {}, el('tr', {}, ...['Hunt', 'Name', HDATES ? 'Dates' : null, 'Legal ' + SP.plural, 'Permits ' + R.year, 'Draw odds', HSUCC ? 'Success' : null, ...(UPTS ? ['4+ pt bucks', '5+ pt bucks'] : [])].filter(Boolean).map((t, i) => el('th', { class: i < (HDATES ? 4 : 3) ? 'l' : null, text: t })))), tb)));
+        body.append(el('div', { class: 'ep-tablewrap' }, el('table', { class: 'ep-rtable' }, el('thead', {}, el('tr', {}, ...[['num', 'Hunt'], ['name', 'Name'], HDATES ? ['start', 'Dates'] : null, ['legal', 'Legal ' + SP.plural], ['permits', 'Permits ' + R.year], ['odds', 'Draw odds'], HSUCC ? ['success', 'Success'] : null, ...(UPTS ? [['p4', '4+ pt bucks'], ['p5', '5+ pt bucks']] : [])].filter(Boolean).map(([f, t], i) => {
+          const on = RSORT.f === f;
+          const th = el('th', { class: [i < (HDATES ? 4 : 3) ? 'l' : '', on ? 'ep-' + RSORT.dir : ''].join(' ').trim() || null, tabindex: 0, 'aria-sort': on ? (RSORT.dir === 'asc' ? 'ascending' : 'descending') : 'none', title: 'Sort by ' + t.toLowerCase(), text: t });
+          const go = () => { RSORT.dir = on ? (RSORT.dir === 'asc' ? 'desc' : 'asc') : (i < (HDATES ? 4 : 3) ? 'asc' : 'desc'); RSORT.f = f; drawRules(); };
+          th.addEventListener('click', go); th.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+          return th;
+        }))), tb)));
       });
     }
     const links = [ru.url ? { t: R.agency + ' page for ' + U + ' ' + EP.sel, url: ru.url } : null, ...(R.links || [])].filter(Boolean);

@@ -154,15 +154,18 @@ function draw(D) {
   const pts = points();
   const Y0 = Math.max(...Object.values(regs).filter(Boolean).map((r) => r.year), new Date().getFullYear()) + 1;
   const H = SET.years;
-  const groups = [];
+  const groups = [], missing = [];
   for (const code of [...new Set(sl.map((x) => x.code))]) {
     const R = regs[code];
     if (!R) continue;
     const st = code.slice(0, 2), sp = code.slice(3);
     const who = SET.home === st ? 'res' : 'nr';
+    const norm = (v) => String(v == null ? '' : v).trim().toLowerCase();
     const hunts = sl.filter((x) => x.code === code).map((x) => {
-      const key = Object.keys(R.hunts).find((k) => String(R.hunts[k].num) === String(x.id));
-      return key ? { key, h: R.hunts[key], m: model(st, R.hunts[key], who), item: x } : null;
+      const id = norm(x.id);
+      const key = Object.keys(R.hunts).find((k) => norm(R.hunts[k].num) === id) || Object.keys(R.hunts).find((k) => norm(k) === id);
+      if (!key) { missing.push(x); return null; }
+      return { key, h: R.hunts[key], m: model(st, R.hunts[key], who), item: x };
     }).filter(Boolean);
     // Washington keeps points separately for each hunt category (quality, buck, antlerless...): one pool per category
     const pools = st === 'wa' ? [...new Set(hunts.map((x) => x.h.category || ''))] : [null];
@@ -268,9 +271,21 @@ function draw(D) {
     el('p', { class: 'ep-cap', text: rule0 === 'random' ? 'Random draw: no points to track.' : PTYPE[rule0] + ' you hold going into the ' + Y0 + ' draw' + (ST === 'wa' ? ', kept separately for each permit category' : '') + '.' }),
     el('table', { class: 'ep-ptstab', 'aria-label': 'Your ' + STATES[ST] + ' points' }, el('tbody', {}, ...ptRows)));
 
+  // draw hunts on the list for other states or species: say where they are, one tap to switch
+  const elsewhere = () => {
+    const other = groups.filter((g) => g.code !== CODE).reduce((m, g) => m.set(g.code, (m.get(g.code) || 0) + g.hunts.length), new Map());
+    if (!other.size) return null;
+    return el('p', {}, el('b', { text: 'Draw hunts on your list: ' }), ...[...other].flatMap(([c, n], i) => {
+      const b = el('button', { type: 'button', class: 'ep-linkbtn', text: STATES[c.slice(0, 2)] + ' ' + c.slice(3) + ' (' + n + ')' });
+      b.addEventListener('click', () => { SET.view = c.slice(0, 2); SET.sp = c.slice(3); saveSet(); draw(D); window.scrollTo({ top: 0 }); });
+      return [i ? ' · ' : null, b];
+    }).filter(Boolean));
+  };
+  const missNote = () => missing.length ? el('p', { class: 'ep-flag', text: 'Not in this year\'s draw data (renumbered or dropped): ' + missing.map((x) => STATES[x.code.slice(0, 2)] + ' ' + x.code.slice(3) + ' hunt ' + x.id).join(', ') + '.' }) : null;
   if (!G.length) {
     box.replaceChildren(...[settings, pickCard, ptsCard].filter(Boolean), el('section', { class: 'ep-card' }, el('h2', { text: picks.length ? 'Pick a hunt above to start' : 'No ' + STATES[ST] + ' ' + SP + ' draw hunts on your list' }),
-      el('p', {}, 'Tap ☆ Add next to a hunt in the ', el('a', { href: '/' + SLUG[ST] + '/' + SP + '/#h=d', text: STATES[ST] + ' ' + SP + ' draw view' }), ', then come back.' + (listSt.length ? ' ★ marks what\'s on your list.' : ''))));
+      el('p', {}, 'Tap ☆ Add next to a hunt in the ', el('a', { href: '/' + SLUG[ST] + '/' + SP + '/#h=d', text: STATES[ST] + ' ' + SP + ' draw view' }), ', then come back.' + (listSt.length ? ' ★ marks what\'s on your list.' : '')),
+      elsewhere(), missNote()));
     return;
   }
 
@@ -332,6 +347,8 @@ function draw(D) {
     el('li', {}, el('b', { text: 'Costs: ' }), 'from the fee list on each planner (current prices, not inflated). "Build a point" uses the point-only fee where the state sells one (Wyoming nonresidents), otherwise what you pay to apply. Draw years add the license and tag.'),
     el('li', {}, el('b', { text: 'Random quarter (Oregon, Wyoming nonresidents): ' }), 'both states draw a quarter of the tags at random from everyone who applied. Years where you\'re still building points show that chance: the share of applicants below the cutoff who drew last time.'),
     el('li', {}, el('b', { text: 'Not counted: ' }), 'second-choice draws, party applications, landowner tags, special (higher fee) Wyoming licenses, and rule changes.')));
+  const also = elsewhere(), miss = missNote();
+  if (also || miss) sum.append(...[also, miss].filter(Boolean));
   box.replaceChildren(...[settings, pickCard, ptsCard, tl, sum, notes].filter(Boolean));
 }
 
