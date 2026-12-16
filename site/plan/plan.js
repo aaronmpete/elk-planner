@@ -67,6 +67,13 @@ const oddsAt = (h, who, pts) => {
   let r = rows.filter((x) => x[0] <= pts).pop() || rows[0];
   return r[1] ? r[2] / r[1] : null;
 };
+// Oregon and Wyoming hold back a quarter of the tags for a random draw open to everyone, so you can draw
+// before you reach the points cutoff. This is the share of applicants below the cutoff who drew last time.
+const randomRate = (h, who, cut) => {
+  const rows = (h.points && h.points[who] || []).filter((r) => r[0] < cut);
+  const a = rows.reduce((t, r) => t + r[1], 0), d = rows.reduce((t, r) => t + r[2], 0);
+  return a ? Math.min(1, d / a) : 0;
+};
 const flatOdds = (h, who) => {
   const d = h.draw || {}, l = h.last || {};
   if (who === 'res' && d.resApps) return Math.min(1, (d.resDrew || 0) / d.resApps);
@@ -81,7 +88,7 @@ const RULES = {
 function model(st, h, who) {
   const rule = RULES[st][who];
   const cr = creep(h, who);
-  if (rule === 'pref' && cr) return { kind: 'pref', cr };
+  if (rule === 'pref' && cr) return { kind: 'pref', cr, rnd: randomRate(h, who, cr.now) };
   if (h.points && h.points[who] && h.points[who].length) return { kind: 'table', earn: rule !== 'random' };
   return { kind: 'flat', p: flatOdds(h, who), earn: rule !== 'random' };
 }
@@ -116,7 +123,10 @@ function simulate(group, fees, Y0, H) {
         drawn.add(hit.key);
         P = 0;   // preference points are spent when you draw
       } else {
-        years.push({ y, act: 'point', hunt: top, cost: C.point, pts: P, need: top.m.cr.need(y), pointOnly: C.pointOnly });
+        // still a long shot in the random quarter of the draw (unless you only buy a point)
+        const p = C.pointOnly ? 0 : top.m.rnd || 0;
+        miss *= 1 - p;
+        years.push({ y, act: 'point', hunt: top, cost: C.point, pts: P, need: top.m.cr.need(y), pointOnly: C.pointOnly, p, byNow: 1 - miss });
         P += 1;
       }
     } else {
@@ -277,7 +287,7 @@ function draw(D) {
       const hn = r.hunt ? 'Hunt ' + r.hunt.h.num + (r.hunt.h.name && r.hunt.h.name !== r.hunt.h.num ? ' ' + r.hunt.h.name : '') : '';
       let txt, cls = null;
       if (r.act === 'draw') { txt = 'Likely draw: ' + hn + ' (' + fmt1(r.pts) + ' pts, ~' + fmt1(r.need) + ' needed; points reset)'; cls = 'ep-good'; }
-      else if (r.act === 'point') txt = (r.pointOnly ? 'Buy a point' : 'Apply to build a point') + ' toward ' + hn + ': ' + fmt1(r.pts) + ' → ' + fmt1(r.pts + 1) + ' pts (~' + fmt1(r.need) + ' needed)';
+      else if (r.act === 'point') txt = (r.pointOnly ? 'Buy a point' : 'Apply to build a point') + ' toward ' + hn + ': ' + fmt1(r.pts) + ' → ' + fmt1(r.pts + 1) + ' pts (~' + fmt1(r.need) + ' needed)' + (r.p >= 0.005 ? ' · ' + pct(r.p) + ' random-draw chance' : '');
       else txt = hn + ': ' + pct(r.p) + ' this year' + (r.hunt.m.kind === 'table' ? ' at ' + r.pts + ' pts' : '') + ' · ' + pct(r.byNow) + ' drawn by now';
       const cost = r.cost;
       tot += cost;
@@ -294,12 +304,13 @@ function draw(D) {
     ...yearRows);
 
   // hunt summary
-  const rows = sims.flatMap(({ g, years }) => g.hunts.map((x) => {
+  const rows = sims.flatMap(({ g, years, C }) => g.hunts.map((x) => {
     const m = x.m, dy = years.find((r) => r.act === 'draw' && r.hunt.key === x.key);
     const last = years.filter((r) => r.hunt && r.hunt.key === x.key && r.act === 'chance').pop();
     const needTxt = m.kind === 'pref' ? fmt1(m.cr.now) + (m.cr.n >= 3 ? (m.cr.slope >= 0.15 ? ' (+' + fmt1(m.cr.slope) + '/yr)' : m.cr.slope <= -0.15 ? ' (' + fmt1(m.cr.slope) + '/yr)' : ' (steady)') : '') : '—';
     const outlook = m.kind === 'pref'
       ? (dy ? 'Likely ' + dy.y : (() => { for (let k = 0; k < 40; k++) if (g.pts + k >= m.cr.need(Y0 + k)) return 'Likely ' + (Y0 + k); return 'Not at this pace'; })())
+        + (m.rnd >= 0.005 ? ' (' + pct(m.rnd) + '/yr random chance ' + (C && C.pointOnly ? 'in years you apply, not just buy a point)' : 'before then)') : '')
       : last ? pct(last.byNow) + ' chance by ' + last.y : 'Behind your top choice';
     return el('tr', {},
       el('td', { class: 'l' }, el('a', { href: x.item.path || ('/' + SLUG[g.st] + '/' + g.sp + '/#h=d'), text: x.h.num }), el('div', { class: 'ep-sub', text: x.h.name || '' })),
@@ -317,9 +328,10 @@ function draw(D) {
 
   const notes = el('details', {}, el('summary', { text: 'How the plan is worked out, and what it can\'t know' }), el('ul', {},
     el('li', {}, el('b', { text: 'Preference points (Oregon, Wyoming nonresidents): ' }), 'points needed is the lowest point level where at least half the applicants drew by points, in each year on record (Wyoming 2021–2026, Oregon 2024–2026). The trend line through those years projects the points needed each year ahead. If points needed climb a point a year or faster, you never catch up by waiting.'),
-    el('li', {}, el('b', { text: 'Weighted and random draws (Montana, Washington, Idaho, Wyoming residents): ' }), 'there\'s no cutoff, so the plan uses the share of applicants at your points who drew in the latest draw (Montana), or the overall odds for residents or nonresidents (Washington, Idaho, Wyoming residents), and adds up the chance you\'ve drawn by each year. Montana\'s odds rise as your bonus points do, but the plan holds each level\'s odds at the latest year\'s.'),
+    el('li', {}, el('b', { text: 'Weighted and random draws (Montana, Washington, Idaho, Wyoming residents): ' }), 'there\'s no cutoff, so the plan uses the share of applicants at your points who drew in the latest draw where the agency reports it by points (Montana, Washington deer), or the overall odds for residents or nonresidents (Washington elk, Idaho, Wyoming residents), and adds up the chance you\'ve drawn by each year. Montana and Washington square your points, so odds rise as points build; the plan holds each level\'s odds at the latest year\'s. WDFW doesn\'t report elk results by points, so for Washington elk the plan\'s odds don\'t rise with your points and run low once you hold several.'),
     el('li', {}, el('b', { text: 'Costs: ' }), 'from the fee list on each planner (current prices, not inflated). "Build a point" uses the point-only fee where the state sells one (Wyoming nonresidents), otherwise what you pay to apply. Draw years add the license and tag.'),
-    el('li', {}, el('b', { text: 'Not counted: ' }), 'second-choice draws, party applications, landowner tags, special (higher fee) Wyoming licenses, and rule changes. Wyoming and Oregon also give a share of tags by random draw, so you might draw sooner than the plan says.')));
+    el('li', {}, el('b', { text: 'Random quarter (Oregon, Wyoming nonresidents): ' }), 'both states draw a quarter of the tags at random from everyone who applied. Years where you\'re still building points show that chance: the share of applicants below the cutoff who drew last time.'),
+    el('li', {}, el('b', { text: 'Not counted: ' }), 'second-choice draws, party applications, landowner tags, special (higher fee) Wyoming licenses, and rule changes.')));
   box.replaceChildren(...[settings, pickCard, ptsCard, tl, sum, notes].filter(Boolean));
 }
 
