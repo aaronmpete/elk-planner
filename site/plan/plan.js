@@ -225,35 +225,8 @@ function draw(D) {
       el('div', { class: 'ep-controls' }, lab('Yearly budget in ' + STATES[ST] + ' ($)', budget), lab('Plan ahead', yrs))));
   const G = groups.filter((g) => g.code === CODE && catOk(g.cat));
 
-  // Units on the shortlist: pick the draw hunt you'd apply for in each (the plan works from hunts)
-  const slKey = (it) => it.code + '|' + it.k + '|' + it.id;
-  const toggleHunt = (it) => {
-    const a = get('bgp-shortlist', []) || [], i = a.findIndex((x) => slKey(x) === slKey(it));
-    if (i >= 0) a.splice(i, 1); else a.push(it);
-    put('bgp-shortlist', a);
-    load().then(draw);
-  };
-  const picks = units.filter((u) => u.code === CODE).map((u) => {
-    const R = regs[u.code];
-    if (!R || !R.units || !R.units[u.id]) return null;
-    const st = u.code.slice(0, 2), sp = u.code.slice(3), who = SET.home === st ? 'res' : 'nr';
-    const hk = (R.units[u.id].hunts || []).filter((k) => R.hunts[k] && catOk(R.hunts[k].category));
-    const name = STATES[st] + ' ' + sp + ', ' + (u.label || u.id);
-    if (!hk.length && CATSEL.length) return el('div', { class: 'ep-unitpick' }, el('b', { text: name }), el('div', { class: 'ep-sub', text: 'None of the hunt types picked above in this unit.' }));
-    if (!hk.length) return el('div', { class: 'ep-unitpick' }, el('b', { text: name }), el('div', { class: 'ep-sub', text: 'No draw hunts here: general tags are over the counter, so there\'s nothing to plan.' }));
-    const odds = (h) => { const m = model(st, h, who); return m.kind === 'pref' ? null : m.kind === 'table' ? oddsAt(h, who, points()[u.code] ?? 0) : m.p; };
-    const chips = hk.map((k) => R.hunts[k]).sort((a, b) => (odds(b) ?? -1) - (odds(a) ?? -1)).slice(0, 12).map((h) => {
-      const it = { k: 'h', code: u.code, id: String(h.num), label: 'Hunt ' + h.num + ' ' + (h.name || ''), state: STATES[st], species: sp === 'elk' ? 'Elk' : 'Deer', path: '/' + SLUG[st] + '/' + sp + '/#h=d' };
-      const on = sl.some((x) => slKey(x) === slKey(it));
-      const cr = creep(h, who), o = odds(h);
-      const b = el('button', { type: 'button', 'aria-pressed': String(on), text: (on ? '★ ' : '☆ ') + h.num + (h.name && h.name !== h.num ? ' · ' + h.name : '') + (cr ? ' · ' + fmt1(cr.now) + ' pts needed' : o != null ? ' · ' + pct(o) + ' odds' : '') });
-      b.addEventListener('click', () => toggleHunt(it));
-      return b;
-    });
-    return el('div', { class: 'ep-unitpick' }, el('b', { text: name }), el('div', { class: 'ep-sub', text: 'Tap the hunt you\'d apply for' + (hk.length > 12 ? ' (12 of ' + hk.length + ' shown; the rest are in the planner\'s draw view)' : '') + '.' }), el('div', { class: 'ep-chips' }, ...chips));
-  }).filter(Boolean);
-  const pickCard = picks.length ? el('section', { class: 'ep-card' }, el('h2', { text: 'Units on your shortlist' }),
-    el('p', { class: 'ep-cap', text: 'Tap the hunt you\'d apply for in each unit.' }), ...picks) : null;
+  // The plan works by hunt number only (star hunts in a planner's draw view); units on the shortlist aren't listed here.
+  const pickCard = null;
 
   // Points table: every state, species and (Washington) category, whether or not it's on your list yet
   const PTYPE = { pref: 'Preference points', bonus: 'Bonus points', points: 'Points', random: 'No points: random draw' };
@@ -297,7 +270,7 @@ function draw(D) {
   };
   const missNote = () => missing.length ? el('p', { class: 'ep-flag', text: 'Not in this year\'s draw data (renumbered or dropped): ' + missing.map((x) => STATES[x.code.slice(0, 2)] + ' ' + x.code.slice(3) + ' hunt ' + x.id).join(', ') + '.' }) : null;
   if (!G.length) {
-    box.replaceChildren(...[settings, pickCard, ptsCard].filter(Boolean), el('section', { class: 'ep-card' }, el('h2', { text: picks.length ? 'Pick a hunt above to start' : 'No ' + STATES[ST] + ' ' + SP + ' draw hunts on your list' }),
+    box.replaceChildren(...[settings, pickCard, ptsCard].filter(Boolean), el('section', { class: 'ep-card' }, el('h2', { text: 'No ' + STATES[ST] + ' ' + SP + ' draw hunts on your list' }),
       el('p', {}, 'Tap ☆ Add next to a hunt in the ', el('a', { href: '/' + SLUG[ST] + '/' + SP + '/#h=d', text: STATES[ST] + ' ' + SP + ' draw view' }), ', then come back.' + (listSt.length ? ' ★ marks what\'s on your list.' : '')),
       elsewhere(), missNote()));
     return;
