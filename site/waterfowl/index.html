@@ -698,6 +698,9 @@ load().then(async d=>{
   if(!d){$('srcNote').innerHTML='<b>Live weather is down right now.</b> No forecast is shown rather than an old or made-up one. Try again in a few minutes.';
     $('finding').textContent='Weather data is temporarily unavailable';document.querySelectorAll('#v-map .grid,#v-map .up,#v-map .ctrl').forEach(e=>e.hidden=true);return}
   DATA=d;await loadWet();const h=location.hash.slice(1);if(h.startsWith('area-')&&BY[h.slice(5).replace(/-/g,'_')])sel=h.slice(5).replace(/-/g,'_');
+  // ?st=wa from the species menus: rank that state, and open its first area unless a link named one
+  let qst=null;try{qst=(new URLSearchParams(location.search).get('st')||'').toUpperCase()}catch(e){}
+  if(qst&&HUNT.some(a=>a.st===qst)){store.set('gp_fly_st',qst);if(!h.startsWith('area-')&&BY[sel]?.st!==qst){const pref={WA:'wa_basin',OR:'or_klam',ID:'id_treas',MT:'mt_freez'}[qst];sel=pref||HUNT.find(a=>a.st===qst).id}}
   if(!BY[sel]||BY[sel].src)sel='wa_basin';setup();render();route();poll()});
 }
 </script>

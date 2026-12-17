@@ -136,8 +136,9 @@
         a.on('pointermove', (ev) => {
           tip.style('display', null).html('');
           tip.append('div').append('b').text(s.name + ' ' + name);
-          tip.append('div').text(x.units + ' ' + x.unitsWord + ' · ' + tagsOf(x));
-          Object.entries(x.success5).forEach(([w, v]) => tip.append('div').text(w + ': ' + (v == null ? '—' : fmt(v)) + ' success'));
+          if (x.kind === 'forecast') tip.append('div').text('Migration forecast · ' + x.areas + ' hunting areas · updated hourly');
+          else tip.append('div').text(x.units + ' ' + x.unitsWord + ' · ' + tagsOf(x));
+          Object.entries(x.success5 || {}).forEach(([w, v]) => tip.append('div').text(w + ': ' + (v == null ? '—' : fmt(v)) + ' success'));
           const [px, py] = d3.pointer(ev, westBox.parentNode);
           const tw = tip.node().offsetWidth;
           tip.style('left', Math.max(0, Math.min(px + 14, westBox.parentNode.clientWidth - tw)) + 'px').style('top', Math.max(0, py - 90) + 'px');
@@ -160,7 +161,7 @@
     };
 
     // ---------- state cards ----------
-    const maxS = d3.max(states.flatMap((s) => s.species.flatMap((x) => Object.values(x.success5).filter((v) => v != null)))) || 0.2;
+    const maxS = d3.max(states.flatMap((s) => s.species.flatMap((x) => Object.values(x.success5 || {}).filter((v) => v != null)))) || 0.2;
     // Each card has its own Elk/Deer pick (starting from the picker above); tapping anywhere else on the card opens that planner.
     const cardPick = {};
     const drawCards = () => {
@@ -187,8 +188,16 @@
         });
         ht.append(chips);
         head.append(ht, svg.node());
-        // body: facts, then the statewide success panel
+        // body: facts, then the statewide success panel (waterfowl: the migration forecast instead)
         const body = el('div', 'st-body');
+        if (x.kind === 'forecast') {
+          body.append(el('p', 'meta', x.areas + ' hunting areas · live migration forecast'));
+          body.append(el('p', 'meta tags', 'Freeze line, migration pressure, open water and the best days to hunt, updated hourly from weather models, stream gauges and bird sightings.'));
+          const foot = el('div', 'st-foot');
+          foot.append(el('span', 'open', 'Open ' + s.name + ' waterfowl forecast →'));
+          card.append(head, body, foot);
+          return card;
+        }
         body.append(el('p', 'meta', x.units + ' ' + x.unitsWord + ' · ' + x.firstYear + '–' + x.lastYear));
         body.append(el('p', 'meta tags', tagsOf(x) + '.'));
         const stats = el('div', 'st-stats');
