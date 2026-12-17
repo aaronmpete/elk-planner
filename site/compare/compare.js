@@ -203,7 +203,7 @@ async function draw() {
         permits: h.permits, odds, succ, combo: odds != null && succ != null ? odds * succ : null };
       tb.append(el('tr', {},
         el('td', {}, remove(it)),
-        el('td', { class: 'l' }, h.url ? el('a', { href: h.url, target: '_blank', rel: 'noopener', text: 'Hunt ' + h.num }) : el('a', { href: it.path, text: 'Hunt ' + h.num }), ' ', el('b', { text: h.name }),
+        el('td', { class: 'l' }, el('a', { href: '/' + ({ id: 'idaho', mt: 'montana', or: 'oregon', wa: 'washington', wy: 'wyoming' })[it.code.slice(0, 2)] + '/' + it.code.slice(3) + '/hunt/#n=' + encodeURIComponent(h.num), text: 'Hunt ' + h.num }), ' ', el('b', { text: h.name }),
           el('div', { class: 'ep-sub', text: it.state + ' ' + it.species.toLowerCase() + ' · ' + (h.method || '') + (h.category ? ' · ' + h.category : '') })),
         el('td', { class: 'l', text: h.units.length > 8 ? h.units.slice(0, 8).join(', ') + ' +' + (h.units.length - 8) : h.units.join(', ') }),
         el('td', { class: 'l', text: h.dates.map((x) => range(x[0], x[1])).join('; ') }),

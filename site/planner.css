@@ -477,3 +477,7 @@ td.nowrap, span.nowrap { white-space: nowrap; }
   .ep .ep-freeze .ep-starw { display: none; }
   .ep .ep-freeze .ep-star.sm { padding: 4px 9px; min-width: 34px; }
 }
+/* hunt page */
+.ep .ep-ptsgrid { display: grid; gap: 8px 28px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.ep .ep-rtable tr.ep-on td { background: color-mix(in srgb, var(--blaze) 16%, var(--color-panel)); font-weight: 700; }
+.ep .ep-huntmap svg { display: block; border-radius: 6px; }
