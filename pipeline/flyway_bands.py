@@ -269,8 +269,9 @@ def main():
             if not (41.5 <= lat <= 49.5 and -125 <= lon <= -104):
                 continue
             m = r.get(cols["month"]) or (r.get(cols["date"]) or "")[5:7]
-            shot[(r.get(cols["band"]) or "").strip()] = {"lat": lat, "lon": lon, "m": int(m) if str(m).isdigit() else None,
-                                                         "g": bool(GEESE.search(sp)), "sp": sp}
+            mi = int(m) if str(m).isdigit() and 1 <= int(m) <= 12 else None  # 92-99 are inexact-date codes
+            nm = re.sub(r"^(greenhead|drake|hen)\s+", "", sp.strip(), flags=re.I).title().replace("Canadian Goose", "Canada Goose")
+            shot[(r.get(cols["band"]) or "").strip()] = {"lat": lat, "lon": lon, "m": mi, "g": bool(GEESE.search(sp)), "sp": nm}
     print("shot encounters in WA/OR/ID/MT:", len(shot), flush=True)
     # pass 2: where those bands went on
     origin = {}
@@ -284,7 +285,7 @@ def main():
             if t and not t.startswith("B"):
                 continue
             lat, lon = num(r.get(cols["lat"])), num(r.get(cols["lon"]))
-            if lat is not None and lon is not None:
+            if lat is not None and lon is not None and abs(lat) < 72 and abs(lon) < 179:  # skip placeholder coordinates
                 origin[b] = (lat, lon, (r.get(cols["region"]) or "").strip().upper())
     print("with banding location:", len(origin), flush=True)
 
