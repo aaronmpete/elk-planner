@@ -4,7 +4,8 @@ name: Flyway Forecast data
 # limit on outside calls.
 # Every 3 hours: eBird waterfowl sightings (needs the EBIRD_KEY secret in the Cloudflare Pages project).
 # Weather models publish new runs every 1-6 hours, so pulling more often returns the same numbers.
-# Uses the same CRON_SECRET repository secret as the reminder emails.
+# With a CRON_SECRET repository secret it calls the refresh endpoint directly; without one it reads the public data,
+# which makes the site refresh its stalest feed each time.
 on:
   schedule:
     - cron: "17 * * * *"
@@ -19,8 +20,15 @@ jobs:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
           SCHED: ${{ github.event.schedule }}
         run: |
-          if [ -z "$CRON_SECRET" ]; then echo "CRON_SECRET isn't set yet; skipping."; exit 0; fi
-          if [ "$SCHED" = "47 */3 * * *" ]; then GROUPS="birds"; elif [ -z "$SCHED" ]; then GROUPS="weather nws water,alerts birds"; else GROUPS="weather nws water,alerts"; fi
-          for P in $GROUPS; do
-            curl -sS -X POST "https://biggameplanner.com/api/cron/flyway?parts=$P" -H "X-Cron-Secret: $CRON_SECRET" -w "\n$P: HTTP %{http_code}\n" || true
-          done
+          if [ -n "$CRON_SECRET" ]; then
+            if [ "$SCHED" = "47 */3 * * *" ]; then GROUPS="birds"; elif [ -z "$SCHED" ]; then GROUPS="weather nws water,alerts birds"; else GROUPS="weather nws water,alerts"; fi
+            for P in $GROUPS; do
+              curl -sS -X POST "https://biggameplanner.com/api/cron/flyway?parts=$P" -H "X-Cron-Secret: $CRON_SECRET" -w "\n$P: HTTP %{http_code}\n" || true
+            done
+          else
+            # no secret needed: each read of the public data refreshes the stalest feed in the background
+            for i in 1 2 3 4 5 6; do
+              curl -sS -o /dev/null "https://biggameplanner.com/api/flyway?t=$(date +%s)" -w "read $i: HTTP %{http_code}\n" || true
+              sleep 40
+            done
+          fi
