@@ -51,15 +51,16 @@ def pull(batch, start, end):
          "start_date": start.isoformat(), "end_date": end.isoformat(),
          "daily": "temperature_2m_mean,temperature_2m_min,snowfall_sum,wind_direction_10m_dominant,wind_speed_10m_max",
          "temperature_unit": "fahrenheit", "wind_speed_unit": "mph", "precipitation_unit": "inch", "timezone": "America/Los_Angeles"}
-    for i in range(6):
+    for i in range(8):
         try:
             r = get_json(ARCHIVE, p, tries=1)
             return r if isinstance(r, list) else [r]
-        except Exception as e:
-            if "429" not in str(e) or i == 5:
+        except Exception as e:  # rate limits (429) and slow handshakes: wait and try again
+            if i == 7:
                 raise
-            print("  rate limited, waiting a minute")
-            time.sleep(65)
+            wait = 65 if "429" in str(e) else 20 * (i + 1)
+            print(f"  {e}; waiting {wait}s", flush=True)
+            time.sleep(wait)
 
 
 def series(d):
@@ -151,6 +152,36 @@ def run_season(A, S, hunt):
     return res
 
 
+def save(path, hunt, raw, cur, last_ok):
+    def doy(d):  # days since Oct 1 of that season
+        x = datetime.strptime(d, "%Y-%m-%d").date()
+        return (x - date(x.year if x.month >= 10 else x.year - 1, 10, 1)).days
+
+    out = {"source": "Open-Meteo historical weather (ERA5)", "through": last_ok.isoformat(), "threshold": THR,
+           "window": "Oct 1 to Jan 31", "areas": {}, "raw": raw}
+    for t in hunt:
+        done = {k: v[t["id"]] for k, v in raw.items() if t["id"] in v and int(k) < cur}
+        weeks = [0] * 18  # push days by week from Oct 1
+        for z in done.values():
+            for d in z["push_days"]:
+                weeks[min(17, doy(d) // 7)] += 1
+
+        def med(vals):
+            vals = [v for v in vals if v is not None]
+            return round(statistics.median(vals)) if vals else None
+        out["areas"][t["id"]] = {
+            "seasons": {k: {kk: vv for kk, vv in z.items() if kk != "push_days"} for k, z in ((k, v[t["id"]]) for k, v in raw.items() if t["id"] in v)},
+            "median": {"wsi8": med([doy(z["wsi8"]) if z["wsi8"] else None for z in done.values()]),
+                       "marsh": med([doy(z["marsh"]) if z["marsh"] else None for z in done.values()]),
+                       "first_push": med([doy(z["push_days"][0]) if z["push_days"] else None for z in done.values()]),
+                       "frozen": med([z["frozen"] for z in done.values()]),
+                       "froze_share": round(sum(1 for z in done.values() if z["marsh"]) / len(done), 2) if done else None},
+            "push_weeks": weeks, "n_seasons": len(done),
+        }
+    with open(path, "w") as fh:
+        json.dump(out, fh, separators=(",", ":"))
+
+
 def main():
     A = areas()
     hunt = [a for a in A if not a["up"]]
@@ -180,35 +211,10 @@ def main():
                 S[a["id"]] = series(r["daily"])
             time.sleep(4)
         raw[str(y)] = run_season(A, S, hunt)
-        print("season", y, "done", "(in progress)" if not finished else "")
+        print("season", y, "done", "(in progress)" if not finished else "", flush=True)
+        save(path, hunt, raw, cur, last_ok)  # checkpoint: a later run picks up from here
 
-    def doy(d):  # days since Oct 1 of that season
-        x = datetime.strptime(d, "%Y-%m-%d").date()
-        return (x - date(x.year if x.month >= 10 else x.year - 1, 10, 1)).days
-
-    out = {"source": "Open-Meteo historical weather (ERA5)", "through": last_ok.isoformat(), "threshold": THR,
-           "window": "Oct 1 to Jan 31", "areas": {}, "raw": raw}
-    for t in hunt:
-        done = {k: v[t["id"]] for k, v in raw.items() if t["id"] in v and int(k) < cur}
-        weeks = [0] * 18  # push days by week from Oct 1
-        for z in done.values():
-            for d in z["push_days"]:
-                weeks[min(17, doy(d) // 7)] += 1
-
-        def med(vals):
-            vals = [v for v in vals if v is not None]
-            return round(statistics.median(vals)) if vals else None
-        out["areas"][t["id"]] = {
-            "seasons": {k: {kk: vv for kk, vv in z.items() if kk != "push_days"} for k, z in ((k, v[t["id"]]) for k, v in raw.items() if t["id"] in v)},
-            "median": {"wsi8": med([doy(z["wsi8"]) if z["wsi8"] else None for z in done.values()]),
-                       "marsh": med([doy(z["marsh"]) if z["marsh"] else None for z in done.values()]),
-                       "first_push": med([doy(z["push_days"][0]) if z["push_days"] else None for z in done.values()]),
-                       "frozen": med([z["frozen"] for z in done.values()]),
-                       "froze_share": round(sum(1 for z in done.values() if z["marsh"]) / len(done), 2) if done else None},
-            "push_weeks": weeks, "n_seasons": len(done),
-        }
-    with open(path, "w") as fh:
-        json.dump(out, fh, separators=(",", ":"))
+    save(path, hunt, raw, cur, last_ok)
     print("wrote", path, "seasons:", sorted(raw))
 
 
