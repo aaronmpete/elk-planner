@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Flyway Forecast: waterfowl migration | Big Game Planner</title>
+<meta name="description" content="Waterfowl migration forecast for Washington, Oregon, Idaho and Montana: the freeze line, migration pressure by hunting area, and the best days to hunt.">
+<meta name="claude:search" content="A waterfowl migration forecast for duck and goose hunters in Washington, Oregon, Idaho and Montana. It maps a weather severity index and the freeze line from Alberta south, scores migration pressure for each hunting area day by day, and lets hunters save areas, set alerts and log field reports. Looks like a marsh-toned weather map with a day slider, like a hunting forecast app.">
+<link rel="stylesheet" href="/planner.css?v=202612161740">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfaf7,#0b1517);--ink:light-dark(#14201f,#e9eee9);--mute:light-dark(#5b6764,#9fb0ab);--water:#0f3b3f;--reed:light-dark(#c9b98f,#8f8260);--blaze:#ff6a13;--line:light-dark(#d9d5ca,#243437);--panel:light-dark(#ffffff,#122023);--land:light-dark(#ebe5d3,#1a2a2b);--sea:light-dark(#c4d8da,#0a2730);--push:#ff6a13;--build:#e8b04a;--quiet:light-dark(#9db3ad,#4b6460);--lock:#6fa8dc}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+h2{font-size:30px}h3{font-size:22px}
+button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--blaze);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.muted{color:var(--mute)}.small{font-size:14px}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}html{scroll-padding-top:72px}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);font-size:15px}th{font-size:13px;color:var(--mute);font-weight:600}
+.chip{display:inline-block;padding:2px 9px;border-radius:99px;font-size:13px;font-weight:600;white-space:nowrap}
+.btn{min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel)}
+.btn.pri{background:var(--blaze);border-color:var(--blaze);color:#1b0b00;font-weight:600}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute);font-size:13px}.stack td:empty{display:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+header{background:var(--water);color:#eef5f2}
+header .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding-block:10px}
+.brand{font-family:"Barlow Condensed";font-size:24px;font-weight:700;letter-spacing:.2px}
+.brand span{color:var(--blaze)}
+nav{display:flex;gap:4px;overflow-x:auto;margin-inline-start:auto}
+nav a{color:#cfe1dc;text-decoration:none;padding:10px 12px;border-radius:8px;white-space:nowrap;min-height:44px;display:flex;align-items:center}
+nav a.on{background:rgba(255,255,255,.12);color:#fff;font-weight:600}
+.src{background:light-dark(#fff1e6,#2a1a0f);border-bottom:1px solid var(--line);font-size:14px}
+.src .wrap{padding-block:8px}
+</style>
+<header><div class="wrap">
+  <div class="brand">Flyway Forecast <span>·</span> waterfowl</div>
+  <nav id="nav">
+    <a href="#map" data-v="map">Map</a>
+    <a href="#areas" data-v="areas">My areas</a>
+    <a href="#reports" data-v="reports">Field reports</a>
+    <a href="#how" data-v="how">How it works</a>
+  </nav>
+</div></header>
+<div class="src"><div class="wrap" id="srcNote">Loading weather…</div></div>
+
+<style>
+.hero{background:var(--water);color:#eef5f2;padding:18px 0 22px}
+.hero h1{font-size:clamp(32px,6vw,50px);max-width:22ch}
+.hero p{margin:8px 0 0;color:#bcd3cd;max-width:60ch}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
+.seg{display:flex;flex-wrap:wrap;background:rgba(255,255,255,.08);border-radius:12px;padding:4px;gap:4px}
+.seg button{border:0;background:none;color:#cfe1dc;min-height:40px;padding:6px 12px;border-radius:9px}
+.seg button.on{background:#eef5f2;color:var(--water);font-weight:600}
+.day{display:flex;align-items:center;gap:10px;flex:1 1 320px}
+.day input{flex:1;accent-color:var(--blaze);min-height:44px}
+.day .lab{min-width:9.5em;font-weight:600}
+.play{width:44px;height:44px;border-radius:50%;border:0;background:var(--blaze);color:#1b0b00;font-size:18px;flex:none}
+.grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px;padding-block:20px}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.mapbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;position:relative}
+#lmap{height:min(74vh,780px);background:#0b1a1c}
+#map:fullscreen{border-radius:0;display:flex;flex-direction:column}#map:fullscreen #lmap{height:auto;flex:1}
+#map .rbar{position:absolute;left:56px;right:10px;top:10px;z-index:1000;display:flex;align-items:center;gap:8px;background:rgba(8,20,22,.85);color:#fff;border-radius:12px;padding:4px 10px 4px 4px;max-width:520px}
+#map .rbar button{width:40px;height:40px;border-radius:50%;border:0;background:#ff6a13;color:#1b0b00;font-size:16px;flex:none}
+#map .rbar input{flex:1;accent-color:#ff6a13;min-height:40px}#map .rbar span{font-size:14px;font-weight:600;white-space:nowrap}
+#lmap .fzline{filter:drop-shadow(0 0 4px #ff6a13) drop-shadow(0 0 10px rgba(255,106,19,.6))}
+#lmap .amk{filter:drop-shadow(0 1px 3px rgba(0,0,0,.6))}
+#lmap .hydro{filter:saturate(1.6) brightness(1.15)}
+#lmap.notiles{background:var(--sea)}
+#lmap .mklab{background:rgba(8,20,22,.78);border:0;box-shadow:0 1px 4px rgba(0,0,0,.4);color:#fff;font:600 13px Barlow,system-ui,sans-serif;padding:2px 7px;backdrop-filter:blur(2px)}
+#lmap.topo .mklab{background:rgba(255,255,255,.92);color:#14201f}
+#lmap .mklab::before{display:none}#lmap .mklab.sel{background:#ff6a13;color:#1b0b00;font-size:14px}
+#lmap.few .mklab:not(.sel){display:none}
+#lmap .srcmk i{display:block;width:12px;height:12px;margin:1px;background:#fff;border:2px solid #0f3b3f;transform:rotate(45deg);box-shadow:0 1px 4px rgba(0,0,0,.6)}#lmap .srcmk.past i{background:#0f3b3f}
+#lmap .leaflet-control-layers-toggle{background-image:none;width:auto;height:36px;padding:0 10px;line-height:36px;font:600 14px Barlow,system-ui,sans-serif;color:#14201f;text-decoration:none}
+#lmap .leaflet-control-layers-toggle::after{content:'Layers'}
+#lmap .gmk{background:#fff;border:2px solid #1d5f99;border-radius:3px;width:12px!important;height:12px!important}
+.peek{z-index:1000}
+#lmap .mapbtn{background:#fff;border:2px solid rgba(0,0,0,.2);border-radius:6px;min-height:36px;padding:4px 10px;font:600 14px Barlow,system-ui,sans-serif;color:#14201f}
+#lmap .leaflet-control-layers{font:14px Barlow,system-ui,sans-serif}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;padding:10px 14px;font-size:14px;border-top:1px solid var(--line)}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-inline-end:6px}
+.ramp{width:60px!important;background:linear-gradient(90deg,#e1eefa,#8fc0e3 50%,#3d7fbf)}
+</style>
+<main>
+<section id="v-map">
+  <div class="hero"><div class="wrap">
+    <h1 id="finding">Reading the flyway…</h1>
+    <p id="findSub"></p>
+    <div class="ctrl">
+      <div class="seg" id="spSeg"></div>
+      <div class="day">
+        <button class="play" id="play" aria-label="Play the days">▶</button>
+        <input type="range" id="daySl" min="0" max="23" value="14" aria-label="Day">
+        <span class="lab" id="dayLab"></span>
+      </div>
+    </div>
+  </div></div>
+
+  <div class="wrap grid">
+    <div>
+      <div class="mapbox" id="map"><div id="lmap" role="region" aria-label="Map of waterfowl areas and the freeze line"></div>
+        <div class="peek" id="peek"></div>
+        <div class="rbar" id="rbar" hidden><button type="button" id="rplay" aria-label="Play the radar loop">▶</button><input type="range" id="rsl" min="0" max="24" value="24" aria-label="Radar time"><span id="rlab"></span></div>
+        <div class="legend">
+          <span><i class="ramp"></i>Blue: cold enough to push ducks out</span>
+          <span><i style="background:var(--blaze);height:4px;vertical-align:3px"></i>Freeze line (WSI <b id="thrLab">8</b>)</span>
+          <span><i style="background:#0f3b3f;transform:rotate(45deg) scale(.75)"></i>Upstream (data only)</span>
+          <span class="muted">Tap a circle · zoom in on the imagery for creeks, springs and open water</span>
+        </div>
+      </div>
+    </div>
+
+<style>
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.ptop{display:flex;gap:14px;align-items:flex-start;justify-content:space-between}
+.ptop select{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:6px 10px;max-width:100%}
+.star{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:22px;flex:none}
+.star.on{color:var(--blaze);border-color:var(--blaze)}
+.gauge{display:flex;align-items:center;gap:16px;margin:14px 0 6px}
+.gauge .n{font-family:"Barlow Condensed";font-size:72px;font-weight:700;line-height:.9}
+.gauge .s{font-size:20px;font-weight:600}
+.meter{height:10px;border-radius:99px;background:var(--line);overflow:hidden;margin:6px 0 2px}
+.meter b{display:block;height:100%;border-radius:99px}
+.strip{display:grid;grid-template-columns:repeat(17,minmax(0,1fr));gap:3px;align-items:end;height:96px;margin-top:14px}
+.strip button{border:0;padding:0;background:none;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;gap:2px;min-width:0}
+.strip b{display:block;border-radius:3px 3px 0 0;min-height:3px}
+.strip span{font-size:12.5px;color:var(--mute);text-align:center;line-height:1.1}
+.strip button.cur span{color:var(--ink);font-weight:700}
+.strip button.cur b{outline:2px solid var(--ink);outline-offset:1px}
+.strip .td{border-inline-start:2px dashed var(--reed)}
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:14px 0}
+@media(max-width:480px){.facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.facts div{background:var(--bg);border-radius:10px;padding:8px 10px}
+.facts b{display:block;font-family:"Barlow Condensed";font-size:26px;line-height:1}
+.facts span{font-size:13px;color:var(--mute)}
+.why{margin:6px 0 0;padding-inline-start:18px}
+.water{display:grid;gap:4px;margin:8px 0 4px}
+.water div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.water span{font-size:13px;color:var(--mute);grid-column:1/-1}
+.water p{margin:6px 0 0;font-size:15px}
+.alert{background:light-dark(#fff0e6,#3a200f);border-left:4px solid var(--blaze);border-radius:8px;padding:8px 10px;margin:10px 0 0;font-size:15px}
+.bird{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}
+.bird div{background:var(--bg);border-radius:10px;padding:6px 8px}.bird b{display:block;font-family:"Barlow Condensed";font-size:24px;line-height:1}.bird span{font-size:13px;color:var(--mute)}
+.splist{font-size:14px;margin:4px 0 0;padding-inline-start:18px}
+#hist p{margin:6px 0;font-size:15px}
+.wk{display:grid;grid-template-columns:repeat(18,minmax(0,1fr));gap:2px;align-items:end;height:56px;margin:8px 0 2px}
+.wk i{display:block;background:var(--push);border-radius:2px 2px 0 0;min-height:2px}
+.wk i.now{outline:2px solid var(--ink)}
+.wkl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));font-size:12.5px;color:var(--mute)}
+.hv{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px;align-items:end;height:64px;margin:8px 0 2px}
+.hv div{display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;height:100%}
+.hv i{display:block;background:#2f97a8;border-radius:2px 2px 0 0;min-height:2px}.hv span{font-size:11.5px;color:var(--mute);text-align:center}
+.why li{margin:3px 0}
+.alertrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;font-size:15px}
+.alertrow select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:6px 10px}
+.best{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.best button{min-height:40px;border-radius:99px;border:1px solid var(--line);background:var(--bg);padding:4px 12px;font-size:15px}
+.best button b{font-family:"Barlow Condensed";font-size:18px;margin-inline-start:4px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center}
+.tools .btn{min-height:40px;padding:6px 12px;font-size:15px}
+.peek{position:absolute;left:10px;right:10px;bottom:62px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:12px;box-shadow:0 6px 20px rgba(0,0,0,.18)}
+.peek .n{font-family:"Barlow Condensed";font-size:38px;font-weight:700;line-height:1;min-width:1.6em;text-align:center}
+.peek .t{flex:1;min-width:0}.peek .t b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(min-width:901px){.peek{display:none}}
+</style>
+    <div>
+      <div class="panel" id="panel">
+        <div class="ptop">
+          <select id="areaSel" aria-label="Hunting area"></select>
+          <button class="star" id="star" aria-label="Save to my areas">☆</button>
+        </div>
+        <div class="tools"><button class="btn" id="near" type="button">Nearest to me</button><button class="btn" id="share" type="button">Copy link to this spot</button><span class="small muted" id="toolMsg"></span></div>
+        <div class="gauge"><div class="n" id="gN">–</div><div><div class="s" id="gS"></div><div class="muted small" id="gD"></div></div></div>
+        <div class="meter"><b id="gM"></b></div>
+        <div class="strip" id="strip"></div>
+        <div class="best" id="best"></div>
+        <div id="alerts"></div>
+        <div class="facts" id="facts"></div>
+        <p class="small muted" id="conf" style="margin:-6px 0 8px"></p>
+        <h3>Open water</h3>
+        <div class="water" id="water"></div>
+        <h3 style="margin-top:14px">Birds reported</h3>
+        <div id="birds"></div>
+        <h3 style="margin-top:14px">Past seasons</h3>
+        <div id="hist"></div>
+        <h3 style="margin-top:14px">Why</h3>
+        <ul class="why" id="why"></ul>
+        <div class="alertrow">
+          <label for="alertSel">Alert me when pressure reaches</label>
+          <select id="alertSel"><option value="0">Off</option><option value="35">35 · building</option><option value="50">50</option><option value="60">60 · push</option><option value="75">75 · big push</option></select>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<style>
+.up{padding-bottom:28px}
+.up h2{margin-bottom:4px}
+.rank{display:grid;gap:6px;margin-top:10px}
+.rank button{display:grid;grid-template-columns:1.4em minmax(0,1fr) minmax(56px,22%) 2.6em;gap:10px;align-items:center;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-height:52px}
+.rank button.on{border-color:var(--ink);border-width:2px}
+.rank .nm b{display:block}.rank .nm span{font-size:13px;color:var(--mute)}
+.rank .bar{height:10px;background:var(--line);border-radius:99px;overflow:hidden}.rank .bar i{display:block;height:100%}
+.rank .sc{font-family:"Barlow Condensed";font-size:26px;font-weight:700;text-align:right}
+.rhead{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:end;justify-content:space-between;margin-top:28px}
+.rhead select{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:6px 10px}
+.ups{display:grid;gap:6px;margin-top:10px}
+.ups>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(80px,32%) auto;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.ups span{font-size:13px;color:var(--mute);display:block}
+.ups .bar{height:10px;background:var(--line);border-radius:99px;position:relative}.ups .bar i{display:block;height:100%;border-radius:99px}.ups .bar u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--blaze);left:33.3%}
+</style>
+  <div class="wrap up">
+    <div class="rhead" style="margin-top:0"><div><h2 id="rankH">Best spots</h2><p class="muted small" style="margin:4px 0 0">Hunting areas in Washington, Oregon, Idaho and Montana, ranked by migration pressure. Tap one to open it.</p></div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px"><select id="stF" aria-label="State"><option value="">All 4 states</option><option value="WA">Washington</option><option value="OR">Oregon</option><option value="ID">Idaho</option><option value="MT">Montana</option></select>
+      <label class="small muted">Miles from <select id="home" aria-label="Home area"></select></label></div></div>
+    <div class="rank" id="rank"></div>
+    <button class="btn" id="rankMore" type="button" style="margin-top:8px">Show all areas</button>
+    <div class="rhead"><div><h2 id="upH">Where the birds come from</h2>
+    <p class="muted small" id="upSub" style="margin:4px 0 0">Upstream areas. The orange tick is the freeze threshold: past it, fresh cold pushes birds your way. Areas frozen for weeks have mostly emptied.</p></div></div>
+    <div class="ups" id="upT"></div>
+  </div>
+</section>
+
+<style>
+.view{padding-block:24px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin-top:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.card h3{font-size:22px}
+.card .big{font-family:"Barlow Condensed";font-size:44px;font-weight:700;line-height:1}
+.card button{margin-top:10px}
+.empty{background:var(--panel);border:1px dashed var(--line);border-radius:14px;padding:20px;margin-top:14px}
+</style>
+<section id="v-areas" class="view" hidden><div class="wrap">
+  <h2>My areas</h2>
+  <p class="muted">Saved areas with today's pressure, the best day in the next week, and which alerts would fire.</p>
+  <div id="favs"></div>
+  <p class="small muted">Alerts are checked against the forecast each time the weather updates. Email and phone alerts switch on with Game Planner accounts; until then, saved areas and alerts live in this browser.</p>
+</div></section>
+
+<style>
+form.rep{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:14px}
+form.rep label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute)}
+form.rep input,form.rep select,form.rep textarea{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 10px;color:var(--ink)}
+form.rep .full{grid-column:1/-1}
+.rbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:18px 0 8px}
+.rbar select{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:6px 10px}
+.del{border:0;background:none;color:var(--mute);min-height:44px;padding:0 6px;text-decoration:underline}
+</style>
+<section id="v-reports" class="view" hidden><div class="wrap">
+  <h2>Field reports</h2>
+  <p class="muted">Log what you saw. Reports sit next to the forecast so you can check the model against the marsh.</p>
+  <form class="rep" id="repForm">
+    <label>Date<input type="date" id="rDate" required></label>
+    <label>Area<select id="rArea"></select></label>
+    <label>Birds<select id="rSp"><option>Dabblers</option><option>Mallards</option><option>Geese</option><option>Divers</option><option>Mixed</option></select></label>
+    <label>Birds seen (estimate)<input type="number" id="rSeen" min="0" inputmode="numeric" placeholder="e.g. 400"></label>
+    <label>Birds taken<input type="number" id="rBag" min="0" inputmode="numeric" placeholder="0"></label>
+    <label>Movement<select id="rMove"><option>Mostly local birds</option><option>New birds, flying south</option><option>Birds leaving / ice-up</option><option>Few birds</option></select></label>
+    <label class="full">Notes<textarea id="rNote" rows="2" placeholder="Wind, ice, where they were working"></textarea></label>
+    <div class="full"><button class="btn pri" type="submit">Save report</button></div>
+  </form>
+  <div class="rbar">
+    <select id="rFilter" aria-label="Filter by area"></select>
+    <button class="btn" id="rCopy" type="button">Copy as CSV</button>
+    <span class="small muted" id="rMsg"></span>
+  </div>
+  <table class="stack"><thead><tr><th>Date</th><th>Area</th><th>Birds</th><th>Seen</th><th>Taken</th><th>Movement</th><th>Pressure that day</th><th>Notes</th><th></th></tr></thead><tbody id="rT"></tbody></table>
+  <p class="small muted">Reports are saved in this browser for now. With accounts they'll be shared, so everyone sees the latest marsh reports on the map.</p>
+</div></section>
+
+<style>
+.how{max-width:760px}
+.how h3{margin:22px 0 6px}
+.how .eq{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--blaze);border-radius:10px;padding:12px 14px;font-size:17px}
+</style>
+<section id="v-how" class="view" hidden><div class="wrap how">
+  <h2>How the forecast works</h2>
+  <p>Ducks hold north as long as they can feed. Cold raises their energy cost, and snow and ice bury food and lock up water. When that gets bad enough, they move. The forecast turns that into numbers for every area, every day, seven days ahead.</p>
+  <h3>1. Weather severity for each area</h3>
+  <div class="eq">Severity = −(mean temp °C) + days in a row at or below freezing + snow depth (in) + days in a row with snow cover</div>
+  <p>This follows the cumulative Weather Severity Index from Schummer and others (2010), the best of the weather models they tested for dabbling duck numbers in autumn and winter. Snow is weighted more for geese and freezing days more for divers, which go when the water locks up.</p>
+  <h3>2. The freeze line</h3>
+  <p>The orange line marks where severity crosses the threshold: 8 for dabblers, 11 for geese, 6 for divers. A study of mallards found local numbers fall once severity reaches about 8. North of the line, birds are being pushed out. Slide the days to watch it move.</p>
+  <h3>3. When the water locks up</h3>
+  <p>For each area the model tracks three kinds of still water: shallow marsh and ponds (1–2 ft), lakes (about 10 ft) and big reservoirs (about 40 ft). Each day the water cools toward the air temperature. How fast depends on depth: a foot of water loses its heat in about a day, a 10-foot lake in about a week, and a big reservoir takes weeks. Wind speeds that up.</p>
+  <div class="eq">Water temp change per day = (air temp − water temp) × (1 − e<sup>−1/τ</sup>), where τ = depth × heat capacity ÷ heat loss rate</div>
+  <p>Once the water hits freezing on a below-freezing day, ice forms. It thickens by Stefan's law: thickness grows with the square root of the freezing degree-days, and snow on the ice slows it. Big reservoirs don't skim over on windy days. Thaw days melt the ice back.</p>
+  <div class="eq">Ice (cm) = √( previous ice² + k² × degrees below freezing (°C) today ), with k ≈ 2.2 on bare ice, 1.4 under snow</div>
+  <p>Skim ice under an inch still lets birds keep holes open. Past that, the pond counts as frozen. When most still water freezes, the status turns to <b>Moving water</b>: birds bunch up on creeks, rivers, springs and spring creeks. Creeks only start to ice after about 3 days averaging under 10°F, and springs stay open all winter. Only when the creeks freeze too, with no big river nearby, does it become a true <b>Lock-up</b> and birds leave.</p>
+  <h3>4. Migration pressure for your area (0–100)</h3>
+  <p>For each hunting area we look at the areas upstream: north of it and in the same corridor (west-side areas only draw from the coast, interior areas only from east of the Cascades), weighted toward closer ones. Each pushes birds in proportion to how far past the threshold it is, times the share of its birds likely still there. An area frozen for weeks has already emptied, so it adds little. North winds after a front add a bump. If your own still water freezes, the score drops, because birds pass through rather than settle. It drops less where creeks, rivers or springs stay open.</p>
+  <table><thead><tr><th>Score</th><th>Means</th></tr></thead><tbody>
+    <tr><td><span class="chip" style="background:var(--quiet)">0–34 Quiet</span></td><td>Mostly the same birds. Hunt pressure and local feed matter more than weather.</td></tr>
+    <tr><td><span class="chip" style="background:var(--build)">35–59 Building</span></td><td>Upstream cold is starting to move birds. Watch the next front.</td></tr>
+    <tr><td><span class="chip" style="background:var(--push)">60+ Push</span></td><td>Fresh birds likely arriving. Be in the blind.</td></tr>
+    <tr><td><span class="chip" style="background:#2f97a8">Moving water</span></td><td>Ponds and marshes are frozen. Birds are concentrated on creeks, rivers, springs and spring creeks. It can be the best hunting of the year if you know where the open water is.</td></tr>
+    <tr><td><span class="chip" style="background:var(--lock)">Lock-up</span></td><td>Even the creeks are freezing. Most birds leave; follow them south.</td></tr>
+  </tbody></table>
+  <h3>How sure is it?</h3>
+  <p>This is a beta. The pieces come from published research, but the score hasn't been tested against bird counts in these areas yet. Treat 60 versus 70 as the same thing. The trend and the timing of a push matter more than the exact number. Your field reports are how it gets tuned.</p>
+  <h3>Coverage</h3>
+  <p>Forecasts are for hunting areas in Washington, Oregon, Idaho and Montana, the same states as Game Planner's big game tools. The model also reads weather in Alberta, Saskatchewan and British Columbia, because that's where the cold air and the birds come from. Those show as diamonds on the map.</p>
+  <h3>Doppler radar</h3>
+  <p>The radar layer loops the last 24 hours of NOAA NEXRAD base reflectivity, one frame per hour, so you can watch a front's snow bands and storms come through. On clear nights radar also picks up birds in flight; a bloom of light echoes spreading out from radar sites after dusk is usually migration, not weather.</p>
+  <h3>Data</h3>
+  <p>Forecasts blend up to seven weather models (NOAA's calibrated National Blend counts double, plus GFS, ECMWF, Canada's GEM and 2.5 km HRDPS, Germany's ICON and the UK Met Office) through Open-Meteo, then mix in the National Weather Service's official forecast for the next 7 days. Past days use real thermometer readings from the nearest weather station where there is one. Stream gauges, Weather Service alerts and eBird sightings come in separately. Everything is pulled every hour on the live site (about as often as the weather models themselves update), with open pages checking for new data every 5 minutes. Each model's numbers are stored separately, so over the season we can score which one is most accurate for each area. It's a model, not a bird count: check it against your own field reports, and against eBird and state survey counts as those get added.</p>
+  <h3>Sources</h3>
+  <ul class="small">
+    <li><a href="https://bioone.org/journals/Journal-of-Wildlife-Management/volume-74/issue-1/2008-524/Weather-Related-Indices-of-AutumnWinter-Dabbling-Duck-Abundance-in-Middle/10.2193/2008-524.full">Schummer et al. 2010, Weather-related indices of autumn–winter dabbling duck abundance</a></li>
+    <li><a href="https://scholarsjunction.msstate.edu/td/2975">Mississippi State thesis on the WSI 8 line and mallard movement</a></li>
+    <li><a href="https://pubs.usgs.gov/publication/70256728">USGS: environmental drivers of autumn departure in midcontinent mallards</a></li>
+    <li><a href="https://open-meteo.com/">Open-Meteo weather API</a></li>
+  </ul>
+</div></section>
+</main>
+
+<style>
+footer{background:var(--water);color:#bcd3cd;font-size:14px}
+footer .wrap{padding-block:18px;display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between}
+</style>
+<footer><div class="wrap"><span>Big Game Planner · Flyway Forecast</span><span>Forecasts are estimates. Always check current regulations and conditions.</span></div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const AREAS=[
+ {id:'ab_peace',src:1,n:'Peace Country',st:'AB',lat:56.2,lon:-117.3,norm:5},
+ {id:'ab_edm',src:1,n:'Edmonton parklands',st:'AB',lat:53.5,lon:-113.5,norm:12},
+ {id:'sk_sask',src:1,n:'Saskatoon prairie',st:'SK',lat:52.1,lon:-106.7,norm:5},
+ {id:'ab_brooks',src:1,n:'Brooks / SE Alberta',st:'AB',lat:50.6,lon:-111.9,norm:16},
+ {id:'bc_okan',src:1,n:'Okanagan Valley',st:'BC',lat:50.3,lon:-119.3,norm:28},
+ {id:'bc_fraser',src:1,n:'Fraser River Delta',st:'BC',lat:49.1,lon:-123.0,norm:39},
+ {id:'mt_bowd',riv:'Milk River',n:'Bowdoin / Hi-Line',st:'MT',lat:48.4,lon:-107.6,norm:14},
+ {id:'mt_freez',n:'Freezout Lake',st:'MT',lat:47.7,lon:-112.0,norm:22},
+ {id:'mt_flat',riv:'Flathead River',n:'Flathead Valley',st:'MT',lat:48.0,lon:-114.2,norm:24},
+ {id:'id_koot',riv:'Kootenai River',n:'Kootenai Valley',st:'ID',lat:48.7,lon:-116.4,norm:28},
+ {id:'wa_skagit',co:'Skagit',riv:'Skagit River',n:'Skagit Flats',st:'WA',lat:48.4,lon:-122.4,norm:40},
+ {id:'wa_spok',co:'Spokane',riv:'Spokane River',n:'Turnbull / Spokane',st:'WA',lat:47.4,lon:-117.55,norm:28},
+ {id:'wa_basin',co:'Grant',riv:'Columbia River',lk:{n:'Moses Lake',d:5.5},cr:'Crab Creek',crsf:1,spr:'Rocky Ford Creek',n:'Columbia Basin (Moses Lake)',st:'WA',lat:47.13,lon:-119.28,norm:29},
+ {id:'wa_potholes',co:'Grant',rs:{n:'Potholes Reservoir'},cr:'Lower Crab Creek',crsf:1,n:'Potholes Reservoir',st:'WA',lat:46.98,lon:-119.35,norm:30},
+ {id:'wa_tri',co:'Benton',riv:'Columbia and Snake rivers',n:'Tri-Cities / McNary',st:'WA',lat:46.2,lon:-119.0,norm:33},
+ {id:'wa_cnwr',co:'Adams',n:'Columbia NWR / Othello',st:'WA',lat:46.95,lon:-119.18,norm:30},
+ {id:'wa_desert',co:'Grant',n:'Desert WA / Winchester Wasteway',st:'WA',lat:47.05,lon:-119.55,norm:30},
+ {id:'wa_lenore',co:'Grant',n:'Lake Lenore / Soap Lake',st:'WA',lat:47.45,lon:-119.48,norm:29},
+ {id:'wa_banks',co:'Grant',lk:{n:'Banks Lake',d:20},n:'Banks Lake',st:'WA',lat:47.75,lon:-119.25,norm:27},
+ {id:'wa_hanford',co:'Benton',riv:'Columbia River (Hanford Reach)',n:'Hanford Reach',st:'WA',lat:46.62,lon:-119.45,norm:32},
+ {id:'wa_mesa',co:'Franklin',n:'Mesa / Scooteney (Franklin Co.)',st:'WA',lat:46.58,lon:-119.02,norm:32},
+ {id:'wa_ritz',co:'Adams',n:'Ritzville wheat country',st:'WA',lat:47.13,lon:-118.38,norm:28},
+ {id:'wa_sprague',co:'Lincoln',n:'Sprague Lake / Cow Creek',st:'WA',lat:47.25,lon:-117.98,norm:28},
+ {id:'wa_snake',co:'Walla Walla',riv:'Snake River',n:'Lower Snake River',st:'WA',lat:46.45,lon:-118.6,norm:33},
+ {id:'wa_walla',co:'Walla Walla',riv:'Walla Walla River',n:'Walla Walla Valley / Touchet',st:'WA',lat:46.05,lon:-118.4,norm:35},
+ {id:'wa_yakima',co:'Yakima',riv:'Yakima River',n:'Yakima Valley / Toppenish',st:'WA',lat:46.3,lon:-120.15,norm:31},
+ {id:'wa_vantage',co:'Kittitas',riv:'Columbia River',n:'Wanapum / Vantage',st:'WA',lat:46.95,lon:-119.98,norm:31},
+ {id:'wa_wenatchee',co:'Douglas',riv:'Columbia River',n:'Wenatchee / Rock Island',st:'WA',lat:47.35,lon:-120.15,norm:29},
+ {id:'wa_okanogan',co:'Okanogan',riv:'Okanogan River',n:'Okanogan Valley',st:'WA',lat:48.4,lon:-119.55,norm:24},
+ {id:'wa_roosevelt',co:'Stevens',rs:{n:'Lake Roosevelt'},n:'Lake Roosevelt',st:'WA',lat:47.95,lon:-118.3,norm:26},
+ {id:'wa_kalispel',co:'Pend Oreille',riv:'Pend Oreille River',n:'Pend Oreille / Kalispel',st:'WA',lat:48.3,lon:-117.3,norm:25},
+ {id:'wa_palouse',co:'Whitman',n:'Palouse',st:'WA',lat:46.75,lon:-117.4,norm:30},
+ {id:'wa_asotin',co:'Asotin',riv:'Snake River',n:'Clarkston / Snake',st:'WA',lat:46.4,lon:-117.05,norm:35},
+ {id:'wa_ridge',co:'Clark',riv:'Columbia River',n:'Ridgefield / Lower Columbia',st:'WA',lat:45.8,lon:-122.75,norm:41},
+ {id:'or_will',riv:'Willamette River',n:'Willamette Valley',st:'OR',lat:44.9,lon:-123.1,norm:41},
+ {id:'id_treas',riv:'Snake and Boise rivers',n:'Treasure Valley',st:'ID',lat:43.6,lon:-116.6,norm:31},
+ {id:'or_malheur',n:'Malheur Basin',st:'OR',lat:43.3,lon:-118.8,norm:26},
+ {id:'id_magic',riv:'Snake River',cr:'Thousand Springs area near Hagerman',n:'Magic Valley',st:'ID',lat:42.6,lon:-114.5,norm:28},
+ {id:'or_klam',riv:'Klamath River',n:'Klamath Basin',st:'OR',lat:42.0,lon:-121.6,norm:30}
+];
+const BY=Object.fromEntries(AREAS.map(a=>[a.id,a]));
+const HUNT=AREAS.filter(a=>!a.src);
+const SP={dab:{n:'Dabblers',thr:8,sw:1,fw:1},goose:{n:'Geese',thr:11,sw:1.6,fw:.8},div:{n:'Divers',thr:6,sw:.7,fw:1.5}};
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const localISO=d=>{const z=new Date(d);return z.getFullYear()+'-'+String(z.getMonth()+1).padStart(2,'0')+'-'+String(z.getDate()).padStart(2,'0')};
+const parseD=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const WK=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],MO=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+/* ---------- sample scenario (used until the live API answers) ---------- */
+function sampleData(){
+  const N=24,T=14,now=new Date();now.setHours(0,0,0,0);
+  const start=new Date(now);start.setDate(now.getDate()-T);
+  const FR={ab_peace:[2,-28],ab_edm:[2,-26],sk_sask:[2,-28],ab_brooks:[3,-24],bc_okan:[4,-12],bc_fraser:[5,-6],mt_freez:[3,-22],mt_bowd:[3,-24],mt_flat:[4,-14],id_koot:[4,-14],wa_spok:[5,-12],wa_basin:[6,-10],wa_potholes:[6,-9],wa_tri:[6,-8],wa_skagit:[6,-4],wa_ridge:[7,-3],id_magic:[6,-9],id_treas:[6,-7],or_will:[7,-2],or_malheur:[6,-9],or_klam:[7,-6],ut_bear:[6,-8],nv_still:[7,-5],ca_sac:[8,-3]};
+  const SN0={ab_peace:7,ab_edm:4,sk_sask:5,ab_brooks:1,mt_bowd:2};
+  const areas={};
+  AREAS.forEach((a,k)=>{
+    const [fd,mag]=FR[a.id]||[a.lat>48?5:6,a.norm<28?-12:-9];let snow=SN0[a.id]||0;const t=[],sn=[],wd=[],ws=[];
+    for(let i=0;i<N;i++){
+      const d=i-T;let x=a.norm+7+3.2*Math.sin(i*1.7+k)+1.5*Math.sin(i*.6+k*2);
+      if(d>=fd)x+=mag*Math.min(1,(d-fd+1)/2);
+      if(d===fd&&x<32)snow+=4*Math.abs(mag)/25;
+      if(d===fd+1&&mag<-15)snow+=2;
+      if(x>36)snow-=1.5;else if(x>33)snow-=.5;
+      snow=Math.max(0,snow);
+      const front=d>=fd&&d<=fd+2;
+      t.push(+x.toFixed(1));sn.push(+snow.toFixed(1));wd.push(front?10:200+20*Math.sin(i+k));ws.push(+(front?18:8+4*Math.sin(i*.9+k)).toFixed(0));
+    }
+    areas[a.id]={t,sn,wd,ws};
+  });
+  return {live:false,start:localISO(start),today:T,n:N,areas,generated:new Date().toISOString()};
+}
+
+/* ---------- model ---------- */
+let DATA,sp='dab',day=14,sel=store.get('gp_fly_sel','wa_basin'),W={};
+function wsiAll(){
+  const s=SP[sp];W={};
+  for(const a of AREAS){
+    const r=DATA.areas[a.id];if(!r){W[a.id]=null;continue}
+    let fr=0,sr=0;W[a.id]=r.t.map((tf,i)=>{
+      const tc=(tf-32)*5/9;fr=tc<=0?fr+1:0;sr=r.sn[i]>=1?sr+1:0;
+      return -tc+s.fw*fr+s.sw*r.sn[i]+s.sw*sr;
+    });
+  }
+}
+const km=(a,b)=>{const x=(b.lon-a.lon)*Math.cos((a.lat+b.lat)/2*Math.PI/180)*111,y=(b.lat-a.lat)*111;return Math.hypot(x,y)};
+const UP={};
+const side=a=>a.lon<(a.lat>46?-121.3:-122)?'coast':'interior';
+for(const t of AREAS)UP[t.id]=AREAS.filter(u=>u.lat>t.lat+.8&&Math.abs(u.lon-t.lon)<8.5&&side(u)===side(t)).map(u=>({u,w:Math.exp(-km(t,u)/500)}));
+function upDetail(id,i){
+  const thr=SP[sp].thr;
+  return UP[id].filter(x=>W[x.u.id]).map(({u,w})=>{
+    const s=W[u.id];let prev=0;for(let j=0;j<i;j++)if(s[j]>thr)prev++;
+    const left=Math.exp(-prev/5),over=clamp((s[i]-thr)/8,0,1.5);
+    return {u,w,wsi:s[i],d3:s[i]-s[Math.max(0,i-3)],left,push:over*left};
+  });
+}
+/* ---------- water & ice ----------
+   Each water type cools toward the air temperature at a rate set by its depth (deeper = more stored heat = slower).
+   Ice forms once the water reaches freezing on a below-freezing day, then thickens by Stefan's law:
+   thickness grows with the square root of accumulated freezing degree-days. Thaw days melt it back. */
+const WATER=[{k:'marsh',n:'Shallow marsh and ponds',d:.5,off:2,w:.5},{k:'lake',n:'Lakes',d:3,off:4,w:.3},{k:'res',n:'Big reservoirs',d:12,off:6,w:.2,calm:1}];
+let ICE={};
+function iceAll(){ICE={};for(const a of HUNT){const r=DATA.areas[a.id];if(!r)continue;
+  const ta=r.t.map(f=>(f-32)*5/9),n=ta.length,first=ta.slice(0,5).reduce((x,y)=>x+y,0)/5,out={};
+  for(const w of WATER){const dd=(w.k==='lake'&&a.lk?.d)||(w.k==='res'&&a.rs?.d)||w.d;let tw=clamp(first+w.off,.5,10),h=0;const H=[];
+    for(let i=0;i<n;i++){const hc=15+1.2*r.ws[i],tau=dd*4.18e6/hc/86400,a2=(r.sn[i]>2?1.4:2.2)**2;
+      if(h<=0){tw+=(ta[i]-tw)*(1-Math.exp(-1/tau));if(tw<=.3&&ta[i]<0&&!(w.calm&&r.ws[i]>=15)){h=Math.sqrt(a2*-ta[i]);tw=0}else tw=Math.max(tw,0)}
+      else if(ta[i]<0)h=Math.sqrt(h*h+a2*-ta[i]);else{h-=.6*ta[i];if(h<=0){h=0;tw=.5}}
+      H.push(+h.toFixed(1))}
+    out[w.k]=H}
+  const avg=(i,k)=>{let s=0,c=0;for(let j=Math.max(0,i-k+1);j<=i;j++){s+=ta[j];c++}return s/c};
+  out.creek=ta.map((_,i)=>avg(i,5)<-18&&!a.crsf?'Frozen':avg(i,3)<-12?'Icing':'Open'); // spring-fed creeks never lock
+  out.river=ta.map((_,i)=>a.riv?(avg(i,7)<-15?'Shelf ice':'Open'):null);
+  out.still=ta.map((_,i)=>WATER.reduce((s,w)=>{const h=out[w.k][i];return s+w.w*(h<=0?1:h<2.5?.6:0)},0));
+  out.moving=ta.map((_,i)=>out.creek[i]!=='Frozen'||!!a.riv);
+  ICE[a.id]=out}}
+const iceSt=h=>h<=0?'Open':h<2.5?'Skim ice':'Frozen';
+function pressure(id,i){
+  const thr=SP[sp].thr,r=DATA.areas[id],L=W[id];if(!r||!L)return null;
+  const ups=upDetail(id,i),sw=ups.reduce((a,x)=>a+x.w,0);
+  const push=sw?ups.reduce((a,x)=>a+x.w*x.push,0)/sw:0;
+  const nc=Math.max(0,Math.cos(r.wd[i]*Math.PI/180))*Math.min(1,r.ws[i]/15);
+  const ic=ICE[id],still=ic?ic.still[i]:1,mov=ic?ic.moving[i]:true;
+  const hold=mov?.35+.65*still:.15+.6*still;
+  const score=Math.round(clamp(push*1.6*.85+nc*.18*Math.min(1,push*4),0,1)*hold*100);
+  const st=still<.15&&!mov?'Lock-up':still<.35?'Moving water':score>=60?'Push':score>=35?'Building':'Quiet';
+  return {score,st,push,nc,hold,ups,wsi:L[i],still,source:!ups.length};
+}
+const COL={'Moving water':'#2f97a8',Push:'var(--push)',Building:'var(--build)',Quiet:'var(--quiet)','Lock-up':'var(--lock)'};
+const dateOf=i=>{const d=parseD(DATA.start);d.setDate(d.getDate()+i);return d};
+const fmt=i=>{const d=dateOf(i);return WK[d.getDay()]+' '+MO[d.getMonth()]+' '+d.getDate()};
+const rel=i=>i===DATA.today?'Today':i===DATA.today+1?'Tomorrow':fmt(i);
+
+/* ---------- map (Leaflet) ---------- */
+const STATES=[[[-104.06,45.0],[-104.05,41.0],[-111.05,41.0],[-111.05,45.0],[-104.06,45.0]],[[-118.6,33.48],[-118.55,33.47],[-118.37,33.41],[-118.37,33.39],[-118.31,33.34],[-118.33,33.3],[-118.37,33.32],[-118.47,33.33],[-118.49,33.36],[-118.49,33.42],[-118.56,33.43],[-118.6,33.48]],[[-118.61,33.03],[-118.57,33.03],[-118.5,32.93],[-118.35,32.82],[-118.39,32.83],[-118.43,32.81],[-118.49,32.84],[-118.61,33.03]],[[-119.06,33.49],[-119.03,33.5],[-119.03,33.46],[-119.07,33.47],[-119.06,33.49]],[[-119.43,34.03],[-119.4,34.01],[-119.36,34.03],[-119.36,34.0],[-119.43,34.0],[-119.46,34.02],[-119.43,34.03]],[[-119.58,33.28],[-119.53,33.29],[-119.43,33.23],[-119.48,33.22],[-119.55,33.23],[-119.58,33.28]],[[-119.92,34.08],[-119.81,34.05],[-119.76,34.06],[-119.69,34.02],[-119.62,34.02],[-119.59,34.05],[-119.52,34.03],[-119.56,34.0],[-119.66,33.99],[-119.72,33.96],[-119.87,33.98],[-119.88,34.03],[-119.92,34.08]],[[-120.25,34.0],[-120.04,34.04],[-120.04,33.99],[-119.98,33.98],[-119.97,33.94],[-120.12,33.9],[-120.18,33.93],[-120.25,34.0]],[[-120.45,34.04],[-120.39,34.05],[-120.37,34.08],[-120.35,34.05],[-120.3,34.02],[-120.38,34.02],[-120.45,34.04]],[[-124.21,42.0],[-123.15,42.01],[-120.0,42.0],[-120.0,39.0],[-118.86,38.2],[-117.38,37.13],[-116.25,36.28],[-114.63,35.0],[-114.64,34.88],[-114.58,34.83],[-114.55,34.77],[-114.47,34.71],[-114.38,34.51],[-114.39,34.46],[-114.34,34.45],[-114.23,34.37],[-114.18,34.35],[-114.14,34.3],[-114.13,34.26],[-114.22,34.21],[-114.23,34.19],[-114.29,34.17],[-114.32,34.14],[-114.41,34.11],[-114.44,34.09],[-114.44,34.03],[-114.54,33.93],[-114.51,33.91],[-114.5,33.86],[-114.53,33.86],[-114.53,33.82],[-114.5,33.7],[-114.53,33.69],[-114.54,33.59],[-114.53,33.55],[-114.66,33.41],[-114.73,33.41],[-114.7,33.36],[-114.73,33.31],[-114.68,33.27],[-114.68,33.15],[-114.71,33.09],[-114.66,33.03],[-114.65,33.05],[-114.6,33.03],[-114.52,33.03],[-114.46,32.91],[-114.47,32.85],[-114.53,32.79],[-114.53,32.76],[-114.62,32.73],[-114.7,32.75],[-114.72,32.72],[-117.12,32.53],[-117.14,32.62],[-117.17,32.67],[-117.2,32.69],[-117.25,32.67],[-117.25,32.79],[-117.28,32.82],[-117.25,32.87],[-117.28,33.01],[-117.33,33.12],[-117.5,33.33],[-117.59,33.39],[-117.63,33.43],[-117.68,33.46],[-117.72,33.46],[-117.78,33.54],[-117.93,33.61],[-118.09,33.73],[-118.18,33.76],[-118.18,33.72],[-118.26,33.7],[-118.41,33.74],[-118.43,33.77],[-118.39,33.8],[-118.39,33.84],[-118.48,34.0],[-118.54,34.04],[-118.75,34.03],[-118.8,34.0],[-118.85,34.03],[-118.95,34.05],[-119.09,34.1],[-119.13,34.1],[-119.22,34.15],[-119.28,34.27],[-119.39,34.32],[-119.46,34.37],[-119.56,34.41],[-119.67,34.42],[-119.73,34.4],[-119.79,34.42],[-119.87,34.41],[-120.01,34.46],[-120.14,34.47],[-120.47,34.45],[-120.48,34.47],[-120.52,34.53],[-120.58,34.56],[-120.62,34.55],[-120.65,34.58],[-120.6,34.7],[-120.64,34.76],[-120.61,34.86],[-120.67,34.9],[-120.64,35.0],[-120.63,35.12],[-120.7,35.17],[-120.75,35.18],[-120.76,35.16],[-120.86,35.21],[-120.9,35.25],[-120.86,35.36],[-120.87,35.4],[-120.91,35.45],[-121.0,35.46],[-121.1,35.55],[-121.17,35.64],[-121.25,35.66],[-121.31,35.71],[-121.33,35.78],[-121.46,35.89],[-121.5,36.0],[-121.58,36.03],[-121.63,36.11],[-121.72,36.2],[-121.84,36.25],[-121.88,36.29],[-121.94,36.48],[-121.93,36.56],[-121.97,36.57],[-121.94,36.64],[-121.87,36.6],[-121.84,36.63],[-121.82,36.68],[-121.79,36.8],[-121.86,36.93],[-121.91,36.97],[-121.94,36.98],[-121.97,36.95],[-122.11,36.96],[-122.21,37.01],[-122.29,37.1],[-122.34,37.12],[-122.34,37.14],[-122.4,37.2],[-122.42,37.25],[-122.4,37.36],[-122.44,37.44],[-122.45,37.48],[-122.49,37.49],[-122.52,37.52],[-122.52,37.58],[-122.5,37.6],[-122.49,37.67],[-122.52,37.78],[-122.41,37.81],[-122.39,37.79],[-122.36,37.72],[-122.39,37.71],[-122.35,37.62],[-122.36,37.59],[-122.26,37.57],[-122.17,37.5],[-122.14,37.51],[-122.09,37.45],[-122.05,37.46],[-122.07,37.49],[-122.11,37.51],[-122.17,37.68],[-122.25,37.72],[-122.25,37.76],[-122.33,37.78],[-122.3,37.85],[-122.33,37.91],[-122.38,37.91],[-122.43,37.96],[-122.4,37.96],[-122.37,37.98],[-122.37,38.01],[-122.3,38.01],[-122.26,38.04],[-122.3,38.11],[-122.39,38.14],[-122.44,38.12],[-122.49,38.11],[-122.48,38.07],[-122.5,38.03],[-122.45,37.99],[-122.49,37.97],[-122.5,37.93],[-122.44,37.88],[-122.46,37.87],[-122.5,37.89],[-122.48,37.83],[-122.53,37.82],[-122.66,37.9],[-122.7,37.89],[-122.78,37.95],[-122.82,38.0],[-122.88,38.03],[-122.94,38.03],[-123.01,38.0],[-122.95,38.15],[-122.99,38.23],[-122.97,38.25],[-123.03,38.31],[-123.06,38.3],[-123.07,38.36],[-123.13,38.45],[-123.33,38.57],[-123.46,38.72],[-123.65,38.85],[-123.74,38.95],[-123.69,39.02],[-123.69,39.06],[-123.8,39.27],[-123.83,39.36],[-123.81,39.45],[-123.77,39.56],[-123.79,39.66],[-123.84,39.74],[-123.85,39.83],[-123.91,39.86],[-123.93,39.91],[-124.06,40.02],[-124.08,40.03],[-124.08,40.07],[-124.11,40.1],[-124.19,40.13],[-124.36,40.26],[-124.35,40.31],[-124.36,40.37],[-124.41,40.44],[-124.33,40.62],[-124.18,40.84],[-124.14,40.93],[-124.11,41.03],[-124.16,41.06],[-124.16,41.14],[-124.14,41.14],[-124.11,41.23],[-124.06,41.44],[-124.08,41.55],[-124.16,41.74],[-124.2,41.74],[-124.26,41.78],[-124.22,41.85],[-124.2,41.94],[-124.21,42.0]],[[-116.05,49.0],[-104.05,49.0],[-104.04,45.0],[-111.05,45.0],[-111.05,44.47],[-111.12,44.49],[-111.14,44.54],[-111.23,44.59],[-111.22,44.62],[-111.32,44.72],[-111.39,44.76],[-111.41,44.71],[-111.49,44.71],[-111.47,44.68],[-111.53,44.6],[-111.47,44.54],[-111.59,44.56],[-111.62,44.55],[-111.7,44.56],[-111.72,44.54],[-111.82,44.51],[-111.87,44.56],[-111.95,44.56],[-112.0,44.54],[-112.03,44.55],[-112.11,44.52],[-112.14,44.54],[-112.19,44.53],[-112.23,44.56],[-112.29,44.57],[-112.32,44.54],[-112.35,44.54],[-112.36,44.49],[-112.39,44.45],[-112.47,44.48],[-112.5,44.46],[-112.54,44.48],[-112.66,44.49],[-112.72,44.5],[-112.78,44.48],[-112.84,44.42],[-112.81,44.38],[-112.85,44.36],[-112.89,44.4],[-113.0,44.45],[-113.03,44.5],[-113.01,44.53],[-113.08,44.6],[-113.05,44.64],[-113.13,44.77],[-113.25,44.82],[-113.34,44.79],[-113.36,44.82],[-113.46,44.87],[-113.5,44.95],[-113.45,44.96],[-113.44,45.01],[-113.45,45.06],[-113.52,45.09],[-113.51,45.12],[-113.57,45.13],[-113.6,45.19],[-113.69,45.25],[-113.69,45.28],[-113.74,45.33],[-113.73,45.39],[-113.76,45.41],[-113.78,45.46],[-113.76,45.48],[-113.76,45.52],[-113.83,45.52],[-113.81,45.6],[-113.86,45.62],[-113.9,45.62],[-113.9,45.64],[-113.93,45.68],[-113.99,45.7],[-114.02,45.69],[-114.01,45.66],[-114.07,45.63],[-114.13,45.56],[-114.2,45.54],[-114.25,45.55],[-114.26,45.5],[-114.35,45.46],[-114.36,45.49],[-114.41,45.51],[-114.46,45.56],[-114.55,45.56],[-114.54,45.61],[-114.57,45.64],[-114.5,45.67],[-114.5,45.71],[-114.57,45.77],[-114.5,45.85],[-114.41,45.85],[-114.39,45.89],[-114.43,45.94],[-114.41,45.98],[-114.48,46.0],[-114.49,46.05],[-114.46,46.1],[-114.52,46.13],[-114.51,46.17],[-114.45,46.17],[-114.45,46.24],[-114.47,46.27],[-114.43,46.29],[-114.42,46.39],[-114.37,46.44],[-114.4,46.5],[-114.36,46.51],[-114.32,46.61],[-114.33,46.66],[-114.36,46.67],[-114.45,46.65],[-114.47,46.63],[-114.62,46.64],[-114.64,46.67],[-114.62,46.71],[-114.65,46.73],[-114.7,46.74],[-114.71,46.71],[-114.77,46.7],[-114.79,46.71],[-114.77,46.76],[-114.89,46.81],[-114.95,46.86],[-114.93,46.92],[-115.0,46.97],[-115.05,46.97],[-115.07,47.02],[-115.14,47.09],[-115.2,47.14],[-115.24,47.15],[-115.26,47.18],[-115.3,47.19],[-115.29,47.22],[-115.33,47.26],[-115.41,47.26],[-115.53,47.3],[-115.55,47.35],[-115.72,47.42],[-115.76,47.42],[-115.72,47.45],[-115.64,47.46],[-115.63,47.48],[-115.69,47.49],[-115.7,47.53],[-115.74,47.54],[-115.74,47.57],[-115.69,47.6],[-115.73,47.64],[-115.72,47.7],[-115.77,47.72],[-115.8,47.76],[-115.83,47.75],[-115.85,47.83],[-115.91,47.85],[-116.05,47.98],[-116.05,49.0]],[[-123.47,46.27],[-123.43,46.23],[-123.43,46.18],[-123.37,46.15],[-123.28,46.15],[-123.17,46.19],[-123.11,46.19],[-122.9,46.08],[-122.88,46.03],[-122.81,45.96],[-122.81,45.91],[-122.78,45.87],[-122.8,45.81],[-122.76,45.73],[-122.77,45.7],[-122.76,45.66],[-122.64,45.61],[-122.44,45.56],[-122.38,45.58],[-122.33,45.55],[-122.27,45.54],[-122.19,45.58],[-122.1,45.58],[-121.91,45.65],[-121.87,45.69],[-121.81,45.71],[-121.74,45.69],[-121.53,45.73],[-121.4,45.69],[-121.34,45.71],[-121.22,45.67],[-121.18,45.61],[-121.13,45.61],[-121.07,45.65],[-120.94,45.66],[-120.9,45.64],[-120.86,45.67],[-120.69,45.72],[-120.63,45.75],[-120.56,45.74],[-120.48,45.69],[-120.21,45.73],[-120.17,45.76],[-119.97,45.82],[-119.67,45.86],[-119.62,45.91],[-119.57,45.93],[-119.49,45.91],[-119.26,45.94],[-119.13,45.93],[-119.03,45.97],[-118.99,46.0],[-116.92,46.0],[-116.86,45.9],[-116.76,45.82],[-116.7,45.82],[-116.66,45.78],[-116.59,45.78],[-116.54,45.74],[-116.54,45.69],[-116.46,45.6],[-116.55,45.51],[-116.55,45.46],[-116.59,45.44],[-116.68,45.31],[-116.67,45.28],[-116.7,45.24],[-116.73,45.14],[-116.85,45.02],[-116.86,44.98],[-116.83,44.93],[-116.87,44.87],[-116.93,44.81],[-116.93,44.79],[-117.05,44.74],[-117.16,44.52],[-117.22,44.48],[-117.21,44.43],[-117.24,44.4],[-117.19,44.34],[-117.22,44.29],[-117.17,44.26],[-117.1,44.28],[-117.05,44.23],[-116.97,44.24],[-116.97,44.19],[-116.9,44.18],[-116.9,44.15],[-116.93,44.1],[-116.98,44.09],[-116.97,44.05],[-116.93,44.02],[-116.94,43.98],[-116.98,43.92],[-116.98,43.87],[-117.02,43.86],[-117.03,43.81],[-117.03,42.0],[-121.04,41.99],[-123.15,42.01],[-124.21,42.0],[-124.29,42.05],[-124.34,42.09],[-124.37,42.15],[-124.36,42.18],[-124.41,42.25],[-124.4,42.28],[-124.43,42.33],[-124.44,42.44],[-124.39,42.57],[-124.41,42.66],[-124.48,42.73],[-124.51,42.73],[-124.55,42.84],[-124.46,43.0],[-124.44,43.12],[-124.38,43.27],[-124.4,43.31],[-124.31,43.39],[-124.26,43.5],[-124.15,43.91],[-124.12,44.27],[-124.08,44.44],[-124.06,44.66],[-124.06,44.74],[-124.08,44.77],[-123.98,45.15],[-123.96,45.28],[-123.97,45.34],[-123.96,45.43],[-123.98,45.49],[-123.96,45.51],[-123.94,45.66],[-123.94,45.73],[-123.98,45.76],[-123.96,45.84],[-123.97,45.91],[-123.99,45.95],[-123.94,45.98],[-123.93,46.07],[-124.0,46.24],[-123.9,46.17],[-123.85,46.16],[-123.87,46.19],[-123.76,46.21],[-123.72,46.19],[-123.67,46.22],[-123.62,46.22],[-123.55,46.26],[-123.47,46.27]],[[-114.04,41.99],[-111.05,42.0],[-111.05,41.0],[-109.05,41.0],[-109.06,38.28],[-109.04,38.16],[-109.04,37.0],[-114.05,37.0],[-114.04,41.99]],[[-122.52,47.33],[-122.51,47.45],[-122.48,47.51],[-122.43,47.47],[-122.44,47.42],[-122.37,47.39],[-122.44,47.37],[-122.45,47.34],[-122.52,47.33]],[[-122.64,48.53],[-122.65,48.58],[-122.58,48.55],[-122.64,48.53]],[[-122.72,48.73],[-122.7,48.74],[-122.61,48.65],[-122.67,48.68],[-122.72,48.73]],[[-122.74,48.58],[-122.71,48.61],[-122.67,48.57],[-122.72,48.54],[-122.74,48.58]],[[-122.77,48.23],[-122.67,48.35],[-122.67,48.4],[-122.61,48.41],[-122.58,48.4],[-122.58,48.35],[-122.52,48.32],[-122.5,48.3],[-122.56,48.28],[-122.62,48.29],[-122.62,48.27],[-122.67,48.24],[-122.72,48.23],[-122.71,48.21],[-122.63,48.22],[-122.59,48.19],[-122.56,48.11],[-122.57,48.1],[-122.54,48.02],[-122.51,48.04],[-122.53,48.1],[-122.49,48.09],[-122.43,48.05],[-122.38,48.03],[-122.35,47.95],[-122.38,47.9],[-122.43,47.91],[-122.47,47.99],[-122.55,47.97],[-122.54,47.99],[-122.61,48.03],[-122.6,48.11],[-122.62,48.16],[-122.68,48.16],[-122.69,48.18],[-122.77,48.23]],[[-122.98,48.79],[-122.94,48.79],[-122.82,48.74],[-122.92,48.75],[-122.98,48.79]],[[-123.07,48.7],[-123.01,48.72],[-123.0,48.69],[-123.07,48.7]],[[-123.09,49.0],[-123.04,49.0],[-123.02,48.98],[-123.08,48.98],[-123.09,49.0]],[[-123.2,48.6],[-123.18,48.62],[-123.11,48.62],[-123.1,48.6],[-123.05,48.57],[-122.99,48.56],[-123.05,48.62],[-122.92,48.71],[-122.87,48.71],[-122.74,48.66],[-122.81,48.62],[-122.77,48.56],[-122.78,48.51],[-122.82,48.49],[-122.8,48.43],[-122.87,48.42],[-122.93,48.46],[-122.96,48.45],[-123.04,48.46],[-123.15,48.51],[-123.17,48.58],[-123.2,48.6]],[[-123.24,48.69],[-123.17,48.68],[-123.11,48.63],[-123.22,48.67],[-123.24,48.69]],[[-117.03,49.0],[-117.04,46.41],[-117.06,46.37],[-116.99,46.3],[-116.96,46.25],[-116.96,46.2],[-116.92,46.16],[-116.98,46.09],[-116.96,46.08],[-116.92,46.0],[-118.99,46.0],[-119.03,45.97],[-119.13,45.93],[-119.26,45.94],[-119.49,45.91],[-119.57,45.93],[-119.62,45.91],[-119.67,45.86],[-119.97,45.82],[-120.17,45.76],[-120.21,45.73],[-120.48,45.69],[-120.56,45.74],[-120.63,45.75],[-120.69,45.72],[-120.86,45.67],[-120.9,45.64],[-120.94,45.66],[-121.07,45.65],[-121.13,45.61],[-121.18,45.61],[-121.22,45.67],[-121.34,45.71],[-121.46,45.7],[-121.53,45.73],[-121.74,45.69],[-121.81,45.71],[-121.87,45.69],[-121.91,45.65],[-122.1,45.58],[-122.19,45.58],[-122.27,45.54],[-122.33,45.55],[-122.38,45.58],[-122.44,45.56],[-122.64,45.61],[-122.76,45.66],[-122.77,45.7],[-122.76,45.73],[-122.8,45.81],[-122.78,45.87],[-122.81,45.91],[-122.81,45.96],[-122.88,46.03],[-122.9,46.08],[-123.11,46.19],[-123.17,46.19],[-123.28,46.15],[-123.37,46.15],[-123.43,46.18],[-123.43,46.23],[-123.47,46.27],[-123.67,46.27],[-123.68,46.3],[-123.73,46.3],[-123.76,46.27],[-123.81,46.28],[-123.88,46.24],[-123.91,46.25],[-123.98,46.31],[-124.02,46.32],[-124.04,46.28],[-124.08,46.27],[-124.06,46.49],[-124.07,46.63],[-124.02,46.58],[-124.03,46.5],[-124.02,46.38],[-123.95,46.38],[-123.95,46.41],[-123.99,46.44],[-123.99,46.5],[-123.94,46.47],[-123.89,46.54],[-123.96,46.64],[-123.83,46.72],[-123.89,46.75],[-123.92,46.73],[-123.98,46.73],[-123.97,46.71],[-124.02,46.71],[-124.09,46.75],[-124.14,46.91],[-124.11,46.91],[-124.09,46.87],[-124.05,46.89],[-123.86,46.95],[-123.9,46.97],[-124.02,46.99],[-124.03,47.03],[-124.12,47.04],[-124.15,47.02],[-124.12,46.94],[-124.18,46.93],[-124.17,46.96],[-124.18,47.14],[-124.23,47.29],[-124.32,47.36],[-124.37,47.6],[-124.42,47.74],[-124.48,47.77],[-124.49,47.82],[-124.63,47.89],[-124.7,48.07],[-124.69,48.11],[-124.73,48.16],[-124.69,48.21],[-124.66,48.33],[-124.73,48.37],[-124.72,48.39],[-124.65,48.39],[-124.4,48.29],[-124.27,48.25],[-124.25,48.26],[-124.1,48.22],[-124.11,48.2],[-123.98,48.16],[-123.78,48.16],[-123.7,48.17],[-123.59,48.13],[-123.56,48.15],[-123.52,48.14],[-123.44,48.14],[-123.39,48.11],[-123.25,48.12],[-123.13,48.18],[-123.14,48.16],[-123.06,48.12],[-123.04,48.08],[-122.92,48.09],[-122.93,48.06],[-122.88,48.05],[-122.87,48.0],[-122.84,48.0],[-122.83,48.05],[-122.88,48.08],[-122.88,48.11],[-122.83,48.13],[-122.76,48.14],[-122.75,48.12],[-122.8,48.09],[-122.77,48.04],[-122.74,48.05],[-122.73,48.09],[-122.7,48.1],[-122.67,48.02],[-122.72,48.01],[-122.68,47.97],[-122.66,47.91],[-122.61,47.89],[-122.64,47.87],[-122.69,47.87],[-122.69,47.83],[-122.75,47.8],[-122.78,47.7],[-122.83,47.7],[-122.79,47.79],[-122.81,47.81],[-122.88,47.72],[-122.9,47.68],[-122.97,47.62],[-123.11,47.46],[-123.15,47.36],[-123.03,47.35],[-122.91,47.39],[-122.9,47.42],[-123.06,47.37],[-123.12,47.39],[-122.97,47.59],[-122.86,47.65],[-122.75,47.67],[-122.74,47.74],[-122.68,47.8],[-122.57,47.86],[-122.61,47.94],[-122.53,47.91],[-122.48,47.75],[-122.55,47.75],[-122.54,47.71],[-122.5,47.7],[-122.52,47.65],[-122.49,47.63],[-122.49,47.59],[-122.54,47.56],[-122.55,47.52],[-122.49,47.51],[-122.53,47.47],[-122.55,47.39],[-122.54,47.38],[-122.57,47.33],[-122.55,47.29],[-122.6,47.22],[-122.7,47.28],[-122.67,47.37],[-122.73,47.33],[-122.75,47.28],[-122.64,47.21],[-122.68,47.19],[-122.67,47.15],[-122.71,47.13],[-122.77,47.17],[-122.84,47.26],[-122.8,47.29],[-122.8,47.34],[-122.82,47.36],[-122.82,47.32],[-122.86,47.27],[-122.84,47.21],[-122.86,47.17],[-122.81,47.18],[-122.77,47.12],[-122.68,47.1],[-122.64,47.14],[-122.64,47.16],[-122.59,47.18],[-122.53,47.29],[-122.53,47.32],[-122.44,47.27],[-122.41,47.29],[-122.42,47.32],[-122.33,47.35],[-122.33,47.39],[-122.35,47.44],[-122.38,47.45],[-122.36,47.48],[-122.4,47.52],[-122.42,47.58],[-122.34,47.61],[-122.43,47.66],[-122.37,47.73],[-122.39,47.81],[-122.34,47.85],[-122.31,47.95],[-122.23,47.97],[-122.23,48.03],[-122.28,48.05],[-122.36,48.12],[-122.36,48.19],[-122.4,48.23],[-122.45,48.23],[-122.44,48.21],[-122.48,48.19],[-122.44,48.13],[-122.38,48.09],[-122.38,48.06],[-122.47,48.13],[-122.51,48.13],[-122.54,48.18],[-122.53,48.25],[-122.47,48.27],[-122.41,48.25],[-122.37,48.29],[-122.41,48.33],[-122.51,48.36],[-122.55,48.41],[-122.55,48.44],[-122.66,48.41],[-122.68,48.44],[-122.67,48.48],[-122.71,48.46],[-122.7,48.5],[-122.62,48.52],[-122.57,48.51],[-122.54,48.47],[-122.47,48.47],[-122.5,48.57],[-122.44,48.57],[-122.43,48.6],[-122.5,48.66],[-122.52,48.71],[-122.49,48.75],[-122.54,48.78],[-122.6,48.77],[-122.64,48.74],[-122.61,48.7],[-122.67,48.73],[-122.64,48.78],[-122.68,48.8],[-122.71,48.79],[-122.72,48.85],[-122.79,48.89],[-122.75,48.91],[-122.77,48.94],[-122.82,48.96],[-122.76,49.0],[-117.03,49.0]],[[-116.86,45.9],[-116.96,46.08],[-116.98,46.09],[-116.92,46.16],[-116.96,46.2],[-116.96,46.25],[-116.99,46.3],[-117.06,46.37],[-117.04,46.41],[-117.03,49.0],[-116.05,49.0],[-116.05,47.98],[-115.91,47.85],[-115.85,47.83],[-115.83,47.75],[-115.8,47.76],[-115.77,47.72],[-115.72,47.7],[-115.73,47.64],[-115.69,47.6],[-115.74,47.57],[-115.74,47.54],[-115.7,47.53],[-115.69,47.49],[-115.63,47.48],[-115.64,47.46],[-115.72,47.45],[-115.76,47.42],[-115.72,47.42],[-115.55,47.35],[-115.53,47.3],[-115.41,47.26],[-115.33,47.26],[-115.29,47.22],[-115.3,47.19],[-115.26,47.18],[-115.24,47.15],[-115.2,47.14],[-115.14,47.09],[-115.07,47.02],[-115.05,46.97],[-115.0,46.97],[-114.93,46.92],[-114.95,46.86],[-114.89,46.81],[-114.77,46.76],[-114.79,46.71],[-114.77,46.7],[-114.71,46.71],[-114.7,46.74],[-114.65,46.73],[-114.62,46.71],[-114.64,46.67],[-114.62,46.64],[-114.47,46.63],[-114.45,46.65],[-114.36,46.67],[-114.33,46.66],[-114.32,46.61],[-114.36,46.51],[-114.4,46.5],[-114.37,46.44],[-114.42,46.39],[-114.43,46.29],[-114.47,46.27],[-114.45,46.24],[-114.45,46.17],[-114.51,46.17],[-114.52,46.13],[-114.46,46.1],[-114.49,46.05],[-114.48,46.0],[-114.41,45.98],[-114.43,45.94],[-114.39,45.89],[-114.41,45.85],[-114.5,45.85],[-114.57,45.77],[-114.5,45.71],[-114.5,45.67],[-114.57,45.64],[-114.54,45.61],[-114.55,45.56],[-114.46,45.56],[-114.41,45.51],[-114.36,45.49],[-114.35,45.46],[-114.26,45.5],[-114.25,45.55],[-114.2,45.54],[-114.13,45.56],[-114.07,45.63],[-114.01,45.66],[-114.02,45.69],[-113.99,45.7],[-113.93,45.68],[-113.9,45.64],[-113.9,45.62],[-113.86,45.62],[-113.81,45.6],[-113.83,45.52],[-113.76,45.52],[-113.76,45.48],[-113.78,45.46],[-113.76,45.41],[-113.73,45.39],[-113.74,45.33],[-113.69,45.28],[-113.69,45.25],[-113.6,45.19],[-113.57,45.13],[-113.51,45.12],[-113.52,45.09],[-113.45,45.06],[-113.44,45.01],[-113.45,44.96],[-113.5,44.95],[-113.46,44.87],[-113.36,44.82],[-113.34,44.79],[-113.25,44.82],[-113.13,44.77],[-113.05,44.64],[-113.08,44.6],[-113.01,44.53],[-113.03,44.5],[-113.0,44.45],[-112.89,44.4],[-112.85,44.36],[-112.81,44.38],[-112.84,44.42],[-112.78,44.48],[-112.72,44.5],[-112.66,44.49],[-112.54,44.48],[-112.5,44.46],[-112.47,44.48],[-112.39,44.45],[-112.36,44.49],[-112.35,44.54],[-112.32,44.54],[-112.29,44.57],[-112.23,44.56],[-112.19,44.53],[-112.14,44.54],[-112.11,44.52],[-112.03,44.55],[-112.0,44.54],[-111.95,44.56],[-111.87,44.56],[-111.82,44.51],[-111.72,44.54],[-111.7,44.56],[-111.62,44.55],[-111.59,44.56],[-111.47,44.54],[-111.53,44.6],[-111.47,44.68],[-111.49,44.71],[-111.41,44.71],[-111.39,44.76],[-111.32,44.72],[-111.22,44.62],[-111.23,44.59],[-111.14,44.54],[-111.12,44.49],[-111.05,44.47],[-111.05,42.0],[-113.82,41.99],[-114.81,42.0],[-117.03,42.0],[-117.03,43.81],[-117.02,43.86],[-116.98,43.87],[-116.98,43.92],[-116.94,43.98],[-116.93,44.02],[-116.97,44.05],[-116.98,44.09],[-116.93,44.1],[-116.9,44.15],[-116.9,44.18],[-116.97,44.19],[-116.97,44.24],[-117.05,44.23],[-117.1,44.28],[-117.17,44.26],[-117.22,44.29],[-117.19,44.34],[-117.24,44.4],[-117.21,44.43],[-117.22,44.48],[-117.16,44.52],[-117.05,44.74],[-116.93,44.79],[-116.93,44.81],[-116.87,44.87],[-116.83,44.93],[-116.86,44.98],[-116.85,45.02],[-116.73,45.14],[-116.7,45.24],[-116.67,45.28],[-116.68,45.31],[-116.59,45.44],[-116.55,45.46],[-116.55,45.51],[-116.46,45.6],[-116.54,45.69],[-116.54,45.74],[-116.59,45.78],[-116.66,45.78],[-116.7,45.82],[-116.76,45.82],[-116.86,45.9]],[[-120.0,41.99],[-114.04,41.99],[-114.05,36.19],[-114.15,36.02],[-114.24,36.01],[-114.31,36.06],[-114.31,36.08],[-114.37,36.14],[-114.5,36.13],[-114.51,36.15],[-114.57,36.15],[-114.62,36.13],[-114.63,36.14],[-114.67,36.12],[-114.76,36.09],[-114.73,36.02],[-114.74,35.99],[-114.7,35.9],[-114.67,35.88],[-114.7,35.85],[-114.71,35.81],[-114.69,35.76],[-114.71,35.71],[-114.68,35.69],[-114.69,35.65],[-114.66,35.62],[-114.66,35.53],[-114.68,35.5],[-114.67,35.45],[-114.63,35.41],[-114.6,35.35],[-114.57,35.2],[-114.57,35.14],[-114.65,35.1],[-114.61,35.08],[-114.63,35.0],[-116.25,36.28],[-117.38,37.13],[-118.86,38.2],[-120.0,39.0],[-120.0,41.99]]];
+// rough Canada land for when map tiles can't load (preview); tiles draw the real thing
+const CANADA=[[-123.3,49],[-104,49],[-104,58],[-131,58],[-130.4,55.5],[-129.5,54.2],[-128.2,52.6],[-127.6,51.4],[-126.2,50.6],[-125,50],[-123.9,49.4]];
+const LON0=-130,LON1=-101,LAT0=38.5,LAT1=58.5;
+let LM=null;
+const mercY=lat=>Math.log(Math.tan(Math.PI/4+lat*Math.PI/360));
+const latOfY=y=>(2*Math.atan(Math.exp(y))-Math.PI/2)*180/Math.PI;
+function idw(lon,lat,i){let s=0,ws=0,near=1e9;const c=Math.cos(lat*Math.PI/180);
+  for(const a of AREAS){const v=W[a.id];if(!v)continue;const d2=((a.lon-lon)*c)**2+(a.lat-lat)**2;near=Math.min(near,d2);const w=1/((d2+.05)**2);s+=w*v[i];ws+=w}
+  return [ws?s/ws:0,Math.sqrt(near)*111]}
+function heatImage(i,thr){
+  const cw=260,ch=300,cv=document.createElement('canvas');cv.width=cw;cv.height=ch;const g=cv.getContext('2d'),im=g.createImageData(cw,ch);
+  const y0=mercY(LAT1),y1=mercY(LAT0);
+  for(let r=0;r<ch;r++){const lat=latOfY(y0+(y1-y0)*(r+.5)/ch);
+    for(let c=0;c<cw;c++){const lon=LON0+(LON1-LON0)*(c+.5)/cw,[v,km]=idw(lon,lat,i),k=(r*cw+c)*4;
+      const fade=clamp((380-km)/160,0,1),x=v-thr;let a=0,R=0,G=0,B=0;
+      if(x>-3){const t=clamp((x+3)/18,0,1);R=200-t*150;G=228-t*110;B=255-t*40;a=(x<0?.2*(x+3)/3:.3+.3*t)*fade}
+      im.data[k]=R;im.data[k+1]=G;im.data[k+2]=B;im.data[k+3]=a*255}}
+  g.putImageData(im,0,0);return cv.toDataURL()}
+function freezeLine(i,thr){const S=.25,nx=Math.round((LON1-LON0)/S),ny=Math.round((LAT1-LAT0)/S),G=[];
+  for(let y=0;y<=ny;y++){G.push([]);for(let x=0;x<=nx;x++){const[v,km]=idw(LON0+x*S,LAT0+y*S,i);G[y].push(km>380?NaN:v)}}
+  const P=(x,y)=>[LAT0+y*S,LON0+x*S],out=[];
+  for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){const a=G[y][x],b=G[y][x+1],c=G[y+1][x+1],d=G[y+1][x];if([a,b,c,d].some(isNaN))continue;
+    const e=[],t=(p,q)=>(thr-p)/(q-p);
+    if((a>thr)!==(b>thr))e.push(P(x+t(a,b),y));if((b>thr)!==(c>thr))e.push(P(x+1,y+t(b,c)));
+    if((d>thr)!==(c>thr))e.push(P(x+t(d,c),y+1));if((a>thr)!==(d>thr))e.push(P(x,y+t(a,d)));
+    for(let k=0;k+1<e.length;k+=2)out.push([e[k],e[k+1]])}
+  return out}
+const _unused=0;
+const short=n=>n.replace(/ \(.*\)/,'').replace(' / ','/');
+function initMap(){
+  if(!window.L){$('lmap').innerHTML='<p style="padding:16px">The map couldn\'t load. The forecast below still works.</p>';return}
+  const m=L.map('lmap',{zoomSnap:.25,minZoom:4,maxZoom:14,worldCopyJump:false,attributionControl:true});
+  const home=[[41.9,-124.7],[49.6,-104.2]];m.fitBounds(home);
+  const usgs=s=>'https://basemap.nationalmap.gov/arcgis/rest/services/'+s+'/MapServer/tile/{z}/{y}/{x}';
+  const esri=s=>'https://server.arcgisonline.com/ArcGIS/rest/services/'+s+'/MapServer/tile/{z}/{y}/{x}';
+  const places=()=>L.tileLayer(esri('Reference/World_Boundaries_and_Places'),{maxZoom:19,opacity:.9});
+  const roads=()=>L.tileLayer(esri('Reference/World_Transportation'),{maxZoom:19,opacity:.55});
+  // Satellite (default): Esri World Imagery covers the US and Canada down to about 1 m; USGS NAIP is 1 m aerial
+  // imagery for the US only. Both get place names and roads on top.
+  const satImg=L.tileLayer(esri('World_Imagery'),{maxZoom:19,attribution:'Imagery: Esri, Maxar, Earthstar Geographics, USDA, USGS'});
+  const sat=L.layerGroup([satImg,roads(),places()]);
+  const naip=L.layerGroup([L.tileLayer(usgs('USGSImageryOnly'),{maxNativeZoom:16,maxZoom:19,attribution:'Imagery: USGS The National Map (USDA NAIP)'}),roads(),places()]);
+  const topo=L.tileLayer(esri('World_Topo_Map'),{maxZoom:19,attribution:'Topo: Esri, USGS, NOAA'});
+  const hydro=L.tileLayer(usgs('USGSHydroCached'),{maxNativeZoom:16,maxZoom:19,opacity:.9,className:'hydro',attribution:'Water: USGS NHD'});
+  const springs=L.layerGroup(),gauges=L.layerGroup(),radar=L.layerGroup();
+  sat.addTo(m);hydro.addTo(m);
+  L.control.layers({'Satellite':sat,'Satellite, USGS 1 m (US only)':naip,'Topo':topo},{'Doppler radar, last 24 h (NEXRAD)':radar,'Streams and lakes (USGS)':hydro,'Springs and seeps (USGS)':springs,'Stream gauges (USGS)':gauges},{position:'topright'}).addTo(m);
+  m.on('baselayerchange',e=>$('lmap').classList.toggle('topo',e.name==='Topo'));
+  m.createPane('radar').style.zIndex=380;m.createPane('land').style.zIndex=250;m.createPane('heat').style.zIndex=350;m.createPane('line').style.zIndex=420;m.createPane('wet').style.zIndex=440;
+  const land=L.layerGroup([L.polygon(CANADA.map(([x,y])=>[y,x]),{pane:'land',stroke:false,fill:false,interactive:false}),
+    ...STATES.map(r=>L.polygon(r.map(([x,y])=>[y,x]),{pane:'land',color:'#40524e',weight:1.2,opacity:.7,fill:false,interactive:false}))]).addTo(m);
+  let errs=0;satImg.on('tileerror',()=>{if(++errs===4){$('lmap').classList.add('notiles');land.eachLayer(l=>l.setStyle({fill:true,fillColor:'#e6dfca',fillOpacity:1}))}});
+  const heat=L.imageOverlay('data:,',[[LAT0,LON0],[LAT1,LON1]],{pane:'heat',opacity:1,interactive:false}).addTo(m);
+  const halo=L.polyline([],{pane:'line',color:'#ffd2b3',weight:9,opacity:.35,interactive:false,className:'fzhalo'}).addTo(m);
+  const line=L.polyline([],{pane:'line',color:'#ff6a13',weight:4,interactive:false,className:'fzline'}).addTo(m);
+  const mk={};
+  for(const a of AREAS){
+    if(a.src){mk[a.id]=L.marker([a.lat,a.lon],{icon:L.divIcon({className:'srcmk',html:'<i></i>',iconSize:[14,14]}),keyboard:false}).bindTooltip(a.n+', '+a.st+' (upstream)',{direction:'top'}).addTo(m);continue}
+    const c=L.circleMarker([a.lat,a.lon],{radius:9,weight:2.5,color:'#fff',fillOpacity:1,className:'amk'}).addTo(m);
+    c.bindTooltip(short(a.n),{permanent:true,direction:'right',offset:[10,0],className:'mklab'});
+    c.on('click',()=>window.__pick&&window.__pick(a.id));mk[a.id]=c}
+  const Reset=L.Control.extend({onAdd(){const b=L.DomUtil.create('button','mapbtn');b.type='button';b.textContent='Reset view';
+    L.DomEvent.on(b,'click',e=>{L.DomEvent.stop(e);m.fitBounds(home)});return b}});
+  new Reset({position:'topleft'}).addTo(m);
+  const box=$('map');
+  if(box.requestFullscreen){const FS=L.Control.extend({onAdd(){const b=L.DomUtil.create('button','mapbtn');b.type='button';b.textContent='Full screen';
+    L.DomEvent.on(b,'click',e=>{L.DomEvent.stop(e);(document.fullscreenElement?document.exitFullscreen():box.requestFullscreen()).catch(()=>{})});
+    document.addEventListener('fullscreenchange',()=>{b.textContent=document.fullscreenElement?'Exit full screen':'Full screen';setTimeout(()=>m.invalidateSize(),120)});return b}});
+    new FS({position:'topleft'}).addTo(m)}
+  const labels=()=>$('lmap').classList.toggle('few',m.getZoom()<6.25);m.on('zoomend',labels);labels();
+  // ---- Doppler radar: NEXRAD base reflectivity, hourly frames for the last 24 hours (Iowa Environmental Mesonet)
+  const RF=[],rbar=$('rbar');let rk=24,rtimer=null;
+  const base=new Date(Date.now()-10*6e4);base.setUTCMinutes(base.getUTCMinutes()-base.getUTCMinutes()%5,0,0);
+  const frameTime=k=>new Date(base.getTime()-(24-k)*36e5);
+  const frame=k=>RF[k]||(RF[k]=L.tileLayer.wms('https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q-t.cgi?',{layers:'nexrad-n0q-wmst',format:'image/png',transparent:true,time:frameTime(k).toISOString().slice(0,19)+'Z',opacity:0,pane:'radar',attribution:'Radar: NOAA NEXRAD via Iowa Environmental Mesonet'}));
+  const showR=k=>{rk=k;for(let j=Math.max(0,k-2);j<=Math.min(24,k+2);j++){const f=frame(j);if(!radar.hasLayer(f))radar.addLayer(f)}
+    RF.forEach((f,j)=>f&&f.setOpacity(j===k?.75:0));const t=frameTime(k),h=24-k;
+    $('rlab').textContent=t.toLocaleString([], {weekday:'short',hour:'numeric',minute:'2-digit'})+(h?' · '+h+' h ago':' · latest');$('rsl').value=k};
+  const stopR=()=>{clearInterval(rtimer);rtimer=null;$('rplay').textContent='▶'};
+  m.on('overlayadd',e=>{if(e.layer===radar){rbar.hidden=false;showR(24)}});
+  m.on('overlayremove',e=>{if(e.layer===radar){rbar.hidden=true;stopR();radar.clearLayers()}});
+  $('rsl').oninput=e=>{stopR();showR(+e.target.value)};
+  $('rplay').onclick=()=>{if(rtimer){stopR();return}$('rplay').textContent='❚❚';if(rk>=24)rk=-1;rtimer=setInterval(()=>{const n=rk+1>24?0:rk+1;showR(n)},700)};
+  L.DomEvent.disableClickPropagation(rbar);L.DomEvent.disableScrollPropagation(rbar);
+  const wetVis=()=>{const z=m.getZoom();for(const [g,min] of [[springs,8],[gauges,7]]){const want=z>=min;if(want&&!g._auto){g._auto=1;if(!m.hasLayer(g))m.addLayer(g)}if(!want&&g._auto){g._auto=0;m.removeLayer(g)}}};
+  m.on('zoomend',wetVis);
+  LM={m,heat,halo,line,mk,springs,gauges,wetVis};drawWet();
+}
+function drawWet(){if(!LM)return;LM.springs.clearLayers();LM.gauges.clearLayers();
+  const W2=WETDATA?.areas||{};
+  for(const [id,v] of Object.entries(W2))for(const s of v.springs||[])L.circleMarker([s.lat,s.lon],{pane:'wet',radius:4,weight:1.5,color:'#fff',fillColor:'#1d74c9',fillOpacity:1}).bindTooltip((s.n||'Spring or seep')+' (USGS)').addTo(LM.springs);
+  const GA=DATA.feeds?.water?.areas||{},seen=new Set();
+  for(const list of Object.values(GA))for(const g of list){if(seen.has(g.id))continue;seen.add(g.id);
+    L.marker([g.lat,g.lon],{pane:'wet',icon:L.divIcon({className:'gmk',iconSize:[12,12]})}).bindTooltip(esc(g.n)+(g.wt!=null?' · water '+Math.round(g.wt*9/5+32)+'°F':'')+(g.q!=null?' · '+Math.round(g.q).toLocaleString()+' cfs':'')).addTo(LM.gauges)}
+  LM.wetVis()}
+function drawMap(){if(!LM)return;const thr=SP[sp].thr,i=day;
+  LM.heat.setUrl(heatImage(i,thr));const seg=freezeLine(i,thr);LM.halo.setLatLngs(seg);LM.line.setLatLngs(seg);
+  for(const a of AREAS){const m=LM.mk[a.id];if(!m)continue;
+    if(a.src){const el=m.getElement();if(el)el.classList.toggle('past',(W[a.id]?.[i]??0)>thr);continue}
+    const p=pressure(a.id,i),on=a.id===sel;if(!p)continue;
+    m.setStyle({fillColor:{Push:'#ff6a13',Building:'#e8b04a',Quiet:'#9db3ad','Lock-up':'#6fa8dc','Moving water':'#2f97a8'}[p.st]||'#999',radius:on?13:9,weight:on?4:2.5,color:on?'#ff6a13':'#fff'});
+    const t=m.getTooltip();if(t){t.setContent((on?'<b>':'')+esc(short(a.n))+' · '+(p.source?Math.round(p.wsi):p.score)+(on?'</b>':''));const el=t.getElement();if(el)el.classList.toggle('sel',on)}
+    if(on)m.bringToFront()}}
+
+/* ---------- panel ---------- */
+function drawPanel(){
+  const a=BY[sel],i=day,p=pressure(sel,i),r=DATA.areas[sel],thr=SP[sp].thr;
+  $('areaSel').value=sel;
+  const favs=store.get('gp_fly_fav',[]);$('star').classList.toggle('on',favs.includes(sel));$('star').textContent=favs.includes(sel)?'★':'☆';
+  $('star').setAttribute('aria-label',favs.includes(sel)?'Remove from my areas':'Save to my areas');
+  $('alertSel').value=String(store.get('gp_fly_alert',{})[sel]||0);
+  if(!p){$('gN').textContent='–';return}
+  if(p.source){$('gN').textContent=Math.round(p.wsi);$('gS').textContent=p.wsi>thr?'Pushing birds out':'Holding birds';$('gS').style.color='';$('gD').textContent='Staging area. Number is its severity index; birds leave once it passes '+thr+'.';$('gM').style.width=clamp(p.wsi/(thr*2),0,1)*100+'%';$('gM').style.background='var(--lock)'}
+  else{$('gN').textContent=p.score;$('gS').textContent=p.st;$('gS').style.color=COL[p.st];$('gD').textContent='Migration pressure · '+rel(i)+(i>DATA.today?' (forecast)':i<DATA.today?' (observed)':'');$('gM').style.width=p.score+'%';$('gM').style.background=COL[p.st]}
+  let s='';for(let j=Math.max(0,DATA.today-7);j<Math.min(DATA.n,DATA.today+10);j++){const q=pressure(sel,j),v=q.source?clamp(q.wsi/(thr*2),0,1)*100:q.score,c=q.source?'var(--lock)':COL[q.st];const d=dateOf(j);
+    s+=`<button data-d="${j}" class="${j===i?'cur':''} ${j===DATA.today?'td':''}" aria-label="${rel(j)} ${q.source?'':q.score}"><b style="height:${Math.max(3,v*.7)}px;background:${c}"></b><span>${j===DATA.today?'Now':WK[d.getDay()][0]}<br>${d.getDate()}</span></button>`}
+  $('strip').innerHTML=s;
+  if(!p.source){const nx=[];for(let j=DATA.today;j<Math.min(DATA.n,DATA.today+8);j++)nx.push([j,pressure(sel,j)]);
+    const top=nx.filter(x=>x[1].score>=35&&x[1].st!=='Lock-up').sort((x,y)=>y[1].score-x[1].score).slice(0,3).sort((x,y)=>x[0]-y[0]);
+    $('best').innerHTML=top.length?'<span class="small muted" style="align-self:center">Best days:</span>'+top.map(([j,q])=>`<button data-d="${j}">${rel(j)}<b style="color:${COL[q.st]}">${q.score}</b></button>`).join(''):'<span class="small muted">No good push days in the next week.</span>'}
+  else $('best').innerHTML='';
+  $('peek').innerHTML=`<div class="n" style="color:${p.source?'var(--lock)':COL[p.st]}">${p.source?Math.round(p.wsi):p.score}</div><div class="t"><b>${esc(a.n)}</b><span class="small muted">${p.source?(p.wsi>thr?'Pushing birds out':'Holding birds'):p.st+' · '+rel(i)}</span></div><button class="btn" id="peekGo" type="button">Details</button>`;
+  let fr=0;for(let j=i;j>=0&&r.t[j]<=32;j--)fr++;
+  const ic=ICE[sel];if(ic){const CH={Open:'var(--quiet)','Skim ice':'var(--build)',Frozen:'var(--lock)',Icing:'var(--build)','Shelf ice':'var(--build)'};
+    const chip=t=>`<b class="chip" style="background:${CH[t]}">${t}</b>`;
+    const nxt=(f)=>{for(let j=i+1;j<DATA.n;j++)if(f(j))return j;return null};
+    const rows=WATER.map(w=>{const h=ic[w.k][i],st=iceSt(h);let note;
+      if(st==='Frozen'){const o=nxt(j=>ic[w.k][j]<=0);note=o!==null?'Opens about '+rel(o):'Stays frozen through the forecast'}
+      else{const f=nxt(j=>ic[w.k][j]>=2.5);note=f!==null?'Locks up about '+rel(f):'Stays open through the forecast'}
+      const nm=w.k==='lake'&&a.lk?a.lk.n:w.k==='res'&&a.rs?a.rs.n:w.n,dd=(w.k==='lake'&&a.lk?.d)||(w.k==='res'&&a.rs?.d)||w.d;
+      return `<div><b>${esc(nm)}</b>${chip(st)}<span>${note} · ${nm===w.n?'typically ':''}about ${Math.round(dd*3.28/5)*5||'1–2'} ft deep</span></div>`});
+    rows.push(`<div><b>${a.cr?esc(a.cr):'Creeks'}</b>${chip(ic.creek[i])}<span>${a.crsf?'Moving and spring-fed: stays open after the big water freezes':ic.creek[i]==='Open'?'Current keeps them open until a hard cold snap':'Edges freezing; riffles and spring-fed stretches stay open longest'}</span></div>`);
+    if(a.riv)rows.push(`<div><b>${esc(a.riv)}</b>${chip(ic.river[i])}<span>Big moving water: open backwaters and eddies hold birds when everything else is frozen</span></div>`);
+    rows.push(`<div><b>${a.spr?esc(a.spr):'Springs and spring creeks'}</b>${chip('Open')}<span>${a.spr?'Spring creek: ':''}groundwater stays above freezing all winter</span></div>`);
+    const GG=(DATA.feeds?.water?.areas?.[sel]||[]).filter(g=>g.wt!=null||g.q!=null);
+    if(GG.length)rows.push(`<div><b>Stream gauges (USGS, live)</b><span>${GG.slice(0,4).map(g=>esc(g.n.replace(/\b(NR|NEAR)\b.*$/i,'').trim())+': '+(g.wt!=null?Math.round(g.wt*9/5+32)+'°F water':'')+(g.wt!=null&&g.q!=null?', ':'')+(g.q!=null?Math.round(g.q).toLocaleString()+' cfs':'')).join(' · ')}</span></div>`);
+    const WA=WETDATA?.areas?.[sel];
+    if(WA)rows.push(`<div><b>${WA.spring_count} springs and seeps mapped nearby</b>${chip('Open')}<span>${WA.named_springs.length?'Named: '+WA.named_springs.slice(0,6).map(esc).join(', ')+'. ':''}USGS hydrography within 25 miles. Zoom in on the map to see them.</span></div>`);
+    $('water').innerHTML=rows.join('')+(p.still<.35?`<p><b>Hunt moving water.</b> With ${a.lk?esc(a.lk.n)+' and the ponds':'ponds'} frozen, birds pile into ${a.spr?esc(a.spr)+', ':''}${a.cr?esc(a.cr)+', ':''}${a.riv?esc(a.riv)+' backwaters, ':''}${a.spr?'and other ':''}springs and spring creeks pooled behind beaver dams or culverts.</p>`:'')+'<p class="small muted">Estimated from the weather. Never use this to judge whether ice is safe to walk on.</p>'}
+  const dir=['N','NE','E','SE','S','SW','W','NW'][Math.round(r.wd[i]/45)%8];
+  const lohi=r.tmin&&r.tmax?Math.round(r.tmin[i])+'° / '+Math.round(r.tmax[i])+'°':Math.round(r.t[i])+'°';
+  const pt=r.pr&&i>0?r.pr[i]-r.pr[i-1]:0;
+  $('facts').innerHTML=[[lohi,r.tmin?'Low / high':'Mean temp'],[r.sn[i].toFixed(1)+'″','Snow depth'],[fr,'Days frozen'],[dir+' '+r.ws[i],'Wind mph'+(r.pr?(pt<=-4?' · pressure falling':pt>=4?' · pressure rising':''):'')]].map(([b,t])=>`<div><b>${b}</b><span>${t}</span></div>`).join('');
+  const nmod=r.nm?.[i],srcs=(nmod?nmod+' forecast models':'Forecast models')+(r.nws&&i<=DATA.today+7?' + NWS official forecast':'');
+  const sdv=r.sd?.[i];$('conf').textContent=i<DATA.today?(r.obs?.[i]&&r.station?'Measured at '+r.station.n+' ('+r.station.id+').':'Modeled past weather (no station reading).'):srcs+'. '+(sdv==null?'':sdv<=2?'Forecast models agree (within ±'+Math.max(1,Math.round(sdv))+'°).':sdv<=5?'Models differ by about ±'+Math.round(sdv)+'°: fairly confident.':'Models disagree by ±'+Math.round(sdv)+'°: low confidence this far out.');
+  const AL=DATA.feeds?.alerts?.areas?.[sel]||[];$('alerts').innerHTML=AL.slice(0,3).map(x=>`<div class="alert"><b>${esc(x.ev)}</b>${x.end?' until '+esc(new Date(x.end).toLocaleString([], {weekday:'short',hour:'numeric'})):''}</div>`).join('');
+  const BD=DATA.feeds?.birds?.areas?.[sel];
+  $('birds').innerHTML=BD?`<div class="bird"><div><b>${BD.dabblers.toLocaleString()}</b><span>Dabblers</span></div><div><b>${BD.geese.toLocaleString()}</b><span>Geese and swans</span></div><div><b>${BD.divers.toLocaleString()}</b><span>Divers</span></div></div><ul class="splist">${BD.species.slice(0,6).map(x=>`<li>${esc(x.n)}${x.c?': '+x.c.toLocaleString():''}${x.loc?' <span class="muted">· '+esc(x.loc)+'</span>':''}</li>`).join('')}</ul><p class="small muted">Latest count of each species within about 30 miles, past 7 days. Source: eBird.</p>`
+    :`<p class="small muted">${DATA.live?'eBird sightings switch on once the eBird key is added.':'Live eBird sightings show here on the site.'}</p>`;
+  const why=[];
+  if(p.source)why.push(p.wsi>thr?`Severity ${p.wsi.toFixed(0)} is past the ${thr} threshold, so birds here are being pushed south.`:`Severity ${p.wsi.toFixed(0)} is under ${thr}: open water and feed are holding birds.`);
+  else{
+    const top=p.ups.filter(x=>x.push>.05&&x.left>.25).sort((x,y)=>y.push*y.w-x.push*x.w).slice(0,3);
+    if(top.length)top.forEach(x=>why.push(`${x.u.n} is at severity ${x.wsi.toFixed(0)}${x.d3>3?', up '+x.d3.toFixed(0)+' in 3 days':''}, with about ${Math.round(x.left*100)}% of its birds still there.`));
+    else why.push('Upstream areas are either still mild or already emptied out, so few new birds are being pushed your way.');
+    const emptied=p.ups.filter(x=>x.wsi>thr&&x.left<.3).length;if(emptied)why.push(`${emptied} upstream area${emptied>1?'s have':' has'} been frozen long enough that most birds are gone.`);
+    if(p.nc>.4)why.push('North wind behind the front helps birds ride south.');
+    if(p.still<.35)why.push(p.st==='Lock-up'?'Ponds, lakes and creeks are all frozen. Most birds will leave; any that stay will be on the few open holes.':'Still water is mostly frozen. Birds will stack up on moving water: creeks, spring creeks, springs and river backwaters.');
+    const nx=[];for(let j=DATA.today;j<Math.min(DATA.n,DATA.today+8);j++)nx.push([j,pressure(sel,j).score]);const pk=nx.sort((x,y)=>y[1]-x[1])[0];
+    if(pk&&pk[1]>=35)why.push(`Best day in the next week: ${rel(pk[0])}, score ${pk[1]}.`);
+  }
+  $('why').innerHTML=why.map(w=>`<li>${esc(w)}</li>`).join('');
+  const ups=upDetail(sel,i).sort((x,y)=>y.w-x.w);
+  $('upH').textContent=ups.length?'Where '+a.n+' birds come from':a.n+' is a staging area';
+  $('upT').innerHTML=ups.length?ups.map(x=>{const st=x.wsi>thr?(x.left>.3?'Pushing':'Emptied'):'Holding';const c=st==='Pushing'?'var(--push)':st==='Emptied'?'var(--lock)':'var(--quiet)';
+    const tr=x.d3>3?'getting colder':x.d3<-3?'warming':'steady';
+    return `<div><div><b>${esc(x.u.n)}</b><span>${st==='Holding'?'Open water, birds staying':st==='Pushing'?Math.round(x.left*100)+'% of birds still there · '+tr:'Mostly emptied'}</span></div><div class="bar"><i style="width:${clamp(x.wsi/(thr*3),0.02,1)*100}%;background:${c}"></i><u></u></div><span class="chip" style="background:${c}">${st}</span></div>`}).join(''):`<div><div>Nothing in this tool sits north of here yet. Its birds come from the boreal forest and arctic.</div></div>`;
+  drawRank();drawHist();
+}
+function drawHist(){const a=BY[sel],el=$('hist');if(!el)return;const H=HIST?.areas?.[sel];const out=[];
+  const t0=dateOf(DATA.today),y0=t0.getMonth()>=9?t0.getFullYear():t0.getFullYear()-1;
+  const sept=off=>{const d=new Date(y0,9,1);d.setDate(d.getDate()+off);return MO[d.getMonth()]+' '+d.getDate()};
+  if(H&&H.n_seasons){const M=H.median;
+    out.push(`<p>Over the last ${H.n_seasons} seasons here, ${M.marsh!=null?`ponds and marshes usually locked up around <b>${sept(M.marsh)}</b>`:'ponds rarely froze hard'}${M.first_push!=null?`, and the first big push usually came around <b>${sept(M.first_push)}</b>`:''}.${M.froze_share!=null?` Ponds froze hard in ${Math.round(M.froze_share*H.n_seasons)} of ${H.n_seasons} seasons`+(M.frozen?`, for about ${M.frozen} days through January.`:'.'):''}</p>`);
+    const ic=ICE[sel];if(ic){let first=null;for(let j=0;j<=DATA.today;j++)if(ic.marsh[j]>=2.5){first=j;break}
+      out.push(`<p class="small">${first!=null?'This season: ponds first locked up '+rel(first)+'.':'This season: ponds haven\'t locked up yet'+(M.marsh!=null?' (normally by '+sept(M.marsh)+').':'.')}</p>`)}
+    const wk=H.push_weeks,mx=Math.max(1,...wk),nowWk=Math.floor((t0-new Date(y0,9,1))/864e5/7);
+    if(wk.some(v=>v>0))out.push(`<div class="wk" role="img" aria-label="Push days by week, past seasons">${wk.map((v,k)=>`<i class="${k===nowWk?'now':''}" style="height:${Math.max(3,v/mx*100)}%" title="${v} push days"></i>`).join('')}</div><div class="wkl"><span>Oct</span><span>Nov</span><span>Dec</span><span>Jan</span></div><p class="small muted">Days with a push (score 60+) in each week, Oct through Jan, all past seasons. The outlined bar is this week.</p>`)}
+  const C=a.co&&HARV?.counties?.[a.co];
+  if(C?.duck){const ys=Object.keys(C.duck).sort().slice(-12),v=ys.map(y=>C.duck[y][0]||0),mx=Math.max(1,...v),ly=ys[ys.length-1],[h,hu,dd]=C.duck[ly],g=C.goose?.[ly]?.[0];
+    const rank=Object.values(HARV.counties).map(c=>c.duck?.[ly]?.[0]||0).sort((x,y)=>y-x).indexOf(h)+1;
+    out.push(`<p><b>${esc(a.co)} County harvest, ${ly}:</b> ${h.toLocaleString()} ducks${g!=null?' and '+g.toLocaleString()+' geese':''}${hu?' by '+hu.toLocaleString()+' hunters':''}${dd?' · '+(h/dd).toFixed(1)+' ducks per hunter-day':''}${rank?' · #'+rank+' in Washington for ducks':''}.</p>
+    <div class="hv">${ys.map((y,k)=>`<div><i style="height:${Math.max(3,v[k]/mx*100)}%" title="${y}: ${v[k].toLocaleString()} ducks"></i><span>'${y.slice(2)}</span></div>`).join('')}</div><p class="small muted">Ducks taken in ${esc(a.co)} County each season. Source: WDFW harvest reports.</p>`)}
+  el.innerHTML=out.length?out.join(''):`<p class="small muted">${DATA.live?'Past-season data is still being built.':'Past seasons and county harvest show on the live site.'}</p>`}
+function drawRank(){
+  const stF=$('stF').value,i=day,home=BY[store.get('gp_fly_home','wa_basin')]||BY.wa_basin;
+  const L=HUNT.filter(a=>!stF||a.st===stF).map(a=>({a,p:pressure(a.id,i)})).filter(x=>x.p).sort((x,y)=>y.p.score-x.p.score);
+  $('rankH').textContent='Best spots · '+rel(i);
+  const all=$('rankMore').dataset.all==='1',shown=all?L:L.slice(0,8);
+  $('rankMore').textContent=all?'Show top 8':'Show all '+L.length+' areas';$('rankMore').hidden=L.length<=8;
+  $('rank').innerHTML=shown.map((x,k)=>{const mi=Math.round(km(home,x.a)*.621);return `<button data-id="${x.a.id}" class="${x.a.id===sel?'on':''}"><span class="muted">${k+1}</span><span class="nm"><b>${esc(x.a.n)}</b><span>${x.a.st} · ${x.a.id===home.id?'home':mi+' mi'} · ${x.p.st}</span></span><span class="bar"><i style="width:${Math.max(2,x.p.score)}%;background:${COL[x.p.st]}"></i></span><span class="sc">${x.p.score}</span></button>`}).join('');
+}
+function drawHero(){
+  const id=sel,a=BY[id];let pk=null;
+  for(let j=DATA.today;j<Math.min(DATA.n,DATA.today+8);j++){const q=pressure(id,j);if(!q||q.source)break;if(!pk||q.score>pk.s)pk={j,s:q.score,st:q.st}}
+  const now=pressure(id,DATA.today);
+  if(!now){$('finding').textContent='No weather for this area yet';return}
+  if(now.source){$('finding').textContent=`${a.n}: ${now.wsi>SP[sp].thr?'birds being pushed out':'still holding birds'}`;$('findSub').textContent='Pick a hunting area farther south to see the push coming its way.';return}
+  let lock=null;for(let j=DATA.today;j<Math.min(DATA.n,DATA.today+8);j++)if(ICE[id]&&ICE[id].still[j]<.35){lock=j;break}
+  $('finding').textContent=pk&&pk.s>=60?`${a.n}: push coming ${rel(pk.j)}`:pk&&pk.s>=35?`${a.n}: pressure building toward ${rel(pk.j)}`:`${a.n}: quiet week, upstream still mild`;
+  $('findSub').textContent=`${SP[sp].n}. Today ${now.score}`+(pk&&pk.s>=35&&pk.j!==DATA.today?`, peaking at ${pk.s} ${rel(pk.j)}.`:pk&&pk.s>=35?'.':', no push in the next week.')+(lock!==null?(lock===DATA.today?' Still water is locked up: hunt moving water.':` Ponds lock up ${rel(lock)}: then hunt moving water.`):'');
+}
+function drawDay(){const i=day;$('daySl').value=i;$('dayLab').textContent=rel(i)+(i>DATA.today?' · forecast':i<DATA.today?' · observed':'')}
+function render(){wsiAll();iceAll();drawDay();drawMap();drawPanel();drawHero();$('thrLab').textContent=SP[sp].thr}
+
+/* ---------- my areas ---------- */
+function drawFavs(){
+  const favs=store.get('gp_fly_fav',[]),al=store.get('gp_fly_alert',{});
+  if(!favs.length){$('favs').innerHTML='<div class="empty">No saved areas yet. Open an area on the map and tap ☆ to save it.</div>';return}
+  $('favs').innerHTML='<div class="cards">'+favs.filter(id=>BY[id]&&!BY[id].src).map(id=>{
+    const a=BY[id],p=pressure(id,DATA.today);let pk={j:DATA.today,s:p.score};
+    for(let j=DATA.today;j<Math.min(DATA.n,DATA.today+8);j++){const q=pressure(id,j).score;if(q>pk.s)pk={j,s:q}}
+    const th=al[id]||0;let fire=null;if(th)for(let j=DATA.today;j<Math.min(DATA.n,DATA.today+8);j++)if(pressure(id,j).score>=th){fire=j;break}
+    return `<div class="card"><h3>${esc(a.n)}, ${a.st}</h3><div class="big" style="color:${p.source?'var(--lock)':COL[p.st]}">${p.source?Math.round(p.wsi):p.score}</div><div>${p.source?'Severity index (staging area)':p.st+' today'}</div><div class="small muted">Best day this week: ${rel(pk.j)} (${pk.s})</div><div class="small">${th?(fire!==null?`<b style="color:var(--blaze)">Alert ${th}+ fires ${rel(fire)}</b>`:`Alert at ${th}: not expected this week`):'No alert set'}</div><button class="btn" data-open="${id}">Open on map</button></div>`}).join('')+'</div>';
+}
+
+/* ---------- reports ---------- */
+const areaOpts=HUNT.map(a=>`<option value="${a.id}">${esc(a.n)}, ${a.st}</option>`).join('');
+function drawReports(){
+  const R=store.get('gp_fly_reports',[]),f=$('rFilter').value;
+  const L=R.filter(r=>!f||r.area===f).sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts);
+  $('rT').innerHTML=L.length?L.map(r=>{let pr='';const i=Math.round((parseD(r.date)-parseD(DATA.start))/864e5);if(i>=0&&i<DATA.n&&BY[r.area]){const q=pressure(r.area,i);pr=q.source?'Severity '+Math.round(q.wsi):q.score+' · '+q.st}
+    return `<tr><td>${esc(r.date)}</td><td>${esc(BY[r.area]?.n||r.area)}</td><td>${esc(r.sp)}</td><td>${esc(r.seen)}</td><td>${esc(r.bag)}</td><td>${esc(r.move)}</td><td>${esc(pr)}</td><td>${esc(r.note)}</td><td><button class="del" data-del="${r.ts}">Delete</button></td></tr>`}).join(''):'<tr><td colspan="9" class="muted">No reports yet.</td></tr>';
+}
+
+/* ---------- views ---------- */
+const VIEWS=['map','areas','reports','how'];
+function route(){const h=location.hash.slice(1);
+  if(h.startsWith('area-')){const id=h.slice(5).replace(/-/g,'_');if(BY[id]&&!BY[id].src&&window.__pick&&id!==sel)window.__pick(id,true)}
+  const v=VIEWS.includes(h)?h:'map';
+  VIEWS.forEach(x=>$('v-'+x).hidden=x!==v);document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));
+  if(v==='areas')drawFavs();if(v==='reports')drawReports();}
+
+/* ---------- boot ---------- */
+let WETDATA=null,HIST=null,HARV=null;
+const getJ=async u=>{try{const r=await fetch(u,{cache:'no-store'});return r.ok?await r.json():null}catch(e){return null}};
+// NWS on top of the model blend: real station readings replace modeled past days; the official forecast is
+// blended into the next 7 days (40% NWS, 60% models).
+function mergeNws(j){const N=j.feeds?.nws?.areas;if(!N)return;
+  for(const [id,nw] of Object.entries(N)){const r=j.areas[id];if(!r)continue;r.obs=[];
+    for(let i=0;i<j.n;i++){const d=parseD(j.start);d.setDate(d.getDate()+i);const k=localISO(d);
+      const o=nw.obs?.[k],f=nw.fc?.[k];
+      if(i<j.today&&o){r.t[i]=o.mean;if(r.tmin)r.tmin[i]=o.lo;if(r.tmax)r.tmax[i]=o.hi;r.obs[i]=1}
+      else if(i>=j.today&&i<=j.today+7&&f&&f.lo!=null&&f.hi!=null){const nm=(f.lo+f.hi)/2;r.t[i]=+(.6*r.t[i]+.4*nm).toFixed(1);if(r.tmin)r.tmin[i]=+(.6*r.tmin[i]+.4*f.lo).toFixed(1);if(r.tmax)r.tmax[i]=+(.6*r.tmax[i]+.4*f.hi).toFixed(1);r.nws=1}}
+    r.station=nw.station}}
+async function loadWet(){[WETDATA,HIST,HARV]=await Promise.all([getJ('/data/flyway-water.json'),getJ('/data/flyway-history.json'),getJ('/data/flyway-harvest.json')])}
+async function load(){
+  const own=/(^|\.)(big)?gameplanner\.com$|(^|\.)elk-planner\.pages\.dev$/.test(location.hostname)||/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  try{const r=await fetch('/api/flyway',{cache:'no-store'});if(r.ok){const j=await r.json();if(j&&j.areas&&j.start){j.live=true;mergeNws(j);const t=new Date();t.setHours(0,0,0,0);j.today=clamp(Math.round((t-parseD(j.start))/864e5),0,j.n-1);return j}}}catch(e){}
+  return own?null:sampleData();
+}
+function setup(){
+  $('spSeg').innerHTML=Object.entries(SP).map(([k,v])=>`<button data-sp="${k}" class="${k===sp?'on':''}">${v.n}</button>`).join('');
+  $('areaSel').innerHTML=HUNT.map(a=>`<option value="${a.id}">${esc(a.n)}, ${a.st}</option>`).join('');
+  $('rArea').innerHTML=areaOpts;$('rFilter').innerHTML='<option value="">All areas</option>'+areaOpts;
+  $('rDate').value=localISO(new Date());$('rArea').value=sel;
+  $('daySl').max=DATA.n-1;day=DATA.today;
+  const g=new Date(DATA.generated);
+  srcLine();
+
+  $('spSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;sp=b.dataset.sp;document.querySelectorAll('#spSeg button').forEach(x=>x.classList.toggle('on',x===b));render()};
+  $('daySl').oninput=e=>{day=+e.target.value;drawDay();drawMap();drawPanel()};
+  let timer=null;$('play').onclick=()=>{if(timer){clearInterval(timer);timer=null;$('play').textContent='▶';return}
+    $('play').textContent='❚❚';day=Math.max(0,DATA.today-5);timer=setInterval(()=>{day++;if(day>=DATA.n){clearInterval(timer);timer=null;$('play').textContent='▶';day=DATA.today}drawDay();drawMap();drawPanel()},650)};
+  const pick=(id,keepHash)=>{if(!BY[id])return;sel=id;store.set('gp_fly_sel',id);drawMap();drawPanel();drawHero();
+    if(!keepHash)try{history.replaceState(null,'','#area-'+id.replace(/_/g,'-'))}catch(e){}};
+  window.__pick=pick;
+  initMap();
+  $('home').innerHTML=HUNT.map(a=>`<option value="${a.id}">${esc(a.n)}</option>`).join('');$('home').value=store.get('gp_fly_home','wa_basin');
+  $('stF').value=store.get('gp_fly_st','');$('stF').onchange=e=>{store.set('gp_fly_st',e.target.value);drawRank()};
+  $('rankMore').onclick=()=>{const b=$('rankMore');b.dataset.all=b.dataset.all==='1'?'0':'1';drawRank()};
+  $('home').onchange=e=>{store.set('gp_fly_home',e.target.value);drawRank()};
+  $('rank').onclick=e=>{const b=e.target.closest('[data-id]');if(b){pick(b.dataset.id);$('panel').scrollIntoView({behavior:'smooth',block:'start'})}};
+  $('best').onclick=e=>{const b=e.target.closest('[data-d]');if(b){day=+b.dataset.d;drawDay();drawMap();drawPanel()}};
+  $('peek').onclick=e=>{if(e.target.closest('#peekGo'))$('panel').scrollIntoView({behavior:'smooth',block:'start'})};
+  const msg=t=>{$('toolMsg').textContent=t;setTimeout(()=>{if($('toolMsg').textContent===t)$('toolMsg').textContent=''},4000)};
+  $('near').onclick=()=>{if(!navigator.geolocation){msg('Location isn\'t available in this browser.');return}msg('Finding you…');
+    navigator.geolocation.getCurrentPosition(pos=>{const me={lat:pos.coords.latitude,lon:pos.coords.longitude};
+      const n=HUNT.slice().sort((x,y)=>km(me,x)-km(me,y))[0];pick(n.id);msg('Closest area: '+Math.round(km(me,n)*.621)+' mi away.')},
+      ()=>msg('Location was blocked. Pick an area from the list.'),{timeout:8000})};
+  $('share').onclick=async()=>{try{await navigator.clipboard.writeText(location.href.split('#')[0]+'#area-'+sel.replace(/_/g,'-'));msg('Link copied.')}catch(e){msg('Copy was blocked by the browser.')}};
+  $('areaSel').onchange=e=>pick(e.target.value);
+  $('strip').onclick=e=>{const b=e.target.closest('button');if(b){day=+b.dataset.d;drawDay();drawMap();drawPanel()}};
+  $('star').onclick=()=>{let f=store.get('gp_fly_fav',[]);f=f.includes(sel)?f.filter(x=>x!==sel):[...f,sel];store.set('gp_fly_fav',f);drawPanel()};
+  $('alertSel').onchange=e=>{const a=store.get('gp_fly_alert',{});a[sel]=+e.target.value;store.set('gp_fly_alert',a);let f=store.get('gp_fly_fav',[]);if(+e.target.value&&!f.includes(sel)){f.push(sel);store.set('gp_fly_fav',f)}drawPanel()};
+  $('favs').onclick=e=>{const b=e.target.closest('[data-open]');if(b){pick(b.dataset.open);location.hash='map'}};
+  $('repForm').addEventListener('submit',e=>{e.preventDefault();const R=store.get('gp_fly_reports',[]);
+    R.push({ts:Date.now(),date:$('rDate').value,area:$('rArea').value,sp:$('rSp').value,seen:$('rSeen').value,bag:$('rBag').value,move:$('rMove').value,note:$('rNote').value.trim()});
+    store.set('gp_fly_reports',R);$('rSeen').value='';$('rBag').value='';$('rNote').value='';$('rMsg').textContent='Saved.';drawReports()});
+  $('rFilter').onchange=drawReports;
+  $('rT').onclick=e=>{const b=e.target.closest('[data-del]');if(!b)return;if(b.dataset.c){store.set('gp_fly_reports',store.get('gp_fly_reports',[]).filter(r=>String(r.ts)!==b.dataset.del));drawReports()}else{b.dataset.c=1;b.textContent='Tap again to delete'}};
+  $('rCopy').onclick=async()=>{const R=store.get('gp_fly_reports',[]);const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+    const csv=['date,area,birds,seen,taken,movement,notes',...R.map(r=>[r.date,BY[r.area]?.n||r.area,r.sp,r.seen,r.bag,r.move,r.note].map(q).join(','))].join('\n');
+    try{await navigator.clipboard.writeText(csv);$('rMsg').textContent='Copied '+R.length+' reports.'}catch(e){$('rMsg').textContent='Copy was blocked by the browser.'}};
+  addEventListener('hashchange',route);
+}
+function srcLine(){const g=new Date(DATA.generated),m=Math.round((Date.now()-g)/6e4);
+  $('srcNote').innerHTML=DATA.live?(m>180?'<b>Weather is out of date.</b> ':'')+'Live weather from Open-Meteo · updated '+(m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' hr ago')+' · checks for new data every 5 minutes'
+  :'<b>Sample weather:</b> a made-up mild-winter scenario with an arctic front reaching Alberta in two days. Not today\'s real forecast. Live data switches on when this runs on Big Game Planner.'}
+function poll(){if(!DATA.live)return;
+  setInterval(async()=>{const d=await load();if(!d||!d.live||d.generated===DATA.generated)return;const off=day-DATA.today;DATA=d;day=clamp(DATA.today+off,0,DATA.n-1);$('daySl').max=DATA.n-1;srcLine();render()},5*60e3);
+  setInterval(srcLine,60e3)}
+load().then(async d=>{
+  if(!d){$('srcNote').innerHTML='<b>Live weather is down right now.</b> No forecast is shown rather than an old or made-up one. Try again in a few minutes.';
+    $('finding').textContent='Weather data is temporarily unavailable';document.querySelectorAll('#v-map .grid,#v-map .up,#v-map .ctrl').forEach(e=>e.hidden=true);return}
+  DATA=d;await loadWet();const h=location.hash.slice(1);if(h.startsWith('area-')&&BY[h.slice(5).replace(/-/g,'_')])sel=h.slice(5).replace(/-/g,'_');
+  // ?st=wa from the species menus: rank that state, and open its first area unless a link named one
+  let qst=null;try{qst=(new URLSearchParams(location.search).get('st')||'').toUpperCase()}catch(e){}
+  if(qst&&HUNT.some(a=>a.st===qst)){store.set('gp_fly_st',qst);if(!h.startsWith('area-')&&BY[sel]?.st!==qst){const pref={WA:'wa_basin',OR:'or_klam',ID:'id_treas',MT:'mt_freez'}[qst];sel=pref||HUNT.find(a=>a.st===qst).id}}
+  if(!BY[sel]||BY[sel].src)sel='wa_basin';setup();render();route();poll()});
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#repForm input,#repForm textarea,#repForm select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+<script src="/nav.js?v=202612161740"></script>
+<script src="/account.js?v=202612161740"></script>
+</body>
+</html>

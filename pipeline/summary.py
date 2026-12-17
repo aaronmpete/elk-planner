@@ -10,7 +10,11 @@ from shapely.ops import unary_union
 
 from common import SITE_DATA, d3_geometry, planner_files
 
-SPECIES_ORDER = ["elk", "deer", "mule-deer", "whitetail", "pronghorn", "moose", "bighorn", "goat"]
+SPECIES_ORDER = ["elk", "deer", "mule-deer", "whitetail", "pronghorn", "moose", "bighorn", "goat", "waterfowl"]
+
+
+# hunting areas per state in the waterfowl forecast (AREAS in site/waterfowl/index.html)
+WATERFOWL_AREAS = {"wa": 24, "or": 3, "id": 3, "mt": 3}
 
 
 def species_summary(d):
@@ -49,6 +53,8 @@ def build():
         polys = [u] if u.geom_type == "Polygon" else list(u.geoms)
         st["outline"] = d3_geometry(mapping(MultiPolygon([Polygon(p.exterior) for p in polys if p.area > 0.002]).simplify(0.02)), nd=2)
         st["mesh"] = [g for g in (d3_geometry(mapping(make_valid(shape(f["geometry"])).simplify(0.012)), nd=2) for f in feats) if g]
+        if code in WATERFOWL_AREAS:  # the Flyway Forecast (site/waterfowl/) covers these states
+            st["species"].append({"key": "waterfowl", "name": "Waterfowl", "path": f"/waterfowl/?st={code}", "kind": "forecast", "areas": WATERFOWL_AREAS[code]})
         st["species"].sort(key=lambda s: SPECIES_ORDER.index(s["key"]) if s["key"] in SPECIES_ORDER else 99)
         out.append(st)
     out.sort(key=lambda s: s["name"])

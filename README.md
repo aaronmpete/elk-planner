@@ -293,3 +293,62 @@ Free accounts (sign in with Google or an emailed one-time link) keep a hunter's 
 - **Secrets** (Cloudflare Pages > Settings > Variables and Secrets): `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (Google OAuth web client; redirect URI `https://biggameplanner.com/api/auth/google/callback`), `RESEND_API_KEY` (Resend, with biggameplanner.com verified as a sending domain), `CRON_SECRET`.
 - **Reminders:** `.github/workflows/reminders.yml` calls `/api/cron/reminders` daily with the repository secret `CRON_SECRET` (same value as in Cloudflare). Each hunter with reminders on gets one email 7 days and 1 day before each deadline in `deadlines.json`, for the states on their shortlist (all states if it's empty).
 - **Local testing:** `npx wrangler d1 execute bgp-accounts --local --file db/schema.sql`, then `npx wrangler pages dev`.
+
+## Flyway Forecast (waterfowl)
+
+`site/waterfowl/` is a waterfowl migration forecast for Washington, Oregon, Idaho and Montana. It maps a
+weather severity index (after Schummer et al. 2010) and the freeze line on a Leaflet topo map, scores migration
+pressure for each hunting area day by day, models when ponds, lakes and reservoirs freeze, ranks the best spots,
+and lets hunters save areas, set alert levels and log field reports (saved in the browser for now).
+
+### Data sources: the matrix
+
+Every reading lands in D1 table `flyway_obs` as one row per (area, day, source, metric). That long table is the
+matrix the model gets fitted against once a season of data and field reports has built up.
+
+| source | what | how often | file |
+| --- | --- | --- | --- |
+| Open-Meteo, seven models (NOAA Blend x2, GFS, ECMWF, Canada GEM and HRDPS, DWD ICON, UK Met Office), each pulled separately | weighted mean, low, high, model spread, snow depth, wind, pressure; every model's temps also stored on their own for scoring | hourly | `functions/api/_flyway.js` `weather` |
+| National Weather Service | official forecaster-edited lows and highs (blended 40% into the next 7 days); real station readings for the past 14 days (replace modeled past days) | hourly | `nws` |
+| USGS Water Data API (`api.waterdata.usgs.gov`) | latest water temperature, flow and gage height at active stream gauges within 60 km | hourly | `water` |
+| National Weather Service | active alerts (cold, storms, wind chill) per area | hourly | `alerts` |
+| eBird | latest count of each duck, goose and swan species within 50 km, past 7 days | every 3 hours | `birds` (needs `EBIRD_KEY`) |
+| USGS National Hydrography Dataset | springs and seeps (FType 458) and the biggest named lakes and reservoirs within 40 km | monthly | `pipeline/flyway_water.py` -> `site/data/flyway-water.json` |
+| WDFW small game harvest reports | duck, late goose and September goose harvest, hunters and days by county, 2013 on | monthly | `pipeline/flyway_harvest.py` -> `site/data/flyway-harvest.json` |
+| Open-Meteo historical weather (ERA5) | every past season since 2013 run through the same severity, ice and pressure math: freeze dates, push days by week | monthly | `pipeline/flyway_history.py` -> `site/data/flyway-history.json` |
+| Hunters | field reports | as posted | browser for now |
+
+USGS's old WaterServices API shuts down in Feb 2027, so gauges use the new Water Data API. Ducks Unlimited and
+onX aren't scraped (their terms forbid it).
+
+| piece | what it does |
+| --- | --- |
+| `functions/api/flyway.js` | `GET /api/flyway`: latest weather snapshot plus the newest water, alert and bird feeds |
+| `functions/api/cron/flyway.js` | `POST /api/cron/flyway?parts=weather,water,alerts` (or `birds`) with `X-Cron-Secret` |
+| `.github/workflows/flyway.yml` | hourly weather, NWS, water and alerts as separate requests; birds every 3 hours |
+| `.github/workflows/flyway-history.yml` | history, harvest and springs: monthly, by hand, and on any change to the Flyway pipeline; commits to `site/data/` |
+| `db/schema.sql` | `flyway_snapshots` (weather by day), `flyway_obs` (the matrix), `flyway_feeds` (latest per feed) |
+
+Secrets in the Pages project: `CRON_SECRET` (already set), `EBIRD_KEY` (free from ebird.org/api/keygen),
+optional `USGS_API_KEY` (higher USGS rate limits), and `OPEN_METEO_KEY` once the site charges money (Open-Meteo's
+free API is for non-commercial use). Each feed runs and fails on its own.
+
+Open water: the page models when each area's still water locks up. Shallow marsh (1-2 ft), lakes (~10 ft) and
+big reservoirs (~40 ft) cool toward the air temperature at a rate set by depth and wind, then grow ice by Stefan's
+law (square root of freezing degree-days; slower under snow). When most still water is frozen the area's status
+becomes "Moving water" (birds concentrate on creeks, rivers, springs and spring creeks); it's a true "Lock-up"
+only when creeks freeze too and there's no big river. Named waters per area are fields in `AREAS`: `riv` (big river), `cr` (creek; `crsf:1` = spring-fed, never
+locks), `spr` (spring creek, always open), `lk`/`rs` (named lake or reservoir, with depth `d` in meters).
+Example: Columbia Basin has Moses Lake (~18 ft), Crab Creek (spring-fed) and Rocky Ford Creek.
+
+Coverage: Alberta, Saskatchewan and BC areas (`src:1` in the page) are pulled only as upstream data; they show
+as diamonds on the map but can't be selected. To add a hunting area, add the same `id`, `lat` and `lon` to
+`AREAS` in both `site/waterfowl/index.html` (which also needs a name, state and December normal temperature)
+and `functions/api/_flyway.js`.
+
+If the API fails on the real site the page shows "weather is down" and never falls back to its sample
+scenario; the sample only shows outside biggameplanner.com, gameplanner.com, elk-planner.pages.dev and localhost.
+Weather over 3 hours old is flagged as out of date.
+
+Before charging for the site: Open-Meteo's free API is for non-commercial use. Buy their API plan and set the
+`OPEN_METEO_KEY` secret in the Pages project; the pull switches to the paid endpoint automatically.

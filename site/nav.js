@@ -1,7 +1,7 @@
 // Site menu: a bar across the top of every page with the planners, Shortlist, Plan, Deadlines and Account.
 // Wide screens show the links in the bar; phones get a menu button that opens a panel.
 (() => {
-  const STATES = [['Idaho', 'idaho'], ['Montana', 'montana'], ['Oregon', 'oregon'], ['Washington', 'washington'], ['Wyoming', 'wyoming']];
+  const STATES = [['Idaho', 'idaho', 'id'], ['Montana', 'montana', 'mt'], ['Oregon', 'oregon', 'or'], ['Washington', 'washington', 'wa'], ['Wyoming', 'wyoming']];  // a code = waterfowl forecast covers it
   const here = location.pathname;
   const mk = (tag, attrs, ...kids) => {
     const e = document.createElement(tag);
@@ -12,8 +12,9 @@
   const link = (href, text, cls) => mk('a', { href, class: [cls, here === href || (href !== '/' && here.startsWith(href)) ? 'on' : null].filter(Boolean).join(' ') || null, 'aria-current': here === href ? 'page' : null, text });
   const count = () => { try { return (JSON.parse(localStorage.getItem('bgp-shortlist') || '[]') || []).length; } catch (e) { return 0; } };
 
-  const planners = mk('div', { class: 'bgn-planners' }, ...STATES.map(([name, slug]) => mk('div', { class: 'bgn-state' },
-    mk('span', { class: 'bgn-sname', text: name }), link(`/${slug}/elk/`, 'Elk'), link(`/${slug}/deer/`, 'Deer'))));
+  const wfLink = (code) => { const a = mk('a', { href: '/waterfowl/?st=' + code, text: 'Waterfowl' }); if (here.startsWith('/waterfowl/') && new URLSearchParams(location.search).get('st') === code) a.className = 'on'; return a; };
+  const planners = mk('div', { class: 'bgn-planners' }, ...STATES.map(([name, slug, code]) => mk('div', { class: 'bgn-state' },
+    mk('span', { class: 'bgn-sname', text: name }), link(`/${slug}/elk/`, 'Elk'), link(`/${slug}/deer/`, 'Deer'), code ? wfLink(code) : mk('span', { class: 'bgn-none' }))));
   const drop = mk('details', { class: 'bgn-drop' }, mk('summary', { text: 'Planners' }), planners);
   const sl = link('/compare/', '★ Shortlist'); sl.append(mk('span', { class: 'bgn-count', text: ' (' + count() + ')' }));
   const acct = link('/account/', '👤 Sign in', 'ep-acct');
