@@ -30,6 +30,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import CACHE, ROOT, SITE_DATA, get_json  # noqa: E402
 
 SB = "https://www.sciencebase.gov/catalog"
+ITEM_OF = {}  # file name -> ScienceBase item id
 STATES = {"US-WA", "US-OR", "US-ID", "US-MT", "WA", "OR", "ID", "MT"}
 GEESE = re.compile(r"goose|brant|swan", re.I)
 WATERFOWL = re.compile(r"duck|teal|wigeon|mallard|pintail|gadwall|shoveler|goose|swan|scaup|canvasback|redhead|"
@@ -61,11 +62,10 @@ def files_of(item_id, depth=0):
         n = f.get("name")
         # big files open a web app at their ScienceBase link; their S3 bucket and key give a direct download
         b, k = f.get("bucket"), f.get("key")
-        s3 = f"https://{b}.s3.amazonaws.com/{urllib.parse.quote(k)}" if b and k else None
         plain = f.get("url") or f.get("downloadUri")
-        out.append((n, s3 or plain, f.get("size"), plain))
-        if n and n.endswith(".zip"):
-            print("  s3:", n, b, k, (f.get("s3Object") or "")[:120] if isinstance(f.get("s3Object"), str) else f.get("s3Object"), flush=True)
+        byname = f"{SB}/file/get/{item_id}?name={urllib.parse.quote(n)}" if n else plain
+        out.append((n, byname if b else plain, f.get("size"), plain, item_id))
+
     if depth < 2:
         kids = get_json(f"{SB}/items", {"parentId": item_id, "format": "json", "max": 100, "fields": "title"})
         for k in kids.get("items", []):
@@ -102,6 +102,23 @@ def download(url, name, alt=None):
         except Exception as e:
             print("  download retry:", e, flush=True)
             time.sleep(20 * (i + 1))
+    # last resort: ScienceBase's own client, which knows how to fetch cloud-stored files
+    try:
+        import sciencebasepy
+        sb = sciencebasepy.SbSession()
+        item = sb.get_item(ITEM_OF.get(name))
+        print("  sciencebasepy methods:", [m for m in dir(sb) if "download" in m or "cloud" in m or "s3" in m.lower()], flush=True)
+        for meth in ("download_cloud_files", "download_files_from_cloud"):
+            if hasattr(sb, meth):
+                fi = [f for f in sb.get_item_file_info(item) if f.get("name") == name]
+                getattr(sb, meth)(fi, os.path.join(CACHE, "bbl"))
+                if os.path.exists(path) and os.path.getsize(path) > 0:
+                    return path
+        sb.download_file(ITEM_OF.get(name) and next(f["url"] for f in sb.get_item_file_info(item) if f.get("name") == name), name, os.path.join(CACHE, "bbl"))
+        if os.path.exists(path) and os.path.getsize(path) > 0:
+            return path
+    except Exception as e:
+        print("  sciencebasepy failed:", repr(e)[:400], flush=True)
     raise RuntimeError("download failed: " + name)
 
 
@@ -140,7 +157,8 @@ def num(v):
 def main():
     item = find_item()
     files = files_of(item)
-    files = [(n, u, sz, alt) for n, u, sz, alt in files]
+    ITEM_OF.update({f[0]: f[4] for f in files})
+    files = [(n, u, sz, alt) for n, u, sz, alt, _ in files]
     for n, u, sz, alt in files:
         print(f"  file: {n}  {round((sz or 0) / 1e6)} MB  {u}", flush=True)
     readme = next(((n, u, alt) for n, u, sz, alt in files if n and n.lower().startswith("readme")), None)
