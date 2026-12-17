@@ -184,17 +184,19 @@ function span(validTime) {
 }
 const cToF = (c) => c * 9 / 5 + 32;
 
+// Cloudflare caps outside calls per request, so NWS work is done a slice of areas at a time and merged.
 async function nwsMeta(env) {
   const row = await env.DB.prepare("SELECT json, updated FROM flyway_feeds WHERE feed = 'nws_meta'").first();
-  if (row && now() - row.updated < 7 * 864e5) return JSON.parse(row.json);
-  const meta = {};
-  for (const a of HUNT) {
+  const meta = row ? JSON.parse(row.json) : {};
+  const todo = HUNT.filter((a) => !meta[a.id] || now() - (meta[a.id].at || 0) > 30 * 864e5).slice(0, 8);
+  if (!todo.length) return meta;
+  for (const a of todo) {
     try {
       const p = (await getJSON(`${NWS}/points/${a.lat},${a.lon}`, geo)).properties;
       let station = null;
       try { const st = await getJSON(p.observationStations, geo); const f = st.features?.[0]; if (f) station = { id: f.properties.stationIdentifier, n: f.properties.name }; } catch (e) { /* no station */ }
-      meta[a.id] = { grid: p.forecastGridData, station };
-    } catch (e) { /* try next week */ }
+      meta[a.id] = { grid: p.forecastGridData, station, at: now() };
+    } catch (e) { /* try next time */ }
   }
   await env.DB.prepare('INSERT INTO flyway_feeds (feed, json, updated) VALUES (?, ?, ?) ON CONFLICT(feed) DO UPDATE SET json = excluded.json, updated = excluded.updated').bind('nws_meta', JSON.stringify(meta), now()).run();
   return meta;
@@ -203,11 +205,14 @@ async function nwsMeta(env) {
 const ymdLA = (ms) => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
 
 async function nws(env) {
-  const meta = await nwsMeta(env), byArea = {}, rows = [];
-  for (const a of HUNT) {
+  const meta = await nwsMeta(env), rows = [];
+  const prev = await env.DB.prepare("SELECT json FROM flyway_feeds WHERE feed = 'nws'").first();
+  const byArea = prev ? JSON.parse(prev.json) : {};
+  // the areas updated longest ago first, 12 per run (two calls each)
+  const order = HUNT.filter((a) => meta[a.id]).sort((x, y) => (byArea[x.id]?.at || 0) - (byArea[y.id]?.at || 0)).slice(0, 12);
+  for (const a of order) {
     const m = meta[a.id];
-    if (!m) continue;
-    const out = { station: m.station, fc: {}, obs: {} };
+    const out = { station: m.station, fc: {}, obs: {}, at: now() };
     // official forecast: daily low and high from the gridded max/min temperature
     try {
       const g = (await getJSON(m.grid, geo)).properties;
@@ -344,6 +349,24 @@ async function birds(env) {
 }
 
 export const PARTS = { weather, nws, water, alerts, birds };
+
+// Called on page loads: refresh at most one stale feed in the background, so the site stays current from its own
+// traffic even if the scheduled job isn't running. A short lock keeps simultaneous visitors from doubling up.
+const STALE = { weather: 70, nws: 20, water: 70, alerts: 70, birds: 180 }; // minutes
+export async function refreshIfStale(env) {
+  const snap = await env.DB.prepare('SELECT generated FROM flyway_snapshots ORDER BY day DESC LIMIT 1').first();
+  const feeds = Object.fromEntries(((await env.DB.prepare('SELECT feed, updated FROM flyway_feeds').all()).results || []).map((f) => [f.feed, f.updated]));
+  const age = { weather: snap ? now() - snap.generated : Infinity };
+  for (const p of ['nws', 'water', 'alerts', 'birds']) age[p] = feeds[p] ? now() - feeds[p] : Infinity;
+  if (!env.EBIRD_KEY) delete age.birds;
+  const due = Object.keys(age).filter((p) => age[p] > STALE[p] * 6e4).sort((x, y) => age[y] / STALE[y] - age[x] / STALE[x]);
+  for (const p of due) {
+    if (feeds['lock_' + p] && now() - feeds['lock_' + p] < 4 * 6e4) continue;
+    await env.DB.prepare('INSERT INTO flyway_feeds (feed, json, updated) VALUES (?, ?, ?) ON CONFLICT(feed) DO UPDATE SET updated = excluded.updated').bind('lock_' + p, '{}', now()).run();
+    return refresh(env, [p]);
+  }
+  return null;
+}
 
 // run the requested parts; each one is caught on its own
 export async function refresh(env, parts = ['weather', 'water', 'alerts']) {
