@@ -82,7 +82,6 @@ nav a.on{background:rgba(255,255,255,.12);color:#fff;font-weight:600}
 #lmap .mklab{background:rgba(8,20,22,.78);border:0;box-shadow:0 1px 4px rgba(0,0,0,.4);color:#fff;font:600 13px Barlow,system-ui,sans-serif;padding:2px 7px;backdrop-filter:blur(2px)}
 #lmap.topo .mklab{background:rgba(255,255,255,.92);color:#14201f}
 #lmap .mklab::before{display:none}#lmap .mklab.sel{background:#ff6a13;color:#1b0b00;font-size:14px}
-#lmap.few .mklab:not(.sel){display:none}
 #lmap .srcmk i{display:block;width:12px;height:12px;margin:1px;background:#fff;border:2px solid #0f3b3f;transform:rotate(45deg);box-shadow:0 1px 4px rgba(0,0,0,.6)}#lmap .srcmk.past i{background:#0f3b3f}
 #lmap .leaflet-control-layers-toggle{background-image:none;width:auto;height:36px;padding:0 10px;line-height:36px;font:600 14px Barlow,system-ui,sans-serif;color:#14201f;text-decoration:none}
 #lmap .leaflet-control-layers-toggle::after{content:'Layers'}
@@ -118,7 +117,7 @@ nav a.on{background:rgba(255,255,255,.12);color:#fff;font-weight:600}
           <span><i class="ramp"></i>Blue: cold enough to push birds out</span>
           <span><i style="background:var(--blaze);height:4px;vertical-align:3px"></i>Freeze line (WSI <b id="thrLab">8</b>)</span>
           <span><i style="background:#0f3b3f;transform:rotate(45deg) scale(.75)"></i>Upstream (data only)</span>
-          <span class="muted">Tap a circle · zoom in on the imagery for creeks, springs and open water</span>
+          <span class="muted">Tap a dot for its forecast · springs and gauges under Layers</span>
         </div>
       </div>
     </div>
@@ -557,7 +556,7 @@ function initMap(){
   for(const a of AREAS){
     if(a.src){mk[a.id]=L.marker([a.lat,a.lon],{icon:L.divIcon({className:'srcmk',html:'<i></i>',iconSize:[14,14]}),keyboard:false}).bindTooltip(a.n+', '+a.st+' (upstream)',{direction:'top'}).addTo(m);continue}
     const c=L.circleMarker([a.lat,a.lon],{radius:9,weight:2.5,color:'#fff',fillOpacity:1,className:'amk'}).addTo(m);
-    c.bindTooltip(short(a.n),{permanent:true,direction:'right',offset:[10,0],className:'mklab'});
+    c.bindTooltip(short(a.n),{direction:'right',offset:[10,0],className:'mklab'});c._lab=false;
     c.on('click',()=>window.__pick&&window.__pick(a.id));mk[a.id]=c}
   const Reset=L.Control.extend({onAdd(){const b=L.DomUtil.create('button','mapbtn');b.type='button';b.textContent='Reset view';
     L.DomEvent.on(b,'click',e=>{L.DomEvent.stop(e);m.fitBounds(home)});return b}});
@@ -567,7 +566,7 @@ function initMap(){
     L.DomEvent.on(b,'click',e=>{L.DomEvent.stop(e);(document.fullscreenElement?document.exitFullscreen():box.requestFullscreen()).catch(()=>{})});
     document.addEventListener('fullscreenchange',()=>{b.textContent=document.fullscreenElement?'Exit full screen':'Full screen';setTimeout(()=>m.invalidateSize(),120)});return b}});
     new FS({position:'topleft'}).addTo(m)}
-  const labels=()=>$('lmap').classList.toggle('few',m.getZoom()<6.25);m.on('zoomend',labels);labels();
+
   // ---- Doppler radar: NEXRAD base reflectivity, hourly frames for the last 24 hours (Iowa Environmental Mesonet)
   const RF=[],rbar=$('rbar');let rk=24,rtimer=null;
   const base=new Date(Date.now()-10*6e4);base.setUTCMinutes(base.getUTCMinutes()-base.getUTCMinutes()%5,0,0);
@@ -581,8 +580,7 @@ function initMap(){
   m.on('overlayremove',e=>{if(e.layer===radar){rbar.hidden=true;stopR();radar.clearLayers()}});
   $('rsl').oninput=e=>{stopR();showR(+e.target.value)};
   $('rplay').onclick=()=>{if(rtimer){stopR();return}$('rplay').textContent='❚❚';if(rk>=24)rk=-1;rtimer=setInterval(()=>{const n=rk+1>24?0:rk+1;showR(n)},700)};
-  const wetVis=()=>{const z=m.getZoom();for(const [g,min] of [[springs,8],[gauges,7]]){const want=z>=min;if(want&&!g._auto){g._auto=1;if(!m.hasLayer(g))m.addLayer(g)}if(!want&&g._auto){g._auto=0;m.removeLayer(g)}}};
-  m.on('zoomend',wetVis);
+  const wetVis=()=>{}; // springs and gauges show only when turned on under Layers
   LM={m,heat,halo,line,mk,springs,gauges,wetVis};drawWet();
 }
 function drawWet(){if(!LM)return;LM.springs.clearLayers();LM.gauges.clearLayers();
@@ -598,7 +596,10 @@ function drawMap(){if(!LM)return;const thr=SP[sp].thr,i=day;
     if(a.src){const el=m.getElement();if(el)el.classList.toggle('past',(W[a.id]?.[i]??0)>thr);continue}
     const p=pressure(a.id,i),on=a.id===sel;if(!p)continue;
     const vb=both(a.id,i),vv=top2(vb);m.setStyle({fillColor:vv?CALLC[vv.call]:'#999',radius:on?13:9,weight:on?4:2.5,color:on?'#ff6a13':'#fff'});
-    const t=m.getTooltip();if(t){t.setContent((on?'<b>':'')+esc(short(a.n))+(vb.duck?' · D '+vb.duck.call:'')+(vb.goose?' · G '+vb.goose.call:'')+(on?'</b>':''));const el=t.getElement();if(el)el.classList.toggle('sel',on)}
+    // only the selected spot keeps a label on the map; the rest show theirs on hover or tap
+    const txt=esc(short(a.n))+(on?(vb.duck?' · Ducks '+vb.duck.call:'')+(vb.goose?' · Geese '+vb.goose.call:''):'');
+    if(m._lab!==on){m.unbindTooltip();m.bindTooltip(txt,{permanent:on,direction:'right',offset:[12,0],className:'mklab'+(on?' sel':'')});m._lab=on;if(on)m.openTooltip()}
+    else m.setTooltipContent(txt);
     if(on)m.bringToFront()}}
 
 /* ---------- panel ---------- */
@@ -634,7 +635,7 @@ function drawPanel(){
     const GG=(DATA.feeds?.water?.areas?.[sel]||[]).filter(g=>g.wt!=null||g.q!=null);
     if(GG.length)rows.push(`<div><b>Stream gauges (USGS, live)</b><span>${GG.slice(0,4).map(g=>esc(g.n.replace(/\b(NR|NEAR)\b.*$/i,'').trim())+': '+(g.wt!=null?Math.round(g.wt*9/5+32)+'°F water':'')+(g.wt!=null&&g.q!=null?', ':'')+(g.q!=null?Math.round(g.q).toLocaleString()+' cfs':'')).join(' · ')}</span></div>`);
     const WA=WETDATA?.areas?.[sel];
-    if(WA)rows.push(`<div><b>${WA.spring_count} springs and seeps mapped nearby</b>${chip('Open')}<span>${WA.named_springs.length?'Named: '+WA.named_springs.slice(0,6).map(esc).join(', ')+'. ':''}USGS hydrography within 25 miles. Zoom in on the map to see them.</span></div>`);
+    if(WA)rows.push(`<div><b>${WA.spring_count} springs and seeps mapped nearby</b>${chip('Open')}<span>${WA.named_springs.length?'Named: '+WA.named_springs.slice(0,6).map(esc).join(', ')+'. ':''}USGS hydrography within 25 miles. Turn on Springs and seeps under Layers to see them on the map.</span></div>`);
     $('water').innerHTML=rows.join('')+(p.still<.35?`<p><b>Hunt moving water.</b> With ${a.lk?esc(a.lk.n)+' and the ponds':'ponds'} frozen, birds pile into ${a.spr?esc(a.spr)+', ':''}${a.cr?esc(a.cr)+', ':''}${a.riv?esc(a.riv)+' backwaters, ':''}${a.spr?'and other ':''}springs and spring creeks pooled behind beaver dams or culverts.</p>`:'')+'<p class="small muted">Estimated from the weather. Never use this to judge whether ice is safe to walk on.</p>'}
   const dir=['N','NE','E','SE','S','SW','W','NW'][Math.round(r.wd[i]/45)%8];
   const lohi=r.tmin&&r.tmax?Math.round(r.tmin[i])+'° / '+Math.round(r.tmax[i])+'°':Math.round(r.t[i])+'°';
