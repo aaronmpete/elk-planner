@@ -315,7 +315,7 @@ function draw(D) {
         + (m.rnd >= 0.005 ? ' (' + pct(m.rnd) + '/yr random chance ' + (C && C.pointOnly ? 'in years you apply, not just buy a point)' : 'before then)') : '')
       : last ? pct(last.byNow) + ' chance by ' + last.y : 'Behind your top choice';
     return el('tr', {},
-      el('td', { class: 'l' }, el('a', { href: x.item.path || ('/' + SLUG[g.st] + '/' + g.sp + '/#h=d'), text: x.h.num }), el('div', { class: 'ep-sub', text: x.h.name || '' })),
+      el('td', { class: 'l' }, el('a', { href: '/' + SLUG[g.st] + '/' + g.sp + '/hunt/#n=' + encodeURIComponent(x.h.num), text: x.h.num }), el('div', { class: 'ep-sub', text: x.h.name || '' })),
       ST === 'wa' ? el('td', { class: 'l', text: g.cat ? catShort(g.cat) : '—' }) : null,
       el('td', { class: 'l', text: m.kind === 'pref' ? 'Preference points' : RULES[g.st][g.who] === 'bonus' ? 'Bonus points (weighted)' : RULES[g.st][g.who] === 'points' ? 'Points (weighted)' : 'Random' }),
       el('td', { text: needTxt, title: m.kind === 'pref' ? m.cr.s.map(([y, v]) => y + ': ' + v).join(', ') : null }),

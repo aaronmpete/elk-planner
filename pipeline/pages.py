@@ -48,6 +48,14 @@ def build():
                                 males=sp.get("males", "bulls"), draw=", draw odds" if C["tagMode"] == "draw" else "",
                                 v=v, code=code))
         made.append("/" + C["state"] + "/" + sp["key"] + "/")
+        # the hunt page: one draw hunt (opened from its hunt number), same data
+        if C.get("tagMode") == "draw" or os.path.exists(os.path.join(SITE, "data", code + "-regs.json")):
+            hout = os.path.join(SITE, C["state"], sp["key"], "hunt", "index.html")
+            os.makedirs(os.path.dirname(hout), exist_ok=True)
+            with open(hout, "w") as f:
+                f.write(PAGE.format(title=C["title"], state=C["name"], plural=sp.get("plural", "elk"),
+                                    males=sp.get("males", "bulls"), draw=", draw odds" if C["tagMode"] == "draw" else "",
+                                    v=v, code=code).replace('data-src=', 'data-view="hunt" data-src=').replace("<h1>" + C["title"] + "</h1>", "<h1>Hunt details</h1>"))
         # the unit page: same data, opened on one unit
         uout = os.path.join(SITE, C["state"], sp["key"], "unit", "index.html")
         os.makedirs(os.path.dirname(uout), exist_ok=True)

@@ -201,6 +201,8 @@ function start(S) {
   const SPNAME = (C.species && C.species.name) || 'Elk';
   try { localStorage.setItem('bgp-last', JSON.stringify({ st: C.name, slug: C.state, sp: SP.key, spName: SPNAME })); } catch (e) { /* storage off */ }
   const unitItem = (u) => ({ k: 'u', code, id: u, label: uname(u), state: C.name, species: SPNAME, path: '/' + C.state + '/' + SP.key + '/unit/#u=' + encodeURIComponent(u) });
+  // our own page for one draw hunt (the agency's page is linked from there)
+  const huntHref = (h) => '/' + C.state + '/' + SP.key + '/hunt/#n=' + encodeURIComponent(h.num);
   const huntItem = (h) => ({ k: 'h', code, id: String(h.num), label: 'Hunt ' + h.num + ' ' + h.name, state: C.name, species: SPNAME, path: '/' + C.state + '/' + SP.key + '/#h=d' });
   // Migration habitat from the USGS Corridor Mapping Team, when the file is there.
   const MIG = S.mig && S.mig.units && S.mig.herds && S.mig.herds.length ? S.mig : null;
@@ -1649,7 +1651,7 @@ function start(S) {
           const odds = d ? oneIn(d.odds) : l && l.odds != null ? oneIn(l.odds) : '—';
           const oddsSub = d ? comma(d.apps) + ' applied, ' + comma(d.drew) + ' drew' + (d.nrApps ? ' · NR ' + oneIn(d.nrDrew / d.nrApps) : '') : l && l.apps ? comma(l.apps) + ' applied for ' + comma(l.permits) + ' (' + l.year + ')' : '';
           const tr = el('tr', {},
-            el('td', { class: 'l nowrap' }, starBtn(huntItem(h), true), h.url ? el('a', { href: h.url, target: '_blank', rel: 'noopener', text: h.num }) : h.num),
+            el('td', { class: 'l nowrap' }, starBtn(huntItem(h), true), el('a', { href: huntHref(h), title: 'Everything on hunt ' + h.num, text: h.num })),
             el('td', { class: 'l' }, el('b', { text: h.name }), h.category ? el('div', { class: 'ep-sub', text: h.category }) : null),
             HDATES ? el('td', { class: 'l nowrap', text: ranges(h.dates) }) : null,
             el('td', { class: 'l', text: (h.legal || '—') + (h.who && !/open to all/i.test(h.who) ? ' · ' + h.who : '') }),
@@ -2121,6 +2123,7 @@ function start(S) {
 
   const safe = (fn) => { try { fn(); } catch (e) { console.error(e); } };
   function redraw() {
+    if (VIEW === 'hunt') { safe(drawHunt); return; }
     saveHash();
     if (VIEW === 'unit') { [drawUnit, drawTrend].forEach(safe); return; }
     root.classList.toggle('ep-mode-d', EP.mode === 'd');
@@ -2324,7 +2327,7 @@ function start(S) {
         // the unit(s) right by the hunt number, so it reads at a glance on a phone (e.g. "1205 · GMU 204")
         const us = r.h.units || [], uw = us.length > 1 ? cap(Us) : cap(U);
         const ut = us.length ? uw + ' ' + (us.length > 3 ? us.slice(0, 3).join(', ') + ' +' + (us.length - 3) : us.join(', ')) : '';
-        return el('div', {}, el('span', { class: 'nowrap' }, starBtn(huntItem(r.h), true), r.h.url ? el('a', { href: r.h.url, target: '_blank', rel: 'noopener', text: r.num }) : r.num),
+        return el('div', {}, el('span', { class: 'nowrap' }, starBtn(huntItem(r.h), true), el('a', { href: huntHref(r.h), title: 'Everything on hunt ' + r.num, text: r.num })),
           ut ? el('div', { class: 'ep-sub ep-hunit', text: ut }) : null);
       } },
       { f: 'fit', t: 'Match', v: (r) => r.fit == null ? '—' : el('b', { title: 'How this hunt ranks on what you picked (' + dOn().map((x) => x.t.toLowerCase()).join(', ') + '), among the hunts shown: 100 is the best.', text: Math.round(r.fit * 100) + '/100' }) },
@@ -2378,7 +2381,7 @@ function start(S) {
         el('div', { class: 'ep-card' }, el('p', { class: 'ep-kl', text: 'Applications' }), el('div', { class: 'ep-big', text: comma(d3.sum(rows, (r) => r.apps || 0)) }), el('div', { class: 'ep-sub', text: R.agency === 'WDFW' ? 'For these hunts in ' + (R.year - 1) : 'First-choice, ' + R.year + ' draw' }))),
       el('section', { class: 'ep-card' }, el('h2', { text: 'Map: best draw odds in each ' + lu }), el('p', { class: 'ep-cap', text: 'Each ' + lu + ' is shaded by the best draw odds among the hunts shown that cover it (' + oddsWho + '): ' + SHADE + ' is easier to draw. ' + (SHADE === 'lighter' ? 'Unshaded' : 'Gray') + ' ' + Us + ' have none of these hunts. Point at a ' + lu + ' for its hunts; tap it to list only those.' }), mapBox2),
       el('section', { class: 'ep-card' }, el('div', { class: 'ep-tablehead' }, el('h2', { text: cap(word) })),
-        el('p', { class: 'ep-cap', text: comma(rows.length) + ' hunts' + (rows.length > 400 ? ' (first 400 shown; narrow the filters to see the rest)' : '') + '. Tap a heading to sort. Hunt numbers link to the agency\'s page where it has one.' }),
+        el('p', { class: 'ep-cap', text: comma(rows.length) + ' hunts' + (rows.length > 400 ? ' (first 400 shown; narrow the filters to see the rest)' : '') + '. Tap a heading to sort. Tap a hunt number for everything on that hunt.' }),
         el('div', { class: 'ep-tablewrap' }, el('table', { class: 'ep-rtable ep-freeze', 'aria-label': cap(word) }, el('thead', {}, headRow), tableBody))));
     // draw the map
     const W = Math.max(280, mapBox2.clientWidth || permBox.clientWidth - 40);
@@ -2429,12 +2432,160 @@ function start(S) {
     svg.append('text').attr('x', 10).attr('y', ly + 23).text('Harder to draw');
     svg.append('text').attr('x', 10 + lw).attr('y', ly + 23).attr('text-anchor', 'end').text(pct(max) + '+ odds');
   }
+  // ---------- Hunt page: everything for one draw hunt, opened from its hunt number ----------
+  const H = {};
+  const huntNum = () => { try { return new URLSearchParams(location.hash.slice(1)).get('n') || ''; } catch (e) { return ''; } };
+  function buildHuntPage() {
+    H.title = el('h1', { text: 'Hunt ' + huntNum() });
+    H.sub = el('p', { class: 'ep-take' });
+    H.crumb = el('span');
+    root.replaceChildren(
+      el('header', { class: 'band' }, el('p', { class: 'ep-crumb' }, el('a', { href: '/', text: 'Big Game Planner' }), ' / ', el('a', { href: '/#species=' + SP.key, text: C.name }), ' / ',
+        el('a', { href: '../#h=d', text: SPNAME }), H.crumb, slLink()), H.title, H.star = el('div', { class: 'ep-starrow' }), H.sub),
+      el('div', { class: 'ep-controls' }, el('label', {}, el('span', { class: 'ep-lbl', text: 'You apply as' }), H.res = el('span', { class: 'ep-seg', role: 'group', 'aria-label': 'You apply as' }))),
+      H.kpis = el('div', { class: 'ep-kpis' }),
+      H.body = el('div', { class: 'ep-huntbody' }, el('p', { class: 'ep-loading', text: 'Loading the hunt…' })));
+    if (FEESP) root.append(el('section', { class: 'ep-card ep-costcard' }, el('h2', { text: 'What it costs' }), costCap, costBox));
+    root.append(el('p', { class: 'ep-foot', text: 'Data built ' + S.built + '. ' + C.foot }));
+    window.addEventListener('hashchange', () => safe(drawHunt));
+    loadRegs().then(() => safe(drawHunt));
+  }
+  function drawHunt() {
+    if (!REGS) return;
+    const num = huntNum();
+    const key = Object.keys(REGS.hunts).find((k) => String(REGS.hunts[k].num) === num) || (REGS.hunts[num] ? num : null);
+    if (!key) {
+      H.title.textContent = 'Hunt ' + num;
+      H.body.replaceChildren(el('section', { class: 'ep-card' }, el('h2', { text: 'Hunt not found' }),
+        el('p', {}, 'Hunt ' + num + ' isn\'t in ' + C.name + '\'s ' + REGS.year + ' list. ', el('a', { href: '../#h=d', text: 'See all ' + C.name + ' ' + SP.plural + ' draw hunts' }))));
+      return;
+    }
+    const h = REGS.hunts[key], d = h.draw, l = h.last;
+    const who = MY.res === 'nr' ? 'nr' : 'res', whoTxt = who === 'nr' ? 'nonresidents' : 'residents';
+    if (C.residency) EP.res = who === 'nr' ? 'nr' : 'r';   // the cost card follows it
+    // only worth asking where the odds differ by residency
+    H.res.closest('.ep-controls').hidden = !((d && d.nrApps) || (h.points && h.points.nr && h.points.nr.length) || C.residency);
+    H.res.replaceChildren(...[['res', 'Resident'], ['nr', 'Nonresident']].map(([v, tx]) => {
+      const b = el('button', { type: 'button', class: v === who ? 'on' : null, 'aria-pressed': String(v === who), text: tx });
+      b.addEventListener('click', () => { MY.res = v; saveMy(); drawHunt(); });
+      return b;
+    }));
+    document.title = 'Hunt ' + h.num + ' ' + (h.name || '') + ' | ' + C.title + ' | Big Game Planner';
+    H.title.textContent = 'Hunt ' + h.num + (h.name ? ' · ' + h.name : '');
+    H.crumb.textContent = ' / Hunt ' + h.num;
+    const dt = ranges(h.dates || []);
+    H.sub.textContent = [h.category && h.category !== h.legal ? h.category : '', WLABEL[h.w] || h.method, dt, h.legal, h.permits != null ? comma(h.permits) + ' permits in ' + REGS.year : ''].filter(Boolean).join(' · ');
+    H.star.replaceChildren(...[starBtn(huntItem(h)), h.url ? el('a', { class: 'ep-sllink', href: h.url, target: '_blank', rel: 'noopener', text: REGS.agency + '\'s page for this hunt ↗' }) : null].filter(Boolean));
+
+    // ----- KPIs
+    const odds = d ? d.odds : l ? l.odds : null;
+    const resO = d && d.resApps ? Math.min(1, (d.resDrew || 0) / d.resApps) : null, nrO = d && d.nrApps ? Math.min(1, (d.nrDrew || 0) / d.nrApps) : null;
+    const mine = oddsAt(h, who, MY.pts);
+    const kpi = (t, v, s) => el('div', { class: 'ep-card' }, el('p', { class: 'ep-kl', text: t }), el('div', { class: 'ep-big', text: v }), el('div', { class: 'ep-sub', text: s || '' }));
+    const dy = d ? d.year : l ? l.year : null;
+    H.kpis.replaceChildren(...[
+      kpi('Draw odds' + (dy ? ', ' + dy : ''), oneIn(mine && mine.odds != null ? mine.odds : who === 'nr' && nrO != null ? nrO : resO != null ? resO : odds),
+        mine && mine.odds != null ? 'At your ' + MY.pts + ' points (' + whoTxt + ')' : resO != null || nrO != null ? 'Residents ' + oneIn(resO) + ' · nonresidents ' + oneIn(nrO) : 'Permits ÷ applications'),
+      kpi('Applications', d ? comma(d.apps) : l && l.apps ? comma(l.apps) : '—', d ? comma(d.drew) + ' drew' : l && l.permits ? comma(l.permits) + ' permits' : ''),
+      kpi('Success' + (l && l.year ? ', ' + l.year : ''), l && l.success != null ? pct(l.success) : '—', l && l.hunters ? comma(l.harvest) + ' of ' + comma(l.hunters) + ' hunters' : 'Not reported'),
+      l && l.p4 != null ? kpi('4+ pt bucks', pct(l.p4), comma(l.p4n) + ' of ' + comma(l.bucks) + ' bucks') : null,
+    ].filter(Boolean));
+
+    const cards = [];
+    // ----- Map of the hunt's units
+    const mapBox = el('div', { class: 'ep-map ep-huntmap' });
+    cards.push(el('section', { class: 'ep-card' }, el('h2', { text: 'Where it is' }),
+      el('p', { class: 'ep-cap', text: (h.units.length === 1 ? 'The ' + lu : 'The ' + h.units.length + ' ' + Us) + ' this hunt covers, in orange. Tap one to open it.' + (h.where ? ' Area: ' + h.where : '') }), mapBox));
+    H.drawMap = () => drawHuntMap(mapBox, h);
+
+    // ----- Points
+    const pr = h.points || {};
+    const ptsTab = (k) => {
+      const rows = (pr[k] || []).filter((r) => r[1] > 0);
+      if (!rows.length) return null;
+      const cr = creepOf(h, k), av = avgDrawn(h, k), ly = cr && MY.pts != null && k === who ? likelyYear(cr, MY.pts, REGS.year + 1) : null;
+      return el('div', {}, el('h3', { text: k === 'nr' ? 'Nonresidents' : 'Residents' }),
+        el('p', { class: 'ep-cap', text: [cr ? 'Points needed to draw by points in ' + cr.year + ': ' + d3.format('.1~f')(cr.now) + trendTxt(cr) : '', av ? 'Average points of those who drew: ' + d3.format('.1f')(av.avg) : '',
+          ly ? (ly === Infinity ? 'At your points, not at this pace.' : 'At your ' + MY.pts + ' points, likely ' + ly + '.') : ''].filter(Boolean).join('. ') }),
+        el('div', { class: 'ep-tablewrap' }, el('table', { class: 'ep-rtable' }, el('thead', {}, el('tr', {}, ...['Points', 'Applicants', 'Drew', 'Odds'].map((t, i) => el('th', { class: i ? null : 'l', text: t })))),
+          el('tbody', {}, ...rows.slice().reverse().map((r) => el('tr', { class: MY.pts != null && k === who && r[0] === MY.pts ? 'ep-on' : null },
+            el('td', { class: 'l', text: String(r[0]) }), el('td', { text: comma(r[1]) }), el('td', { text: comma(r[2]) }), el('td', { text: oneIn(r[1] ? r[2] / r[1] : null) })))))));
+    };
+    const pts = [ptsTab('res'), ptsTab('nr')].filter(Boolean);
+    if (pts.length) cards.push(el('section', { class: 'ep-card' }, el('h2', { text: 'Draw by points, ' + (d ? d.year : '') }),
+      el('p', { class: 'ep-cap', text: 'Applicants and winners at each point level in the latest draw. Your row is highlighted when you\'ve entered your points on the planner.' }), el('div', { class: 'ep-ptsgrid' }, ...pts)));
+
+    // ----- Year by year
+    const yrs = Object.entries(h.hist || {}).sort((a, b) => b[0] - a[0]);
+    if (yrs.length) {
+      const has = (f) => yrs.some(([, v]) => v[f] != null);
+      const cols = [['Year', (y) => y], has('a') && ['Applications', (y, v) => v.a != null ? comma(v.a) : '—'], has('d') && ['Drawn', (y, v) => v.d != null ? comma(v.d) : '—'],
+        has('a') && ['Odds', (y, v) => v.a ? oneIn(Math.min(1, v.d / v.a)) : '—'], has('ra') && ['Res odds', (y, v) => v.ra ? oneIn(Math.min(1, v.rd / v.ra)) : '—'],
+        has('na') && ['NR odds', (y, v) => v.na ? oneIn(Math.min(1, v.nd / v.na)) : '—'], has('h') && ['Hunters', (y, v) => v.h != null ? comma(v.h) : '—'],
+        has('k') && ['Harvest', (y, v) => v.k != null ? comma(v.k) : '—'], has('h') && ['Success', (y, v) => v.h ? pct(v.k / v.h) : '—'],
+        has('p4') && ['4+ pt', (y, v) => v.m ? pct(v.p4 / v.m) : '—']].filter(Boolean);
+      cards.push(el('section', { class: 'ep-card' }, el('h2', { text: 'Year by year' }),
+        el('p', { class: 'ep-cap', text: 'Every season on record for this hunt number. Odds are drawn ÷ applications; success is the share of permit holders who reported a kill.' }),
+        el('div', { class: 'ep-tablewrap' }, el('table', { class: 'ep-rtable ep-freeze' }, el('thead', {}, el('tr', {}, ...cols.map(([t], i) => el('th', { class: i ? null : 'l', text: t })))),
+          el('tbody', {}, ...yrs.map(([y, v]) => el('tr', {}, ...cols.map(([, f], i) => el('td', { class: i ? null : 'l', text: f(y, v) })))))))));
+    }
+
+    // ----- Snow during the hunt
+    const sn = SNOW && SNOW.hunts ? SNOW.hunts[key] : null;
+    if (sn) cards.push(el('section', { class: 'ep-card' }, el('h2', { text: 'Snow during the hunt' }),
+      el('p', {}, 'In a typical year, ' + sn.s + '% of the hunt\'s ' + Us + ' have 6+ inches of snow during its dates (' + sn.sl + '% in a low-snow year, ' + sn.sh + '% in a big-snow year). Average depth ' + sn.d + ' in.'
+        + (sn.hs != null ? ' In the upper third by elevation: ' + sn.hs + '% (' + sn.hsh + '% in a big-snow year).' : '')),
+      el('p', { class: 'ep-cap', text: 'From NOAA\'s SNODAS daily snow grids' + (Array.isArray(SNOW.years) ? ', ' + SNOW.years.join('–') : '') + '.' })));
+
+    // ----- Units it covers
+    cards.push(el('section', { class: 'ep-card' }, el('h2', { text: cap(h.units.length === 1 ? U : Us) + ' it covers' }),
+      el('p', { class: 'ep-cap', text: 'General-season figures for each ' + U + ' (' + (MNAME[EP.method] || '').toLowerCase() + ', last 5 seasons) give a feel for the ground; this hunt\'s own numbers are above.' }),
+      el('div', { class: 'ep-tablewrap' }, el('table', { class: 'ep-rtable' }, el('thead', {}, el('tr', {}, ...[cap(U), 'Public land', 'General success', 'Hunters/yr'].map((t, i) => el('th', { class: i ? null : 'l', text: t })))),
+        el('tbody', {}, ...h.units.map((u) => {
+          const info = unitInfo.get(u) || {};
+          const r = unitStats.find((x) => x.unit === u && x.win === '5' && x.method === EP.method) || unitStats.find((x) => x.unit === u && x.win === '5');
+          return el('tr', {}, el('td', { class: 'l' }, el('a', { href: '../unit/#u=' + encodeURIComponent(u), text: uname(u) })),
+            el('td', { text: info.publicShare != null ? pct(info.publicShare) : '—' }), el('td', { text: r && r.success != null ? pct(r.success) : '—' }), el('td', { text: r && r.hunters != null ? comma(Math.round(r.hunters)) : '—' }));
+        }))))));
+
+    // ----- Rules and notes
+    const notes = [h.who ? 'Who can apply: ' + h.who : '', ...(h.notes || [])].filter(Boolean);
+    if (notes.length) cards.push(el('section', { class: 'ep-card' }, el('h2', { text: 'Rules and notes' }), el('ul', {}, ...notes.map((t) => el('li', { text: t }))),
+      el('p', { class: 'ep-cap', text: 'Check ' + REGS.agency + '\'s regulations before you apply: hunt boundaries, dates and rules change.' })));
+    cards.push(el('p', {}, el('a', { href: '/plan/', text: 'See when you\'d likely draw it on your plan →' })));
+    H.body.replaceChildren(...cards);
+    safe(H.drawMap);
+    safe(drawCost);
+  }
+  function drawHuntMap(box, h) {
+    const W = Math.max(280, box.clientWidth || 600), Hh = Math.round(Math.min(420, W * 0.7));
+    const mine = new Set(h.units.map(String));
+    const sel = { type: 'FeatureCollection', features: S.geo.features.filter((f) => mine.has(String(f.properties.unit))) };
+    if (!sel.features.length) { box.replaceChildren(el('p', { class: 'ep-cap', text: 'No map outline for this hunt\'s ' + Us + '.' })); return; }
+    const proj = d3.geoMercator().fitExtent([[12, 12], [W - 12, Hh - 12]], sel);
+    // zoom out a little so the neighbors show around the hunt
+    proj.scale(proj.scale() * 0.7).translate([W / 2, Hh / 2]).center(d3.geoCentroid(sel));
+    const path = d3.geoPath(proj);
+    box.replaceChildren();
+    const svg = d3.select(box).append('svg').attr('viewBox', `0 0 ${W} ${Hh}`).attr('width', '100%').attr('role', 'img').attr('aria-label', 'Map of the hunt\'s ' + Us);
+    svg.append('g').selectAll('path').data(S.geo.features).join('path').attr('d', path)
+      .style('fill', (f) => mine.has(String(f.properties.unit)) ? 'var(--blaze)' : 'var(--color-panel-2, #e8e4da)')
+      .style('fill-opacity', (f) => mine.has(String(f.properties.unit)) ? 0.75 : 1)
+      .style('stroke', 'var(--color-fg)').style('stroke-opacity', 0.35).style('stroke-width', 0.8).style('cursor', 'pointer')
+      .on('click', (ev, f) => { location.href = '../unit/#u=' + encodeURIComponent(f.properties.unit); })
+      .append('title').text((f) => uname(f.properties.unit));
+    svg.append('g').selectAll('text').data(S.geo.features.filter((f) => path.area(f) > 300)).join('text')
+      .attr('transform', (f) => { const c = path.centroid(f); return isNaN(c[0]) ? 'translate(-99,-99)' : `translate(${c[0]},${c[1]})`; })
+      .attr('text-anchor', 'middle').attr('dy', '0.35em').style('font-size', '11px').style('font-weight', (f) => mine.has(String(f.properties.unit)) ? 700 : 400)
+      .style('pointer-events', 'none').style('fill', 'var(--color-fg)').text((f) => f.properties.unit);
+  }
   function select(u) { EP.sel = u; PICKED = true; redraw(); }
   if (VIEW === 'unit') buildUnitPage();
+  else if (VIEW === 'hunt') buildHuntPage();
   else loadRegs().then((d) => { if (!d || !Object.keys(d.hunts || {}).length) { if (EP.mode === 'd') EP.mode = 'g'; drawModeBar(); return; } drawModeBar(); if (EP.mode === 'd') redraw(); else safe(drawMap); });
   redraw();
   let rt;
-  new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => (VIEW === 'unit' ? [drawUnitMap, drawTrend, ...(SNOW ? [drawSnow] : [])] : [drawMap, drawScatter, drawTrend]).forEach(safe), 150); }).observe(root);
+  new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => (VIEW === 'hunt' ? [() => H.drawMap && H.drawMap()] : VIEW === 'unit' ? [drawUnitMap, drawTrend, ...(SNOW ? [drawSnow] : [])] : [drawMap, drawScatter, drawTrend]).forEach(safe), 150); }).observe(root);
 }
 }
 
