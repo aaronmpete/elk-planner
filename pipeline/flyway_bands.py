@@ -31,6 +31,27 @@ from common import CACHE, ROOT, SITE_DATA, get_json  # noqa: E402
 
 SB = "https://www.sciencebase.gov/catalog"
 ITEM_OF = {}  # file name -> ScienceBase item id
+ROW_OF = {}  # file name -> ScienceBase cloud file reference, for a temporary download link
+GRAPHQL = "https://api.sciencebase.gov/graphql"
+
+
+def cloud_link(name):
+    """Temporary S3 link for a cloud-stored public file (what ScienceBase's download page asks for)."""
+    row = ROW_OF.get(name)
+    if not row:
+        return None
+    q = "query getS3DownloadUrl($input: SaveFileInputs){ getS3DownloadUrl(input: $input){ downloadUri } }"
+    body = json.dumps({"query": q, "variables": {"input": {"selectedRows": [row]}}}).encode()
+    req = urllib.request.Request(GRAPHQL, data=body, headers={"Content-Type": "application/json", "User-Agent": "elk-planner data build"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            j = json.loads(r.read())
+        link = ((j.get("data") or {}).get("getS3DownloadUrl") or [{}])[0].get("downloadUri")
+        print("  cloud link:", "ok" if link else j, flush=True)
+        return link
+    except Exception as e:
+        print("  cloud link failed:", e, flush=True)
+        return None
 STATES = {"US-WA", "US-OR", "US-ID", "US-MT", "WA", "OR", "ID", "MT"}
 GEESE = re.compile(r"goose|brant|swan", re.I)
 WATERFOWL = re.compile(r"duck|teal|wigeon|mallard|pintail|gadwall|shoveler|goose|swan|scaup|canvasback|redhead|"
@@ -63,8 +84,9 @@ def files_of(item_id, depth=0):
         # big files open a web app at their ScienceBase link; their S3 bucket and key give a direct download
         b, k = f.get("bucket"), f.get("key")
         plain = f.get("url") or f.get("downloadUri")
-        byname = f"{SB}/file/get/{item_id}?name={urllib.parse.quote(n)}" if n else plain
-        out.append((n, byname if b else plain, f.get("size"), plain, item_id))
+        if b and k and f.get("cuid"):
+            ROW_OF[n] = {"cuid": f["cuid"], "key": k, "title": f.get("title") or "", "useForPreview": bool(f.get("useForPreview"))}
+        out.append((n, plain, f.get("size"), plain, item_id))
 
     if depth < 2:
         kids = get_json(f"{SB}/items", {"parentId": item_id, "format": "json", "max": 100, "fields": "title"})
@@ -74,6 +96,7 @@ def files_of(item_id, depth=0):
 
 
 def download(url, name, alt=None):
+    url = cloud_link(name) or url
     os.makedirs(os.path.join(CACHE, "bbl"), exist_ok=True)
     path = os.path.join(CACHE, "bbl", name)
     if os.path.exists(path) and os.path.getsize(path) > 0:
