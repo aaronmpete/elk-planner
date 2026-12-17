@@ -1,0 +1,38 @@
+name: Flyway Forecast band recoveries
+# Builds site/data/flyway-bands.json from the USGS Bird Banding Laboratory dataset (released once a year), and
+# commits it if it changed. Large download, so it runs by hand, when the script changes, and every August.
+on:
+  workflow_dispatch: {}
+  schedule:
+    - cron: "41 13 20 8 *"
+  push:
+    branches: [main]
+    paths:
+      - "pipeline/flyway_bands.py"
+      - ".github/workflows/flyway-bands.yml"
+permissions:
+  contents: write
+concurrency:
+  group: flyway-bands
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r pipeline/requirements.txt
+      - run: python pipeline/flyway_bands.py
+      - name: Commit changed data
+        run: |
+          git add -N site/data/flyway-bands.json 2>/dev/null || true
+          if git diff --quiet -- site/data; then echo "No changes."; exit 0; fi
+          git config user.name "elk-planner bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add site/data/flyway-bands.json
+          git commit -m "Refresh Flyway band recoveries $(date -u +%Y-%m-%d)"
+          git pull --rebase -q
+          git push

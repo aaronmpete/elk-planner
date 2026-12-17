@@ -1,0 +1,241 @@
+"""Band recoveries for the Flyway Forecast: where the ducks and geese shot in each area were banded, and when.
+
+Source: USGS Bird Banding Laboratory, North American Bird Banding Program dataset on ScienceBase (public domain).
+Gamebird locations in the release are generalized to 1-degree blocks, which is fine at flyway scale.
+
+How it works:
+  1. Find the newest "North American Bird Banding Program Dataset" item on ScienceBase and list its files.
+  2. Stream the waterfowl file(s): pass 1 keeps encounters of ducks and geese shot in WA, OR, ID and MT;
+     pass 2 finds where each of those bands was put on.
+  3. Writes site/data/flyway-bands.json: for each hunting area (encounters within ~1.5 degrees), banding origins
+     counted by 1-degree block and region, and recoveries by month, split ducks / geese.
+
+Column names are matched loosely because they change between releases; the first lines of each file are
+printed so the log shows what was found. Run: python pipeline/flyway_bands.py
+"""
+import csv
+import io
+import json
+import math
+import os
+import re
+import sys
+import time
+import urllib.request
+import zipfile
+from collections import Counter, defaultdict
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from common import CACHE, ROOT, SITE_DATA, get_json  # noqa: E402
+
+SB = "https://www.sciencebase.gov/catalog"
+STATES = {"US-WA", "US-OR", "US-ID", "US-MT", "WA", "OR", "ID", "MT"}
+GEESE = re.compile(r"goose|brant|swan", re.I)
+WATERFOWL = re.compile(r"duck|teal|wigeon|mallard|pintail|gadwall|shoveler|goose|swan|scaup|canvasback|redhead|"
+                       r"bufflehead|goldeneye|merganser|brant|scoter|eider|whistling", re.I)
+csv.field_size_limit(10 ** 8)
+
+
+def areas():
+    src = open(os.path.join(ROOT, "functions", "api", "_flyway.js")).read()
+    block = src[src.index("export const AREAS"):src.index("];", src.index("export const AREAS"))]
+    return [{"id": m.group(1), "lat": float(m.group(2)), "lon": float(m.group(3))}
+            for m in re.finditer(r"id: '(\w+)', lat: ([\d.-]+), lon: ([\d.-]+)(, up: 1)?", block) if not m.group(4)]
+
+
+def find_item():
+    r = get_json(f"{SB}/items", {"q": "North American Bird Banding Program Dataset", "format": "json", "max": 40, "fields": "title,dateCreated"})
+    items = [i for i in r.get("items", []) if re.match(r"North American Bird Banding Program Dataset 1960-\d{4}", i.get("title", ""))]
+    items.sort(key=lambda i: re.search(r"1960-(\d{4})", i["title"]).group(1), reverse=True)
+    if not items:
+        raise SystemExit("no banding dataset found on ScienceBase")
+    print("dataset:", items[0]["title"], items[0]["id"], flush=True)
+    return items[0]["id"]
+
+
+def files_of(item_id, depth=0):
+    it = get_json(f"{SB}/item/{item_id}", {"format": "json"})
+    out = [(f.get("name"), f.get("url") or f.get("downloadUri"), f.get("size")) for f in it.get("files", [])]
+    if depth < 2:
+        kids = get_json(f"{SB}/items", {"parentId": item_id, "format": "json", "max": 100, "fields": "title"})
+        for k in kids.get("items", []):
+            out += files_of(k["id"], depth + 1)
+    return out
+
+
+def download(url, name):
+    os.makedirs(os.path.join(CACHE, "bbl"), exist_ok=True)
+    path = os.path.join(CACHE, "bbl", name)
+    if os.path.exists(path) and os.path.getsize(path) > 0:
+        return path
+    for i in range(4):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "elk-planner data build"})
+            with urllib.request.urlopen(req, timeout=600) as r, open(path + ".part", "wb") as fh:
+                while True:
+                    b = r.read(1 << 20)
+                    if not b:
+                        break
+                    fh.write(b)
+            os.replace(path + ".part", path)
+            return path
+        except Exception as e:
+            print("  download retry:", e, flush=True)
+            time.sleep(20 * (i + 1))
+    raise RuntimeError("download failed: " + name)
+
+
+def rows(path):
+    """Yield dict rows from a .csv or every .csv inside a .zip."""
+    if path.endswith(".zip"):
+        with zipfile.ZipFile(path) as z:
+            for n in z.namelist():
+                if n.lower().endswith((".csv", ".txt")):
+                    with z.open(n) as fh:
+                        yield from csv.DictReader(io.TextIOWrapper(fh, "utf-8", errors="replace"))
+    else:
+        with open(path, newline="", encoding="utf-8", errors="replace") as fh:
+            yield from csv.DictReader(fh)
+
+
+def col(header, *pats):
+    for p in pats:
+        for h in header:
+            if re.fullmatch(p, h, re.I):
+                return h
+    for p in pats:
+        for h in header:
+            if re.search(p, h, re.I):
+                return h
+    return None
+
+
+def num(v):
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def main():
+    item = find_item()
+    files = files_of(item)
+    for n, u, s in files:
+        print(f"  file: {n}  {round((s or 0) / 1e6)} MB", flush=True)
+    # species lookup table, if the release has one
+    species = {}
+    sp_file = next(((n, u) for n, u, s in files if n and re.search(r"species", n, re.I) and n.lower().endswith((".csv", ".zip"))), None)
+    if sp_file:
+        for r in rows(download(sp_file[1], sp_file[0])):
+            h = list(r.keys())
+            k, nm = col(h, r"species_id", r"sp.*id", r"aou"), col(h, r"species_name", r"common_name", r"name")
+            if k and nm:
+                species[r[k].strip()] = r[nm].strip()
+        print("species table:", len(species), "entries", flush=True)
+    # data files: prefer ones whose name says waterfowl / ducks / geese; otherwise every big csv/zip
+    data = [(n, u, s) for n, u, s in files if n and n.lower().endswith((".csv", ".zip")) and not re.search(r"species|age|sex|code|status|type|condition|lookup|readme", n, re.I)]
+    wf = [f for f in data if re.search(r"waterfowl|duck|geese|goose|anatid|gamebird", f[0], re.I)]
+    data = wf or data
+    print("using:", [n for n, _, _ in data], flush=True)
+    total = sum(sz or 0 for _, _, sz in data)
+    print("total download:", round(total / 1e9, 1), "GB", flush=True)
+    if total > 9e9:
+        raise SystemExit("too big for one runner; narrow the file choice (see the file list above)")
+
+    A = areas()
+    shot = {}  # band -> encounter info
+    first = True
+    for n, u, s in data:
+        path = download(u, n)
+        cols = None
+        for r in rows(path):
+            if cols is None:
+                h = list(r.keys())
+                cols = {
+                    "band": col(h, r"band", r"original_band", r"band_num.*"),
+                    "type": col(h, r"event_type", r"record_type", r"type"),
+                    "how": col(h, r"how_obtained.*code", r"how_obtained.*", r"how.*"),
+                    "sp": col(h, r"species_id", r"species.*", r"sp.*"),
+                    "lat": col(h, r"lat_dd", r"lat.*decimal.*", r".*lat.*"),
+                    "lon": col(h, r"lon_dd", r"lon.*decimal.*", r".*lon.*"),
+                    "month": col(h, r"event_month", r"month", r".*month.*"),
+                    "year": col(h, r"event_year", r"year", r".*year.*"),
+                    "date": col(h, r"event_date", r".*date.*"),
+                    "region": col(h, r"iso_subdivision", r"state.*", r".*subdivision.*", r"region"),
+                }
+                print(n, "columns:", h[:40], flush=True)
+                print("matched:", cols, flush=True)
+            if first:
+                print("sample:", dict(list(r.items())[:20]), flush=True)
+                first = False
+            sp = species.get((r.get(cols["sp"]) or "").strip(), r.get(cols["sp"]) or "")
+            if species and not WATERFOWL.search(sp):
+                continue
+            t = (r.get(cols["type"]) or "").strip().upper()
+            if t and not t.startswith("E"):
+                continue
+            how = (r.get(cols["how"]) or "").strip()
+            if how and how.lstrip("0") not in ("1", ""):  # 1 = shot
+                continue
+            lat, lon = num(r.get(cols["lat"])), num(r.get(cols["lon"]))
+            reg = (r.get(cols["region"]) or "").strip().upper()
+            if lat is None or lon is None:
+                continue
+            if reg and reg not in STATES and not (41.5 <= lat <= 49.5 and -125 <= lon <= -104):
+                continue
+            if not (41.5 <= lat <= 49.5 and -125 <= lon <= -104):
+                continue
+            m = r.get(cols["month"]) or (r.get(cols["date"]) or "")[5:7]
+            shot[(r.get(cols["band"]) or "").strip()] = {"lat": lat, "lon": lon, "m": int(m) if str(m).isdigit() else None,
+                                                         "g": bool(GEESE.search(sp)), "sp": sp}
+    print("shot encounters in WA/OR/ID/MT:", len(shot), flush=True)
+    # pass 2: where those bands went on
+    origin = {}
+    for n, u, s in data:
+        path = download(u, n)
+        for r in rows(path):
+            b = (r.get(cols["band"]) or "").strip()
+            if b not in shot or b in origin:
+                continue
+            t = (r.get(cols["type"]) or "").strip().upper()
+            if t and not t.startswith("B"):
+                continue
+            lat, lon = num(r.get(cols["lat"])), num(r.get(cols["lon"]))
+            if lat is not None and lon is not None:
+                origin[b] = (lat, lon, (r.get(cols["region"]) or "").strip().upper())
+    print("with banding location:", len(origin), flush=True)
+
+    def region(lat, lon, reg):
+        if reg:
+            return reg.replace("US-", "").replace("CA-", "")
+        return f"{round(lat)},{round(lon)}"
+
+    out = {"source": "USGS Bird Banding Laboratory (North American Bird Banding Program)", "areas": {}}
+    for a in A:
+        near = [(b, e) for b, e in shot.items() if abs(e["lat"] - a["lat"]) <= 1.5 and abs(e["lon"] - a["lon"]) <= 2.0]
+        res = {}
+        for grp, gname in ((False, "ducks"), (True, "geese")):
+            sel = [(b, e) for b, e in near if e["g"] == grp]
+            months = Counter(e["m"] for _, e in sel if e["m"])
+            blocks, regions, dist = Counter(), Counter(), []
+            for b, e in sel:
+                o = origin.get(b)
+                if not o:
+                    continue
+                blocks[(math.floor(o[0]) + 0.5, math.floor(o[1]) + 0.5)] += 1
+                regions[region(*o)] += 1
+                dist.append(math.hypot((o[1] - e["lon"]) * 75, (o[0] - e["lat"]) * 111))
+            res[gname] = {"n": len(sel), "months": {str(k): v for k, v in sorted(months.items())},
+                          "regions": regions.most_common(12),
+                          "blocks": [[lat, lon, c] for (lat, lon), c in blocks.most_common(150)],
+                          "median_km": round(sorted(dist)[len(dist) // 2]) if dist else None,
+                          "species": Counter(e["sp"] for _, e in sel).most_common(8)}
+        out["areas"][a["id"]] = res
+    path = os.path.join(SITE_DATA, "flyway-bands.json")
+    with open(path, "w") as fh:
+        json.dump(out, fh, separators=(",", ":"))
+    print("wrote", path)
+
+
+if __name__ == "__main__":
+    main()
