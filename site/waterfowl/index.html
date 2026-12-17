@@ -165,7 +165,12 @@ nav a.on{background:rgba(255,255,255,.12);color:#fff;font-weight:600}
 .bird div{background:var(--bg);border-radius:10px;padding:6px 8px}.bird b{display:block;font-family:"Barlow Condensed";font-size:24px;line-height:1}.bird span{font-size:13px;color:var(--mute)}
 .splist{font-size:14px;margin:4px 0 0;padding-inline-start:18px}
 #hist p{margin:6px 0;font-size:15px}
-#bands p{margin:6px 0;font-size:15px}.bcols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#bands p{margin:6px 0;font-size:15px}
+#season p{margin:6px 0;font-size:15px}.ssn{display:grid;grid-template-columns:8.5em minmax(0,1fr) 6.2em;gap:8px;align-items:center;margin:5px 0;font-size:14px}
+.ssn .sl{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:1px;align-items:end;height:26px}
+.ssn .sl i{display:block;background:#2f97a8;border-radius:1px;min-height:1px}.ssn.g .sl i{background:#6fc3e0}.ssn .sl i.now{background:var(--blaze)}
+.ssn small{color:var(--mute);font-size:12.5px;line-height:1.2}.ssm{display:grid;grid-template-columns:8.5em minmax(0,1fr) 6.2em;gap:8px;font-size:12px;color:var(--mute)}
+.ssm span{display:flex;justify-content:space-between}.bcols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .brow{display:grid;grid-template-columns:minmax(0,1fr) 3em;gap:6px;align-items:center;font-size:14px;margin:3px 0}
 .brow i{display:block;height:8px;border-radius:99px;background:var(--blaze);margin-top:2px}.brow.g i{background:#6fc3e0}
 .mo{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;align-items:end;height:44px;margin-top:6px}.mo div{display:flex;flex-direction:column;justify-content:flex-end;height:100%}
@@ -212,6 +217,8 @@ nav a.on{background:rgba(255,255,255,.12);color:#fff;font-weight:600}
         <div class="water" id="water"></div>
         <h3 style="margin-top:14px">Birds reported</h3>
         <div id="birds"></div>
+        <h3 style="margin-top:14px">When they're here</h3>
+        <div id="season"></div>
         <h3 style="margin-top:14px">Where the birds come from</h3>
         <div id="bands"></div>
         <h3 style="margin-top:14px">Past seasons</h3>
@@ -673,7 +680,7 @@ function drawPanel(){
   $('upT').innerHTML=ups.length?ups.map(x=>{const st=x.wsi>thr?(x.left>.3?'Pushing':'Emptied'):'Holding';const c=st==='Pushing'?'var(--push)':st==='Emptied'?'var(--lock)':'var(--quiet)';
     const tr=x.d3>3?'getting colder':x.d3<-3?'warming':'steady';
     return `<div><div><b>${esc(x.u.n)}</b><span>${st==='Holding'?'Open water, birds staying':st==='Pushing'?Math.round(x.left*100)+'% of birds still there · '+tr:'Mostly emptied'}</span></div><div class="bar"><i style="width:${clamp(x.wsi/(thr*3),0.02,1)*100}%;background:${c}"></i><u></u></div><span class="chip" style="background:${c}">${st}</span></div>`}).join(''):`<div><div>Nothing in this tool sits north of here yet. Its birds come from the boreal forest and arctic.</div></div>`;
-  drawRank();drawHist();drawCall();drawBands();
+  drawRank();drawHist();drawCall();drawBands();drawSeason();
 }
 function drawHist(){const a=BY[sel],el=$('hist');if(!el)return;const H=HIST?.areas?.[sel];const out=[];
   const t0=dateOf(DATA.today),y0=t0.getMonth()>=9?t0.getFullYear():t0.getFullYear()-1;
@@ -705,6 +712,19 @@ function drawOrigins(){if(!LM)return;LM.origins.clearLayers();const B=BANDS?.are
   for(const [k,c] of [['ducks','#ff6a13'],['geese','#6fc3e0']]){const bl=B[k]?.blocks||[],mx=Math.max(1,...bl.map(b=>b[2]));
     for(const [lat,lon,n] of bl){const w=n/mx;L.polyline([[lat,lon],[a.lat,a.lon]],{pane:'line',color:c,weight:1+3*w,opacity:.15+.5*w,interactive:false}).addTo(LM.origins);
       L.circleMarker([lat,lon],{pane:'wet',radius:3+9*Math.sqrt(w),color:'#fff',weight:1,fillColor:c,fillOpacity:.85}).bindTooltip(`${n} ${k} banded here`).addTo(LM.origins)}}}
+function drawSeason(){const el=$('season');if(!el)return;const S=ABUN?.areas?.[sel];
+  if(!S||!ABUN.weeks){el.innerHTML=`<p class="small muted">${DATA.live?'Week-by-week abundance is still being built.':'Week-by-week abundance shows on the live site.'}</p>`;return}
+  // Sept through March, in season order
+  const W=ABUN.weeks.map((d,k)=>({k,m:+d.slice(5,7),d:+d.slice(8,10)})).filter(w=>w.m>=9||w.m<=3).sort((x,y)=>((x.m+3)%12*40+x.d)-((y.m+3)%12*40+y.d));
+  const t=dateOf(DATA.today),tm=t.getMonth()+1,td=t.getDate();
+  let now=-1,best=1e9;W.forEach((w,j)=>{const dd=Math.abs(((w.m+3)%12*31+w.d)-((tm+3)%12*31+td));if(dd<best){best=dd;now=j}});
+  const part=d=>d<=10?'early':d<=20?'mid':'late';
+  const rows=Object.entries(S).map(([code,v])=>{const vals=W.map(w=>v[w.k]||0),pk=Math.max(...vals);return {code,vals,pk}}).filter(r=>r.pk>0.02).sort((x,y)=>y.pk-x.pk).slice(0,8);
+  if(!rows.length){el.innerHTML='<p class="small muted">Not enough eBird data near this spot.</p>';return}
+  el.innerHTML=`<p class="small">Typical numbers week by week, September to March. The orange bar is this week.</p>
+  <div class="ssm"><span></span><span><b>Sep</b><b>Nov</b><b>Jan</b><b>Mar</b></span><span></span></div>`+rows.map(r=>{const j=r.vals.indexOf(r.pk),w=W[j],pct=now>=0?Math.round(r.vals[now]/r.pk*100):null;
+    return `<div class="ssn ${ABUN.geese?.includes(r.code)?'g':''}"><span>${esc(ABUN.species[r.code]||r.code)}</span><span class="sl">${r.vals.map((x,k)=>`<i class="${k===now?'now':''}" style="height:${Math.max(4,x/r.pk*100)}%"></i>`).join('')}</span><small>Peak ${part(w.d)} ${MO[w.m-1]}${pct!=null?'<br>Now '+pct+'%':''}</small></div>`}).join('')+
+  `<p class="small muted">Source: eBird Status and Trends, Cornell Lab of Ornithology. Modeled from years of birder checklists; bars are scaled to each species' own peak.</p>`}
 function drawRank(){
   const stF=$('stF').value,i=day,home=BY[store.get('gp_fly_home','wa_basin')]||BY.wa_basin;
   const L=HUNT.filter(a=>!stF||a.st===stF).map(a=>{const b=both(a.id,i);return {a,p:pressure(a.id,i),b,v:top2(b)}}).filter(x=>x.p&&x.v).sort((x,y)=>y.v.score-x.v.score);
@@ -806,7 +826,7 @@ function route(){const h=location.hash.slice(1);
   if(v==='areas')drawFavs();if(v==='reports')drawReports();}
 
 /* ---------- boot ---------- */
-let WETDATA=null,HIST=null,HARV=null,BANDS=null;
+let WETDATA=null,HIST=null,HARV=null,BANDS=null,ABUN=null;
 const getJ=async u=>{try{const r=await fetch(u,{cache:'no-store'});return r.ok?await r.json():null}catch(e){return null}};
 // NWS on top of the model blend: real station readings replace modeled past days; the official forecast is
 // blended into the next 7 days (40% NWS, 60% models).
@@ -817,7 +837,7 @@ function mergeNws(j){const N=j.feeds?.nws?.areas;if(!N)return;
       if(i<j.today&&o){r.t[i]=o.mean;if(r.tmin)r.tmin[i]=o.lo;if(r.tmax)r.tmax[i]=o.hi;r.obs[i]=1}
       else if(i>=j.today&&i<=j.today+7&&f&&f.lo!=null&&f.hi!=null){const nm=(f.lo+f.hi)/2;r.t[i]=+(.6*r.t[i]+.4*nm).toFixed(1);if(r.tmin)r.tmin[i]=+(.6*r.tmin[i]+.4*f.lo).toFixed(1);if(r.tmax)r.tmax[i]=+(.6*r.tmax[i]+.4*f.hi).toFixed(1);r.nws=1}}
     r.station=nw.station}}
-async function loadWet(){[WETDATA,HIST,HARV,BANDS]=await Promise.all([getJ('/data/flyway-water.json'),getJ('/data/flyway-history.json'),getJ('/data/flyway-harvest.json'),getJ('/data/flyway-bands.json')])}
+async function loadWet(){[WETDATA,HIST,HARV,BANDS,ABUN]=await Promise.all([getJ('/data/flyway-water.json'),getJ('/data/flyway-history.json'),getJ('/data/flyway-harvest.json'),getJ('/data/flyway-bands.json'),getJ('/data/flyway-abundance.json')])}
 async function load(){
   const own=/(^|\.)(big)?gameplanner\.com$|(^|\.)elk-planner\.pages\.dev$/.test(location.hostname)||/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   try{const r=await fetch('/api/flyway',{cache:'no-store'});if(r.ok){const j=await r.json();if(j&&j.areas&&j.start){j.live=true;mergeNws(j);const t=new Date();t.setHours(0,0,0,0);j.today=clamp(Math.round((t-parseD(j.start))/864e5),0,j.n-1);return j}}}catch(e){}

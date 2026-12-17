@@ -3,6 +3,7 @@ name: Flyway Forecast history, harvest, springs
 #   flyway-history.json  past seasons from Open-Meteo historical weather (freeze dates, push days)
 #   flyway-harvest.json  WDFW duck and goose harvest by county, 2013 on
 #   flyway-water.json    USGS springs, seeps and named lakes near each area
+#   flyway-abundance.json eBird Status and Trends weekly abundance (needs the EBIRDST_KEY secret)
 # Runs monthly, by hand, and whenever the Flyway pipeline scripts or area list change.
 on:
   workflow_dispatch: {}
@@ -27,11 +28,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -r pipeline/requirements.txt
+      - run: pip install -r pipeline/requirements.txt rasterio numpy
       - name: Harvest reports
         run: python pipeline/flyway_harvest.py || echo "harvest build failed"
       - name: Past seasons
         run: python pipeline/flyway_history.py || echo "history build failed"
+      - name: Weekly abundance (eBird Status and Trends)
+        env:
+          EBIRDST_KEY: ${{ secrets.EBIRDST_KEY }}
+        run: python pipeline/flyway_abundance.py || echo "abundance build failed"
       - name: Springs and lakes
         run: python pipeline/flyway_water.py || echo "springs build failed"
       - name: Commit changed data
