@@ -55,7 +55,7 @@ def find_item():
 
 def files_of(item_id, depth=0):
     it = get_json(f"{SB}/item/{item_id}", {"format": "json"})
-    out = [(f.get("name"), f.get("url") or f.get("downloadUri"), f.get("size")) for f in it.get("files", [])]
+    out = [(f.get("name"), f.get("downloadUri") or f.get("url"), f.get("size"), f.get("url")) for f in it.get("files", [])]
     if depth < 2:
         kids = get_json(f"{SB}/items", {"parentId": item_id, "format": "json", "max": 100, "fields": "title"})
         for k in kids.get("items", []):
@@ -63,7 +63,7 @@ def files_of(item_id, depth=0):
     return out
 
 
-def download(url, name):
+def download(url, name, alt=None):
     os.makedirs(os.path.join(CACHE, "bbl"), exist_ok=True)
     path = os.path.join(CACHE, "bbl", name)
     if os.path.exists(path) and os.path.getsize(path) > 0:
@@ -77,6 +77,16 @@ def download(url, name):
                     if not b:
                         break
                     fh.write(b)
+            with open(path + ".part", "rb") as fh:
+                head = fh.read(4)
+            if name.lower().endswith(".zip") and head[:2] != b"PK":
+                with open(path + ".part", "rb") as fh:
+                    print("  not a zip from", url, ":", fh.read(300), flush=True)
+                os.remove(path + ".part")
+                if alt and alt != url:
+                    url, alt = alt, None
+                    continue
+                raise RuntimeError("not a zip: " + name)
             os.replace(path + ".part", path)
             return path
         except Exception as e:
@@ -120,24 +130,35 @@ def num(v):
 def main():
     item = find_item()
     files = files_of(item)
-    for n, u, s in files:
-        print(f"  file: {n}  {round((s or 0) / 1e6)} MB", flush=True)
+    files = [(n, u, sz, alt) for n, u, sz, alt in files]
+    for n, u, sz, alt in files:
+        print(f"  file: {n}  {round((sz or 0) / 1e6)} MB  {u}", flush=True)
+    readme = next(((n, u, alt) for n, u, sz, alt in files if n and n.lower().startswith("readme")), None)
+    if readme:
+        print(open(download(readme[1], readme[0], readme[2]), errors="replace").read()[:6000], flush=True)
     # species lookup table, if the release has one
     species = {}
-    sp_file = next(((n, u) for n, u, s in files if n and re.search(r"species", n, re.I) and n.lower().endswith((".csv", ".zip"))), None)
+    sp_file = next(((n, u, alt) for n, u, sz, alt in files if n and re.search(r"species|lookup", n, re.I) and n.lower().endswith((".csv", ".zip"))), None)
     if sp_file:
-        for r in rows(download(sp_file[1], sp_file[0])):
-            h = list(r.keys())
-            k, nm = col(h, r"species_id", r"sp.*id", r"aou"), col(h, r"species_name", r"common_name", r"name")
-            if k and nm:
-                species[r[k].strip()] = r[nm].strip()
+        path = download(sp_file[1], sp_file[0], sp_file[2])
+        members = zipfile.ZipFile(path).namelist() if path.endswith(".zip") else [path]
+        print("lookups:", members, flush=True)
+        with zipfile.ZipFile(path) as z:
+            for m in members:
+                if re.search(r"species", m, re.I) and m.lower().endswith(".csv"):
+                    for r in csv.DictReader(io.TextIOWrapper(z.open(m), "utf-8", errors="replace")):
+                        h = list(r.keys())
+                        k, nm = col(h, r"species_id", r"sp.*id", r"aou"), col(h, r"species_name", r"common_name", r"name")
+                        if k and nm:
+                            species[r[k].strip()] = r[nm].strip()
         print("species table:", len(species), "entries", flush=True)
     # data files: prefer ones whose name says waterfowl / ducks / geese; otherwise every big csv/zip
-    data = [(n, u, s) for n, u, s in files if n and n.lower().endswith((".csv", ".zip")) and not re.search(r"species|age|sex|code|status|type|condition|lookup|readme", n, re.I)]
-    wf = [f for f in data if re.search(r"waterfowl|duck|geese|goose|anatid|gamebird", f[0], re.I)]
+    data = [(n, u, sz, alt) for n, u, sz, alt in files if n and n.lower().endswith((".csv", ".zip")) and not re.search(r"species|age|sex|code|status|type|condition|lookup|readme|shp|block", n, re.I)]
+    # BAND_GROUP: which species groups hold waterfowl, e.g. "01-10" (set after reading the README); empty = all
+    wf = [f for f in data if re.search(r"waterfowl|duck|geese|goose|anatid|gamebird|" + (os.environ.get("BAND_GROUP") or "$^"), f[0], re.I)]
     data = wf or data
-    print("using:", [n for n, _, _ in data], flush=True)
-    total = sum(sz or 0 for _, _, sz in data)
+    print("using:", [f[0] for f in data], flush=True)
+    total = sum(f[2] or 0 for f in data)
     print("total download:", round(total / 1e9, 1), "GB", flush=True)
     if total > 9e9:
         raise SystemExit("too big for one runner; narrow the file choice (see the file list above)")
@@ -145,8 +166,8 @@ def main():
     A = areas()
     shot = {}  # band -> encounter info
     first = True
-    for n, u, s in data:
-        path = download(u, n)
+    for n, u, sz, alt in data:
+        path = download(u, n, alt)
         cols = None
         for r in rows(path):
             if cols is None:
@@ -191,8 +212,8 @@ def main():
     print("shot encounters in WA/OR/ID/MT:", len(shot), flush=True)
     # pass 2: where those bands went on
     origin = {}
-    for n, u, s in data:
-        path = download(u, n)
+    for n, u, sz, alt in data:
+        path = download(u, n, alt)
         for r in rows(path):
             b = (r.get(cols["band"]) or "").strip()
             if b not in shot or b in origin:
