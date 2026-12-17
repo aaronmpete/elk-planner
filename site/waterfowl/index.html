@@ -72,6 +72,9 @@ nav a.on{background:rgba(255,255,255,.12);color:#fff;font-weight:600}
 .mapbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;position:relative}
 #lmap{height:min(74vh,780px);background:#0b1a1c}
 #map:fullscreen{border-radius:0;display:flex;flex-direction:column}#map:fullscreen #lmap{height:auto;flex:1}
+#map .rbar{position:absolute;left:56px;right:10px;top:10px;z-index:1000;display:flex;align-items:center;gap:8px;background:rgba(8,20,22,.85);color:#fff;border-radius:12px;padding:4px 10px 4px 4px;max-width:520px}
+#map .rbar button{width:40px;height:40px;border-radius:50%;border:0;background:#ff6a13;color:#1b0b00;font-size:16px;flex:none}
+#map .rbar input{flex:1;accent-color:#ff6a13;min-height:40px}#map .rbar span{font-size:14px;font-weight:600;white-space:nowrap}
 #lmap .fzline{filter:drop-shadow(0 0 4px #ff6a13) drop-shadow(0 0 10px rgba(255,106,19,.6))}
 #lmap .amk{filter:drop-shadow(0 1px 3px rgba(0,0,0,.6))}
 #lmap .hydro{filter:saturate(1.6) brightness(1.15)}
@@ -110,6 +113,7 @@ nav a.on{background:rgba(255,255,255,.12);color:#fff;font-weight:600}
     <div>
       <div class="mapbox" id="map"><div id="lmap" role="region" aria-label="Map of waterfowl areas and the freeze line"></div>
         <div class="peek" id="peek"></div>
+        <div class="rbar" id="rbar" hidden><button type="button" id="rplay" aria-label="Play the radar loop">▶</button><input type="range" id="rsl" min="0" max="24" value="24" aria-label="Radar time"><span id="rlab"></span></div>
         <div class="legend">
           <span><i class="ramp"></i>Blue: cold enough to push ducks out</span>
           <span><i style="background:var(--blaze);height:4px;vertical-align:3px"></i>Freeze line (WSI <b id="thrLab">8</b>)</span>
@@ -309,6 +313,8 @@ form.rep .full{grid-column:1/-1}
   <p>This is a beta. The pieces come from published research, but the score hasn't been tested against bird counts in these areas yet. Treat 60 versus 70 as the same thing. The trend and the timing of a push matter more than the exact number. Your field reports are how it gets tuned.</p>
   <h3>Coverage</h3>
   <p>Forecasts are for hunting areas in Washington, Oregon, Idaho and Montana, the same states as Game Planner's big game tools. The model also reads weather in Alberta, Saskatchewan and British Columbia, because that's where the cold air and the birds come from. Those show as diamonds on the map.</p>
+  <h3>Doppler radar</h3>
+  <p>The radar layer loops the last 24 hours of NOAA NEXRAD base reflectivity, one frame per hour, so you can watch a front's snow bands and storms come through. On clear nights radar also picks up birds in flight; a bloom of light echoes spreading out from radar sites after dusk is usually migration, not weather.</p>
   <h3>Data</h3>
   <p>Forecasts blend up to seven weather models (NOAA's calibrated National Blend counts double, plus GFS, ECMWF, Canada's GEM and 2.5 km HRDPS, Germany's ICON and the UK Met Office) through Open-Meteo, then mix in the National Weather Service's official forecast for the next 7 days. Past days use real thermometer readings from the nearest weather station where there is one. Stream gauges, Weather Service alerts and eBird sightings come in separately. Everything is pulled every hour on the live site (about as often as the weather models themselves update), with open pages checking for new data every 5 minutes. Each model's numbers are stored separately, so over the season we can score which one is most accurate for each area. It's a model, not a bird count: check it against your own field reports, and against eBird and state survey counts as those get added.</p>
   <h3>Sources</h3>
@@ -513,11 +519,11 @@ function initMap(){
   const naip=L.layerGroup([L.tileLayer(usgs('USGSImageryOnly'),{maxNativeZoom:16,maxZoom:19,attribution:'Imagery: USGS The National Map (USDA NAIP)'}),roads(),places()]);
   const topo=L.tileLayer(esri('World_Topo_Map'),{maxZoom:19,attribution:'Topo: Esri, USGS, NOAA'});
   const hydro=L.tileLayer(usgs('USGSHydroCached'),{maxNativeZoom:16,maxZoom:19,opacity:.9,className:'hydro',attribution:'Water: USGS NHD'});
-  const springs=L.layerGroup(),gauges=L.layerGroup();
+  const springs=L.layerGroup(),gauges=L.layerGroup(),radar=L.layerGroup();
   sat.addTo(m);hydro.addTo(m);
-  L.control.layers({'Satellite':sat,'Satellite, USGS 1 m (US only)':naip,'Topo':topo},{'Streams and lakes (USGS)':hydro,'Springs and seeps (USGS)':springs,'Stream gauges (USGS)':gauges},{position:'topright'}).addTo(m);
+  L.control.layers({'Satellite':sat,'Satellite, USGS 1 m (US only)':naip,'Topo':topo},{'Doppler radar, last 24 h (NEXRAD)':radar,'Streams and lakes (USGS)':hydro,'Springs and seeps (USGS)':springs,'Stream gauges (USGS)':gauges},{position:'topright'}).addTo(m);
   m.on('baselayerchange',e=>$('lmap').classList.toggle('topo',e.name==='Topo'));
-  m.createPane('land').style.zIndex=250;m.createPane('heat').style.zIndex=350;m.createPane('line').style.zIndex=420;m.createPane('wet').style.zIndex=440;
+  m.createPane('radar').style.zIndex=380;m.createPane('land').style.zIndex=250;m.createPane('heat').style.zIndex=350;m.createPane('line').style.zIndex=420;m.createPane('wet').style.zIndex=440;
   const land=L.layerGroup([L.polygon(CANADA.map(([x,y])=>[y,x]),{pane:'land',stroke:false,fill:false,interactive:false}),
     ...STATES.map(r=>L.polygon(r.map(([x,y])=>[y,x]),{pane:'land',color:'#40524e',weight:1.2,opacity:.7,fill:false,interactive:false}))]).addTo(m);
   let errs=0;satImg.on('tileerror',()=>{if(++errs===4){$('lmap').classList.add('notiles');land.eachLayer(l=>l.setStyle({fill:true,fillColor:'#e6dfca',fillOpacity:1}))}});
@@ -539,6 +545,20 @@ function initMap(){
     document.addEventListener('fullscreenchange',()=>{b.textContent=document.fullscreenElement?'Exit full screen':'Full screen';setTimeout(()=>m.invalidateSize(),120)});return b}});
     new FS({position:'topleft'}).addTo(m)}
   const labels=()=>$('lmap').classList.toggle('few',m.getZoom()<6.25);m.on('zoomend',labels);labels();
+  // ---- Doppler radar: NEXRAD base reflectivity, hourly frames for the last 24 hours (Iowa Environmental Mesonet)
+  const RF=[],rbar=$('rbar');let rk=24,rtimer=null;
+  const base=new Date(Date.now()-10*6e4);base.setUTCMinutes(base.getUTCMinutes()-base.getUTCMinutes()%5,0,0);
+  const frameTime=k=>new Date(base.getTime()-(24-k)*36e5);
+  const frame=k=>RF[k]||(RF[k]=L.tileLayer.wms('https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q-t.cgi?',{layers:'nexrad-n0q-wmst',format:'image/png',transparent:true,time:frameTime(k).toISOString().slice(0,19)+'Z',opacity:0,pane:'radar',attribution:'Radar: NOAA NEXRAD via Iowa Environmental Mesonet'}));
+  const showR=k=>{rk=k;for(let j=Math.max(0,k-2);j<=Math.min(24,k+2);j++){const f=frame(j);if(!radar.hasLayer(f))radar.addLayer(f)}
+    RF.forEach((f,j)=>f&&f.setOpacity(j===k?.75:0));const t=frameTime(k),h=24-k;
+    $('rlab').textContent=t.toLocaleString([], {weekday:'short',hour:'numeric',minute:'2-digit'})+(h?' · '+h+' h ago':' · latest');$('rsl').value=k};
+  const stopR=()=>{clearInterval(rtimer);rtimer=null;$('rplay').textContent='▶'};
+  m.on('overlayadd',e=>{if(e.layer===radar){rbar.hidden=false;showR(24)}});
+  m.on('overlayremove',e=>{if(e.layer===radar){rbar.hidden=true;stopR();radar.clearLayers()}});
+  $('rsl').oninput=e=>{stopR();showR(+e.target.value)};
+  $('rplay').onclick=()=>{if(rtimer){stopR();return}$('rplay').textContent='❚❚';if(rk>=24)rk=-1;rtimer=setInterval(()=>{const n=rk+1>24?0:rk+1;showR(n)},700)};
+  L.DomEvent.disableClickPropagation(rbar);L.DomEvent.disableScrollPropagation(rbar);
   const wetVis=()=>{const z=m.getZoom();for(const [g,min] of [[springs,8],[gauges,7]]){const want=z>=min;if(want&&!g._auto){g._auto=1;if(!m.hasLayer(g))m.addLayer(g)}if(!want&&g._auto){g._auto=0;m.removeLayer(g)}}};
   m.on('zoomend',wetVis);
   LM={m,heat,halo,line,mk,springs,gauges,wetVis};drawWet();
