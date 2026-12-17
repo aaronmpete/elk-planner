@@ -13,6 +13,7 @@ export async function onRequestGet({ env, waitUntil }) {
   waitUntil(refreshIfStale(env).catch(() => {})); // keep data fresh from page traffic
   const data = JSON.parse(row.json);
   const feeds = (await env.DB.prepare('SELECT feed, json, updated FROM flyway_feeds').all()).results || [];
+  data.keys = { ebird: !!env.EBIRD_KEY, openMeteo: !!env.OPEN_METEO_KEY }; // whether each key is set, never its value
   data.feeds = {};
   for (const f of feeds) { if (f.feed.startsWith('lock_') || f.feed === 'nws_meta' || f.feed === 'usgs_names') continue; try { data.feeds[f.feed] = { updated: f.updated, areas: JSON.parse(f.json) }; } catch (e) { /* skip */ } }
   return new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=300' } });
