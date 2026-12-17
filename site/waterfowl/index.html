@@ -59,24 +59,33 @@ nav a.on{background:rgba(255,255,255,.12);color:#fff;font-weight:600}
 .hero{background:var(--water);color:#eef5f2;padding:18px 0 22px}
 .hero h1{font-size:clamp(32px,6vw,50px);max-width:22ch}
 .hero p{margin:8px 0 0;color:#bcd3cd;max-width:60ch}
-.ctrl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
-.seg{display:flex;flex-wrap:wrap;background:rgba(255,255,255,.08);border-radius:12px;padding:4px;gap:4px}
-.seg button{border:0;background:none;color:#cfe1dc;min-height:40px;padding:6px 12px;border-radius:9px}
-.seg button.on{background:#eef5f2;color:var(--water);font-weight:600}
-.day{display:flex;align-items:center;gap:10px;flex:1 1 320px}
-.day input{flex:1;accent-color:var(--blaze);min-height:44px}
-.day .lab{min-width:9.5em;font-weight:600}
-.play{width:44px;height:44px;border-radius:50%;border:0;background:var(--blaze);color:#1b0b00;font-size:18px;flex:none}
-.rbar{display:flex;align-items:center;gap:10px;flex:1 1 100%}.rbar[hidden]{display:none}
-.rbar input{flex:1;accent-color:#6fc3e0;min-height:44px}.rbar .play{background:#6fc3e0;color:#062027}
-.rbar .rt{font-weight:600;color:#bcd3cd;min-width:3.5em}.rbar .lab{min-width:9.5em;font-weight:600}
+.hero .kick{margin:0 0 4px;color:#eef5f2;font-weight:600;font-size:17px}.hero .kick:empty{display:none}
+.mapwin{position:relative}
+#lmap{position:relative;z-index:0}
+.tbar{position:absolute;left:10px;right:10px;bottom:24px;z-index:2;display:grid;gap:2px;background:rgba(8,20,22,.85);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);color:#eef5f2;border-radius:12px;padding:6px 10px;box-shadow:0 4px 16px rgba(0,0,0,.35)}
+.tbar .row{display:flex;align-items:center;gap:10px}.tbar .row[hidden],.tbar .fnote[hidden]{display:none}
+.tbar .trk{position:relative;flex:1;display:flex;align-items:center}
+.tbar input[type=range]{flex:1;width:100%;margin:0;accent-color:var(--blaze);min-height:40px}
+.tbar .now{position:absolute;top:3px;width:2px;height:9px;margin-left:-1px;background:#fff;border-radius:1px;opacity:.85;pointer-events:none}
+.tbar .lab{min-width:8.6em;font-weight:600;font-size:15px;line-height:1.15;white-space:nowrap}
+.tbar .lab small{display:block;font-weight:500;font-size:12.5px;color:#bcd3cd}
+.play{width:40px;height:40px;border-radius:50%;border:0;background:var(--blaze);color:#1b0b00;font-size:16px;flex:none}
+.tbar .rrow input{accent-color:#6fc3e0}.tbar .rrow .play{background:#6fc3e0;color:#062027}
+.tbar .rt{font-weight:600;font-size:13px;color:#bcd3cd;width:3.1em;flex:none}
+.tbar .fnote{font-size:13px;line-height:1.35;color:#d6e6e1;padding:2px 2px 4px}.tbar .fnote b{color:#fff}
+.mchips{display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 4px}.mchips button{min-height:34px;padding:2px 10px;border-radius:99px;border:1px solid rgba(255,255,255,.3);background:none;color:#eef5f2;font-size:13px}
+.mchips button.on{background:#eef5f2;border-color:#eef5f2;color:#0f3b3f;font-weight:600}
+@media(max-width:600px){.tbar{left:6px;right:6px;bottom:20px;padding:4px 8px}.tbar .lab{min-width:7.4em;font-size:14px}.tbar .row{gap:8px}.mchips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.mchips button{flex:none}}
 .grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px;padding-block:20px}
 @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
 .mapbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;position:relative}
 #lmap{height:min(74vh,780px);background:#0b1a1c}
 #map:fullscreen{border-radius:0;display:flex;flex-direction:column}#map:fullscreen #lmap{height:auto;flex:1}
 #lmap .fzline{filter:drop-shadow(0 0 4px #ff6a13) drop-shadow(0 0 10px rgba(255,106,19,.6))}
-#lmap .amk{filter:drop-shadow(0 1px 3px rgba(0,0,0,.6))}
+#lmap .rmk{display:grid;place-items:center}
+#lmap .rmk b{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--c,#999);color:#14201f;border:2px solid #fff;font:700 13px/1 Barlow,system-ui,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.55)}
+#lmap .rmk.on b{width:32px;height:32px;font-size:17px;border:3px solid #ff6a13;box-shadow:0 0 0 2px #fff,0 2px 8px rgba(0,0,0,.6)}
+#lmap .mapbtn.on{background:#ff6a13;border-color:#ff6a13;color:#1b0b00}
 #lmap .hydro{filter:saturate(1.6) brightness(1.15)}
 #lmap.notiles{background:var(--sea)}
 #lmap .mklab{background:rgba(8,20,22,.78);border:0;box-shadow:0 1px 4px rgba(0,0,0,.4);color:#fff;font:600 13px Barlow,system-ui,sans-serif;padding:2px 7px;backdrop-filter:blur(2px)}
@@ -86,7 +95,6 @@ nav a.on{background:rgba(255,255,255,.12);color:#fff;font-weight:600}
 #lmap .leaflet-control-layers-toggle{background-image:none;width:auto;height:36px;padding:0 10px;line-height:36px;font:600 14px Barlow,system-ui,sans-serif;color:#14201f;text-decoration:none}
 #lmap .leaflet-control-layers-toggle::after{content:'Layers'}
 #lmap .gmk{background:#fff;border:2px solid #1d5f99;border-radius:3px;width:12px!important;height:12px!important}
-.peek{z-index:1000}
 #lmap .mapbtn{background:#fff;border:2px solid rgba(0,0,0,.2);border-radius:6px;min-height:36px;padding:4px 10px;font:600 14px Barlow,system-ui,sans-serif;color:#14201f}
 #lmap .leaflet-control-layers{font:14px Barlow,system-ui,sans-serif}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;padding:10px 14px;font-size:14px;border-top:1px solid var(--line)}
@@ -96,28 +104,27 @@ nav a.on{background:rgba(255,255,255,.12);color:#fff;font-weight:600}
 <main>
 <section id="v-map">
   <div class="hero"><div class="wrap">
+    <p class="kick" id="findArea"></p>
     <h1 id="finding">Reading the flyway…</h1>
     <p id="findSub"></p>
-    <div class="ctrl">
-      <div class="day">
-        <button class="play" id="play" aria-label="Play the days">▶</button>
-        <input type="range" id="daySl" min="0" max="23" value="14" aria-label="Day">
-        <span class="lab" id="dayLab"></span>
-      </div>
-      <div class="rbar" id="rbar" hidden><span class="rt">Radar</span><button type="button" class="play" id="rplay" aria-label="Play the radar loop">▶</button><input type="range" id="rsl" min="0" max="24" value="24" aria-label="Radar time, last 24 hours"><span class="lab" id="rlab"></span></div>
-    </div>
   </div></div>
 
   <div class="wrap grid">
     <div>
-      <div class="mapbox" id="map"><div id="lmap" role="region" aria-label="Map of waterfowl areas and the freeze line"></div>
+      <div class="mapbox" id="map"><div class="mapwin"><div id="lmap" role="region" aria-label="Map of waterfowl areas and the freeze line"></div>
+        <div class="tbar" id="tbar">
+          <div class="row"><button type="button" class="play" id="play" aria-label="Play the days">▶</button><span class="trk"><input type="range" id="daySl" min="0" max="23" value="14" aria-label="Day"><i class="now" id="nowTick"></i></span><span class="lab" id="dayLab"></span></div>
+          <div class="row rrow" id="rbar" hidden><span class="rt">Radar</span><button type="button" class="play" id="rplay" aria-label="Play the radar loop">▶</button><span class="trk"><input type="range" id="rsl" min="0" max="24" value="24" aria-label="Radar time, last 24 hours"></span><span class="lab" id="rlab"></span></div>
+          <div class="fnote" id="fnote" hidden></div>
+        </div></div>
         <div class="peek" id="peek"></div>
         <div class="legend">
-          <span>Dots: better of the duck and goose calls ·</span><span><i style="background:#ff6a13;border-radius:50%"></i>Go</span><span><i style="background:#e8b04a;border-radius:50%"></i>Maybe</span><span><i style="background:#9db3ad;border-radius:50%"></i>Stay home</span>
+          <span>Dots are hunting areas. The number is the hunt rating out of 10 (better of ducks and geese) for the day on the slider:</span><span><i style="background:#ff4f00;border-radius:50%"></i>8–10</span><span><i style="background:#ff8f45;border-radius:50%"></i>6–7</span><span><i style="background:#e8b04a;border-radius:50%"></i>4–5</span><span><i style="background:#9db3ad;border-radius:50%"></i>1–3</span>
           <span><i class="ramp"></i>Blue: cold enough to push birds out</span>
           <span><i style="background:var(--blaze);height:4px;vertical-align:3px"></i>Freeze line (WSI <b id="thrLab">8</b>)</span>
-          <span><i style="background:#0f3b3f;transform:rotate(45deg) scale(.75)"></i>Upstream (data only)</span>
-          <span class="muted">Tap a dot for its forecast · springs and gauges under Layers</span>
+          <span><i style="background:#0f3b3f;transform:rotate(45deg) scale(.75)"></i>Upstream weather (not rated)</span>
+          <span id="flyLeg" hidden><i style="background:#ff6a13;height:3px;vertical-align:4px"></i><i style="background:#6fc3e0;height:3px;vertical-align:4px"></i>Flyway: each line runs from where a duck (orange) or goose (blue) was banded to where it was shot that month. Dashed: banded in WA/OR/ID/MT, shot farther along.</span>
+          <span class="muted">Tap a dot for its forecast · flyway, radar, springs and gauges under Layers</span>
         </div>
       </div>
     </div>
@@ -149,7 +156,9 @@ nav a.on{background:rgba(255,255,255,.12);color:#fff;font-weight:600}
 .call{margin-top:12px}.call .when{margin:0 0 6px;font-size:18px;font-weight:600}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .tile{border-top:6px solid var(--c);background:var(--bg);border-radius:10px;padding:8px 10px}.tile .sp{display:block;font-weight:600;color:var(--mute);font-size:14px}
-.tile>b{font-family:"Barlow Condensed";font-size:40px;line-height:1;color:var(--c)}.tile .why{font-size:14px;padding-inline-start:16px}.tile .why li{margin:2px 0}
+.tile .rate{display:flex;align-items:flex-end;gap:6px;margin:2px 0 4px}.tile .rate b{font-family:"Barlow Condensed";font-size:54px;line-height:.82}
+.tile .rate span{font-size:14px;line-height:1.15;color:var(--mute)}.tile .rate em{font-style:normal;font-weight:600;color:var(--ink)}
+.pips{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:2px;margin:4px 0 6px}.pips i{height:7px;border-radius:2px;background:var(--line)}.pips i.on{background:var(--c)}.tile .why{font-size:14px;padding-inline-start:16px}.tile .why li{margin:2px 0}
 @media(max-width:380px){.tiles{grid-template-columns:minmax(0,1fr)}}
 .callv{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;border-left:8px solid var(--c);padding:6px 0 6px 12px}
 .callv b{font-family:"Barlow Condensed";font-size:56px;line-height:.9;color:var(--c)}.callv span{font-size:18px;font-weight:600}
@@ -190,8 +199,8 @@ nav a.on{background:rgba(255,255,255,.12);color:#fff;font-weight:600}
 .best button b{font-family:"Barlow Condensed";font-size:18px;margin-inline-start:4px}
 .tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center}
 .tools .btn{min-height:40px;padding:6px 12px;font-size:15px}
-.peek{position:absolute;left:10px;right:10px;bottom:62px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:12px;box-shadow:0 6px 20px rgba(0,0,0,.18)}
-.peek .n{font-family:"Barlow Condensed";font-size:38px;font-weight:700;line-height:1;min-width:1.6em;text-align:center}
+.peek{margin:10px 10px 0;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:12px}
+.peek .n{font-family:"Barlow Condensed";font-size:38px;font-weight:700;line-height:1;min-width:1.6em;text-align:center;border-bottom:4px solid var(--c)}
 .peek .t{flex:1;min-width:0}.peek .t b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(min-width:901px){.peek{display:none}}
 </style>
@@ -250,7 +259,7 @@ nav a.on{background:rgba(255,255,255,.12);color:#fff;font-weight:600}
 .ups .bar{height:10px;background:var(--line);border-radius:99px;position:relative}.ups .bar i{display:block;height:100%;border-radius:99px}.ups .bar u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--blaze);left:33.3%}
 </style>
   <div class="wrap up">
-    <div class="rhead" style="margin-top:0"><div><h2 id="rankH">Best spots</h2><p class="muted small" style="margin:4px 0 0">Every hunting area ranked by the better of its duck and goose calls for that morning. Tap one to open it.</p></div>
+    <div class="rhead" style="margin-top:0"><div><h2 id="rankH">Best spots</h2><p class="muted small" style="margin:4px 0 0">Every hunting area ranked by the better of its duck and goose ratings (out of 10) for that morning. Tap one to open it.</p></div>
       <div style="display:flex;flex-wrap:wrap;gap:8px"><select id="stF" aria-label="State"><option value="">All 4 states</option><option value="WA">Washington</option><option value="OR">Oregon</option><option value="ID">Idaho</option><option value="MT">Montana</option></select>
       <label class="small muted">Miles from <select id="home" aria-label="Home area"></select></label></div></div>
     <div class="rank" id="rank"></div>
@@ -336,6 +345,11 @@ form.rep .full{grid-column:1/-1}
     <tr><td><span class="chip" style="background:#2f97a8">Moving water</span></td><td>Ponds and marshes are frozen. Birds are concentrated on creeks, rivers, springs and spring creeks. It can be the best hunting of the year if you know where the open water is.</td></tr>
     <tr><td><span class="chip" style="background:var(--lock)">Lock-up</span></td><td>Even the creeks are freezing. Most birds leave; follow them south.</td></tr>
   </tbody></table>
+  <h3>5. The hunt rating (1–10)</h3>
+  <p>Each morning gets one rating for ducks and one for geese. Migration pressure is three quarters of it. The rest is the morning itself: wind (8 to 20 mph is best; dead calm or a gale costs points), clouds, snow or light rain at shooting light, fog, a falling barometer, a full moon (birds feed at night), open moving water once the ponds freeze, and big eBird counts nearby. That adds up on a 100-point scale, divided by 10. A lock-up caps it at 3.</p>
+  <p>Rough guide: 1–3 slow, 4–5 fair, 6–7 good, 8–10 excellent. Each dot on the map shows the better of the two for the day on the slider. Tap a dot to see what's driving it.</p>
+  <h3>6. The flyway layer</h3>
+  <p>Turn on Flyway on the map to see where birds come from and go. Each line is a set of USGS band returns since 1960: it starts where the birds were banded and ends where hunters shot them, for the month of the day on the slider. Solid lines end in Washington, Oregon, Idaho or Montana; dashed lines are birds banded in those states and shot farther along. Thicker lines carry more birds. Locations are rounded to 1-degree blocks by the Bird Banding Lab.</p>
   <h3>How sure is it?</h3>
   <p>This is a beta. The pieces come from published research, but the score hasn't been tested against bird counts in these areas yet. Treat 60 versus 70 as the same thing. The trend and the timing of a push matter more than the exact number. Your field reports are how it gets tuned.</p>
   <h3>Coverage</h3>
@@ -542,7 +556,7 @@ const _unused=0;
 const short=n=>n.replace(/ \(.*\)/,'').replace(' / ','/');
 function initMap(){
   if(!window.L){$('lmap').innerHTML='<p style="padding:16px">The map couldn\'t load. The forecast below still works.</p>';return}
-  const m=L.map('lmap',{zoomSnap:.25,minZoom:4,maxZoom:14,worldCopyJump:false,attributionControl:true});
+  const m=L.map('lmap',{zoomSnap:.25,minZoom:3,maxZoom:14,worldCopyJump:false,attributionControl:true});
   const home=[[41.9,-124.7],[49.6,-104.2]];m.fitBounds(home);
   const usgs=s=>'https://basemap.nationalmap.gov/arcgis/rest/services/'+s+'/MapServer/tile/{z}/{y}/{x}';
   const esri=s=>'https://server.arcgisonline.com/ArcGIS/rest/services/'+s+'/MapServer/tile/{z}/{y}/{x}';
@@ -555,11 +569,12 @@ function initMap(){
   const naip=L.layerGroup([L.tileLayer(usgs('USGSImageryOnly'),{maxNativeZoom:16,maxZoom:19,attribution:'Imagery: USGS The National Map (USDA NAIP)'}),roads(),places()]);
   const topo=L.tileLayer(esri('World_Topo_Map'),{maxZoom:19,attribution:'Topo: Esri, USGS, NOAA'});
   const hydro=L.tileLayer(usgs('USGSHydroCached'),{maxNativeZoom:16,maxZoom:19,opacity:.9,className:'hydro',attribution:'Water: USGS NHD'});
-  const springs=L.layerGroup(),gauges=L.layerGroup(),radar=L.layerGroup(),origins=L.layerGroup();
+  const springs=L.layerGroup(),gauges=L.layerGroup(),radar=L.layerGroup(),origins=L.layerGroup(),flyway=L.layerGroup();
   sat.addTo(m);hydro.addTo(m);
-  L.control.layers({'Satellite':sat,'Satellite, USGS 1 m (US only)':naip,'Topo':topo},{'Band origins for this spot (USGS)':origins,'Doppler radar, last 24 h (NEXRAD)':radar,'Streams and lakes (USGS)':hydro,'Springs and seeps (USGS)':springs,'Stream gauges (USGS)':gauges},{position:'topright'}).addTo(m);
+  L.control.layers({'Satellite':sat,'Satellite, USGS 1 m (US only)':naip,'Topo':topo},{'Flyway: band returns by month (USGS)':flyway,'Band origins for this spot (USGS)':origins,'Doppler radar, last 24 h (NEXRAD)':radar,'Streams and lakes (USGS)':hydro,'Springs and seeps (USGS)':springs,'Stream gauges (USGS)':gauges},{position:'topright'}).addTo(m);
   m.on('baselayerchange',e=>$('lmap').classList.toggle('topo',e.name==='Topo'));
-  m.createPane('radar').style.zIndex=380;m.createPane('land').style.zIndex=250;m.createPane('heat').style.zIndex=350;m.createPane('line').style.zIndex=420;m.createPane('wet').style.zIndex=440;
+  m.createPane('radar').style.zIndex=380;m.createPane('land').style.zIndex=250;m.createPane('heat').style.zIndex=350;m.createPane('line').style.zIndex=420;m.createPane('wet').style.zIndex=440;m.createPane('fly').style.zIndex=410;
+  const flyR=L.canvas({pane:'fly',padding:.5});
   const land=L.layerGroup([L.polygon(CANADA.map(([x,y])=>[y,x]),{pane:'land',stroke:false,fill:false,interactive:false}),
     ...STATES.map(r=>L.polygon(r.map(([x,y])=>[y,x]),{pane:'land',color:'#40524e',weight:1.2,opacity:.7,fill:false,interactive:false}))]).addTo(m);
   let errs=0;satImg.on('tileerror',()=>{if(++errs===4){$('lmap').classList.add('notiles');land.eachLayer(l=>l.setStyle({fill:true,fillColor:'#e6dfca',fillOpacity:1}))}});
@@ -569,12 +584,19 @@ function initMap(){
   const mk={};
   for(const a of AREAS){
     if(a.src){mk[a.id]=L.marker([a.lat,a.lon],{icon:L.divIcon({className:'srcmk',html:'<i></i>',iconSize:[14,14]}),keyboard:false}).bindTooltip(a.n+', '+a.st+' (upstream)',{direction:'top'}).addTo(m);continue}
-    const c=L.circleMarker([a.lat,a.lon],{radius:9,weight:2.5,color:'#fff',fillOpacity:1,className:'amk'}).addTo(m);
-    c.bindTooltip(short(a.n),{direction:'right',offset:[10,0],className:'mklab'});c._lab=false;
+    const c=L.marker([a.lat,a.lon],{icon:L.divIcon({className:'rmk',html:'<b>–</b>',iconSize:[34,34]}),title:a.n,riseOnHover:true}).addTo(m);
+    c.bindTooltip(short(a.n),{direction:'right',offset:[14,0],className:'mklab'});c._lab=false;
     c.on('click',()=>window.__pick&&window.__pick(a.id));mk[a.id]=c}
   const Reset=L.Control.extend({onAdd(){const b=L.DomUtil.create('button','mapbtn');b.type='button';b.textContent='Reset view';
     L.DomEvent.on(b,'click',e=>{L.DomEvent.stop(e);m.fitBounds(home)});return b}});
   new Reset({position:'topleft'}).addTo(m);
+  let flyBtn=null;const Fly=L.Control.extend({onAdd(){const b=flyBtn=L.DomUtil.create('button','mapbtn');b.type='button';b.textContent='Flyway';b.setAttribute('aria-pressed','false');
+    L.DomEvent.on(b,'click',e=>{L.DomEvent.stop(e);m.hasLayer(flyway)?m.removeLayer(flyway):m.addLayer(flyway)});return b}});
+  new Fly({position:'topleft'}).addTo(m);
+  const flySet=on=>{if(flyBtn){flyBtn.classList.toggle('on',on);flyBtn.setAttribute('aria-pressed',String(on))}$('flyLeg').hidden=!on;if(!on){$('fnote').hidden=true;flyM=null}};
+  m.on('overlayadd',e=>{if(e.layer===flyway){flySet(true);drawFlyway(true)}});
+  m.on('overlayremove',e=>{if(e.layer===flyway){flySet(false);flyway.clearLayers();flyPick=null}});
+  $('fnote').addEventListener('click',e=>{const b=e.target.closest('[data-mo]');if(b){flyPick=+b.dataset.mo;flyM=null;drawFlyway(false)}});
   const box=$('map');
   if(box.requestFullscreen){const FS=L.Control.extend({onAdd(){const b=L.DomUtil.create('button','mapbtn');b.type='button';b.textContent='Full screen';
     L.DomEvent.on(b,'click',e=>{L.DomEvent.stop(e);(document.fullscreenElement?document.exitFullscreen():box.requestFullscreen()).catch(()=>{})});
@@ -595,7 +617,7 @@ function initMap(){
   $('rsl').oninput=e=>{stopR();showR(+e.target.value)};
   $('rplay').onclick=()=>{if(rtimer){stopR();return}$('rplay').textContent='❚❚';if(rk>=24)rk=-1;rtimer=setInterval(()=>{const n=rk+1>24?0:rk+1;showR(n)},700)};
   const wetVis=()=>{}; // springs and gauges show only when turned on under Layers
-  LM={m,heat,halo,line,mk,springs,gauges,wetVis,origins};
+  LM={m,heat,halo,line,mk,springs,gauges,wetVis,origins,flyway,flyR};
   m.on('overlayadd',e=>{if(e.layer===origins){drawOrigins();const B=BANDS?.areas?.[sel];if(B){const pts=['ducks','geese'].flatMap(k=>(B[k]?.blocks||[]).map(b=>[b[0],b[1]]));if(pts.length)m.fitBounds(L.latLngBounds(pts).extend([BY[sel].lat,BY[sel].lon]),{padding:[20,20]})}}});drawWet();
 }
 function drawWet(){if(!LM)return;LM.springs.clearLayers();LM.gauges.clearLayers();
@@ -610,12 +632,15 @@ function drawMap(){if(!LM)return;const thr=SP[sp].thr,i=day;
   for(const a of AREAS){const m=LM.mk[a.id];if(!m)continue;
     if(a.src){const el=m.getElement();if(el)el.classList.toggle('past',(W[a.id]?.[i]??0)>thr);continue}
     const p=pressure(a.id,i),on=a.id===sel;if(!p)continue;
-    const vb=both(a.id,i),vv=top2(vb);m.setStyle({fillColor:vv?CALLC[vv.call]:'#999',radius:on?13:9,weight:on?4:2.5,color:on?'#ff6a13':'#fff'});
+    const vb=both(a.id,i),vv=top2(vb),el=m.getElement();
+    if(el){el.style.setProperty('--c',RC(vv?.r));el.firstChild.textContent=vv?vv.r:'–';el.classList.toggle('on',on)}
+    m.setZIndexOffset(on?1000:0);
     // only the selected spot keeps a label on the map; the rest show theirs on hover or tap
-    const txt=esc(short(a.n))+(on?(vb.duck?' · Ducks '+vb.duck.call:'')+(vb.goose?' · Geese '+vb.goose.call:''):'');
+    const txt=esc(short(a.n))+(on?' · Ducks '+(vb.duck?.r??'–')+'/10 · Geese '+(vb.goose?.r??'–')+'/10':vv?' · '+vv.r+'/10':'');
     if(m._lab!==on){m.unbindTooltip();m.bindTooltip(txt,{permanent:on,direction:'right',offset:[12,0],className:'mklab'+(on?' sel':'')});m._lab=on;if(on)m.openTooltip()}
     else m.setTooltipContent(txt);
-    if(on)m.bringToFront()}}
+  }
+  drawFlyway(false)}
 
 /* ---------- panel ---------- */
 function drawPanel(){
@@ -634,7 +659,8 @@ function drawPanel(){
     const top=nx.filter(x=>x[1].score>=35&&x[1].st!=='Lock-up').sort((x,y)=>y[1].score-x[1].score).slice(0,3).sort((x,y)=>x[0]-y[0]);
     $('best').innerHTML=top.length?'<span class="small muted" style="align-self:center">Best days:</span>'+top.map(([j,q])=>`<button data-d="${j}">${rel(j)}<b style="color:${COL[q.st]}">${q.score}</b></button>`).join(''):'<span class="small muted">No good push days in the next week.</span>'}
   else $('best').innerHTML='';
-  $('peek').innerHTML=`<div class="n" style="color:${p.source?'var(--lock)':COL[p.st]}">${p.source?Math.round(p.wsi):p.score}</div><div class="t"><b>${esc(a.n)}</b><span class="small muted">${p.source?(p.wsi>thr?'Pushing birds out':'Holding birds'):p.st+' · '+rel(i)}</span></div><button class="btn" id="peekGo" type="button">Details</button>`;
+  const pb=both(sel,i),pv=top2(pb);
+  $('peek').innerHTML=`<div class="n" style="--c:${RC(pv?.r)}">${pv?pv.r:'–'}</div><div class="t"><b>${esc(a.n)}</b><span class="small muted">${rel(i)} · ducks ${pb.duck?.r??'–'}/10 · geese ${pb.goose?.r??'–'}/10</span></div><button class="btn" id="peekGo" type="button">Details</button>`;
   let fr=0;for(let j=i;j>=0&&r.t[j]<=32;j--)fr++;
   const ic=ICE[sel];if(ic){const CH={Open:'var(--quiet)','Skim ice':'var(--build)',Frozen:'var(--lock)',Icing:'var(--build)','Shelf ice':'var(--build)'};
     const chip=t=>`<b class="chip" style="background:${CH[t]}">${t}</b>`;
@@ -712,6 +738,28 @@ function drawOrigins(){if(!LM)return;LM.origins.clearLayers();const B=BANDS?.are
   for(const [k,c] of [['ducks','#ff6a13'],['geese','#6fc3e0']]){const bl=B[k]?.blocks||[],mx=Math.max(1,...bl.map(b=>b[2]));
     for(const [lat,lon,n] of bl){const w=n/mx;L.polyline([[lat,lon],[a.lat,a.lon]],{pane:'line',color:c,weight:1+3*w,opacity:.15+.5*w,interactive:false}).addTo(LM.origins);
       L.circleMarker([lat,lon],{pane:'wet',radius:3+9*Math.sqrt(w),color:'#fff',weight:1,fillColor:c,fillOpacity:.85}).bindTooltip(`${n} ${k} banded here`).addTo(LM.origins)}}}
+/* ---------- flyway layer: USGS band returns, banding block -> shot block, for the month on the slider ---------- */
+let FLOWS=null,flyM=null,flyPick=null;
+// a gentle curve bending to the right of the direction of travel, so direction reads at a glance
+function arc(a,b,k=.12,n=16){const c=Math.cos((a[0]+b[0])/2*Math.PI/180),ax=a[1]*c,bx=b[1]*c,dx=bx-ax,dy=b[0]-a[0];
+  const cx=(ax+bx)/2+dy*k,cy=(a[0]+b[0])/2-dx*k,out=[];
+  for(let j=0;j<=n;j++){const t=j/n,u=1-t;out.push([u*u*a[0]+2*u*t*cy+t*t*b[0],(u*u*ax+2*u*t*cx+t*t*bx)/c])}
+  return out}
+async function drawFlyway(fit){if(!LM||!LM.m.hasLayer(LM.flyway))return;const note=$('fnote');note.hidden=false;
+  if(!FLOWS){note.textContent='Loading flyway band returns…';FLOWS=await getJ('/data/flyway-flows.json')||{};if(!LM.m.hasLayer(LM.flyway))return}
+  const G=FLOWS.groups;if(!G){note.textContent=DATA.live?'The flyway layer is still being built from the banding data. Check back shortly.':'The flyway layer shows on the live site.';return}
+  const mo=flyPick||dateOf(day).getMonth()+1;if(mo===flyM&&!fit)return;flyM=mo;LM.flyway.clearLayers();
+  const pts=[],tot={in:0,out:0};
+  for(const [g,col] of [['geese','#6fc3e0'],['ducks','#ff6a13']])for(const dir of ['out','in']){const D=G[g]?.[dir];if(!D)continue;
+    tot[dir]+=D.months?.[mo]||0;const F=D.flows.filter(f=>f[4]===mo);if(!F.length)continue;const mx=Math.max(...F.map(f=>f[5]));
+    for(const [bl,bo,sl,so,,n] of F){const w=Math.sqrt(n/mx);
+      L.polyline(arc([bl,bo],[sl,so]),{renderer:LM.flyR,color:col,weight:.7+3.6*w,opacity:.16+.62*w,dashArray:dir==='out'?'5 6':null,lineCap:'round',interactive:false}).addTo(LM.flyway);
+      if(w>.2)pts.push([bl,bo],[sl,so])}}
+  const MON=['January','February','March','April','May','June','July','August','September','October','November','December'][mo-1];
+  const chips=[9,10,11,12,1,2,3].map(k=>`<button type="button" data-mo="${k}" class="${k===mo?'on':''}" aria-pressed="${k===mo}">${MO[k-1]}</button>`).join('');
+  note.innerHTML=`<div class="mchips" role="group" aria-label="Flyway month">${chips}</div>`+(tot.in+tot.out?`<b>Flyway · ${MON}</b> · solid: ${tot.in.toLocaleString()} birds flew in from where they were banded · dashed: ${tot.out.toLocaleString()} banded in WA/OR/ID/MT flew on`
+    :`<b>Flyway · ${MON}</b> · almost no band returns this month (outside hunting season).`);
+  if(fit&&pts.length)LM.m.fitBounds(L.latLngBounds(pts),{paddingTopLeft:[20,20],paddingBottomRight:[20,$('tbar').offsetHeight+34],maxZoom:6})}
 function drawSeason(){const el=$('season');if(!el)return;const S=ABUN?.areas?.[sel];
   if(!S||!ABUN.weeks){el.innerHTML=`<p class="small muted">${DATA.live?'Week-by-week abundance is still being built.':'Week-by-week abundance shows on the live site.'}</p>`;return}
   // Sept through March, in season order
@@ -727,15 +775,15 @@ function drawSeason(){const el=$('season');if(!el)return;const S=ABUN?.areas?.[s
   `<p class="small muted">Source: eBird Status and Trends, Cornell Lab of Ornithology. Modeled from years of birder checklists; bars are scaled to each species' own peak.</p>`}
 function drawRank(){
   const stF=$('stF').value,i=day,home=BY[store.get('gp_fly_home','wa_basin')]||BY.wa_basin;
-  const L=HUNT.filter(a=>!stF||a.st===stF).map(a=>{const b=both(a.id,i);return {a,p:pressure(a.id,i),b,v:top2(b)}}).filter(x=>x.p&&x.v).sort((x,y)=>y.v.score-x.v.score);
+  const L=HUNT.filter(a=>!stF||a.st===stF).map(a=>{const b=both(a.id,i);return {a,p:pressure(a.id,i),b,v:top2(b)}}).filter(x=>x.p&&x.v).sort((x,y)=>y.v.r-x.v.r||y.v.score-x.v.score);
   $('rankH').textContent='Best spots · '+rel(i);
   const all=$('rankMore').dataset.all==='1',shown=all?L:L.slice(0,8);
   $('rankMore').textContent=all?'Show top 8':'Show all '+L.length+' areas';$('rankMore').hidden=L.length<=8;
-  $('rank').innerHTML=shown.map((x,k)=>{const mi=Math.round(km(home,x.a)*.621);return `<button data-id="${x.a.id}" class="${x.a.id===sel?'on':''}"><span class="muted">${k+1}</span><span class="nm"><b>${esc(x.a.n)}</b><span>${x.a.st} · ${x.a.id===home.id?'home':mi+' mi'} · Ducks <b style="color:${CALLC[x.b.duck?.call]}">${x.b.duck?.call||'–'}</b> · Geese <b style="color:${CALLC[x.b.goose?.call]}">${x.b.goose?.call||'–'}</b></span></span><span class="bar"><i style="width:${Math.max(2,x.v.score)}%;background:${CALLC[x.v.call]}"></i></span><span class="sc">${x.v.score}</span></button>`}).join('');
+  $('rank').innerHTML=shown.map((x,k)=>{const mi=Math.round(km(home,x.a)*.621);return `<button data-id="${x.a.id}" class="${x.a.id===sel?'on':''}"><span class="muted">${k+1}</span><span class="nm"><b>${esc(x.a.n)}</b><span>${x.a.st} · ${x.a.id===home.id?'home':mi+' mi'} · Ducks <b>${x.b.duck?.r??'–'}</b> · Geese <b>${x.b.goose?.r??'–'}</b></span></span><span class="bar"><i style="width:${x.v.r*10}%;background:${RC(x.v.r)}"></i></span><span class="sc">${x.v.r}</span></button>`}).join('');
 }
-/* ---------- the call: Go / Maybe / Stay home ----------
+/* ---------- the hunt rating, 1-10 ----------
    Each morning's score = 75% migration pressure + shooting-hours conditions (wind, clouds, snow or rain, fog,
-   pressure trend, moon) + open water + birds reported nearby. Go 58+, Maybe 38-57, Stay home under 38. */
+   pressure trend, moon) + open water + birds reported nearby, on a 100-point scale; the rating is that / 10. */
 const avg=xs=>{const v=xs.filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null},sum=xs=>xs.reduce((a,b)=>a+(b||0),0);
 const DIR=d=>['N','NE','E','SE','S','SW','W','NW'][Math.round(d/45)%8];
 const SKY=c=>c==null?'':c>=95?'Thunderstorms':c>=85?'Snow showers':c>=80?'Rain showers':c>=71&&c<=77?'Snow':c>=61&&c<=67?'Rain':c>=51&&c<=57?'Drizzle':c===45||c===48?'Fog':c===3?'Overcast':c===2?'Partly cloudy':c===1?'Mostly clear':'Clear';
@@ -744,7 +792,9 @@ const moon=d=>{const syn=29.530588,ph=(((d-Date.UTC(2000,0,6,18,14))/864e5)%syn+
 function morning(id,i){const H=DATA.feeds?.hourly?.areas?.[id],m=H?.[localISO(dateOf(i))];if(!m||!m.hours?.length)return null;
   const sr=new Date(m.sr),sl=new Date(sr.getTime()-30*6e4),win=m.hours.filter(h=>h.h>=sl.getHours()&&h.h<=sr.getHours()+3);
   return {sr,sl,hours:m.hours,win:win.length?win:m.hours}}
-const CALLC={Go:'#ff6a13',Maybe:'#e8b04a','Stay home':'#9db3ad'};
+// hunt rating 1-10: colors and a plain word for each band
+const RC=r=>r==null?'#999':r>=8?'#ff4f00':r>=6?'#ff8f45':r>=4?'#e8b04a':'#9db3ad';
+const RW=r=>r>=8?'Excellent':r>=6?'Good':r>=4?'Fair':'Slow';
 function verdict(id,i){const p=pressure(id,i);if(!p||p.source)return null;const r=DATA.areas[id],why=[];let adj=0;
   const add=(w,t)=>{adj+=w;why.push([w,t])};
   why.push(p.score>=60?[30,`Fresh birds pushing in (migration pressure ${p.score})`]:p.score>=35?[15,`Birds starting to move (migration pressure ${p.score})`]:[-10,`Few new birds coming in (migration pressure ${p.score})`]);
@@ -764,14 +814,14 @@ function verdict(id,i){const p=pressure(id,i);if(!p||p.source)return null;const 
   const BD=DATA.feeds?.birds?.areas?.[id];if(BD&&i<=DATA.today+2){const c=sp==='goose'?BD.geese:BD.dabblers+BD.divers;if(c>=1000)add(6,`${c.toLocaleString()} ${sp==='goose'?'geese':'ducks'} reported nearby this week (eBird)`)}
   let score=Math.round(clamp(p.score*.75+adj+12,0,100));
   if(p.st==='Lock-up'){score=Math.min(score,25);why.push([-40,'Everything is freezing: birds are leaving'])}
-  const call=score>=58?'Go':score>=38?'Maybe':'Stay home';
-  const top=why.filter(x=>x[0]).sort((x,y)=>call==='Go'?y[0]-x[0]:call==='Stay home'?x[0]-y[0]:Math.abs(y[0])-Math.abs(x[0])).slice(0,3).map(x=>x[1]);
-  return {score,call,why:top,p,m}}
+  const rt=clamp(Math.round(score/10),1,10);
+  const top=why.filter(x=>x[0]).sort((x,y)=>rt>=6?y[0]-x[0]:rt<=3?x[0]-y[0]:Math.abs(y[0])-Math.abs(x[0])).slice(0,3).map(x=>x[1]);
+  return {score,r:rt,why:top,p,m}}
 function bestMorning(id){let b=null;for(let j=DATA.today;j<Math.min(DATA.n,DATA.today+8);j++){const v=verdict(id,j);if(v&&(!b||v.score>b.v.score))b={j,v}}return b}
 function drawCall(){const i=day,B=both(sel,i),v=B.duck||B.goose;if(!v){$('call').innerHTML='';return}
   const past=i<DATA.today;
   const tile=(k,x)=>{if(!x)return'';const bm=withSp(k,()=>bestMorning(sel));
-    return `<div class="tile" style="--c:${CALLC[x.call]}"><span class="sp">${SP[k].n}</span><b>${past?'Was ':''}${x.call.toUpperCase()}</b><ul class="why">${x.why.slice(0,2).map(w=>`<li>${esc(w)}</li>`).join('')}</ul>${bm?`<p class="small">Best this week: <button type="button" class="linkb" data-d="${bm.j}">${rel(bm.j)}</button> <b style="color:${CALLC[bm.v.call]}">${bm.v.call}</b></p>`:''}</div>`};
+    return `<div class="tile" style="--c:${RC(x.r)}"><span class="sp">${SP[k].n}${past?' · was':''}</span><div class="rate" aria-label="${x.r} out of 10, ${RW(x.r)}"><b>${x.r}</b><span>/10<br><em>${RW(x.r)}</em></span></div><div class="pips" aria-hidden="true">${Array.from({length:10},(_,j)=>`<i class="${j<x.r?'on':''}"></i>`).join('')}</div><ul class="why">${x.why.slice(0,2).map(w=>`<li>${esc(w)}</li>`).join('')}</ul>${bm?`<p class="small">Best this week: <button type="button" class="linkb" data-d="${bm.j}">${rel(bm.j)}</button> <b>${bm.v.r}/10</b></p>`:''}</div>`};
   $('call').innerHTML=`<p class="when">${i>=DATA.today?morn(i):rel(i)}</p><div class="tiles">${tile('duck',B.duck)}${tile('goose',B.goose)}</div>`;
   const m=v.m,mo=moon(dateOf(i).getTime()+12*36e5);
   if(!m){$('shoot').innerHTML=`<p class="small muted">${DATA.live?(i>DATA.today+7||i<DATA.today?'Hour-by-hour detail covers the next 8 mornings.':'Hour-by-hour forecast is loading.'):'Hour-by-hour forecast for shooting hours shows on the live site.'} Moon: ${mo.n.toLowerCase()}, ${mo.ill}% lit.</p>`;return}
@@ -788,13 +838,15 @@ function drawHero(){
   if(now.source){$('finding').textContent=`${a.n}: ${now.wsi>SP[sp].thr?'birds being pushed out':'still holding birds'}`;$('findSub').textContent='Pick a hunting area farther south to see the push coming its way.';return}
   let lock=null;for(let j=DATA.today;j<Math.min(DATA.n,DATA.today+8);j++)if(ICE[id]&&ICE[id].still[j]<.35){lock=j;break}
   const bd=withSp('duck',()=>bestMorning(id)),bg=withSp('goose',()=>bestMorning(id));
-  const ph=(n,b)=>!b?'':b.v.call==='Go'?`${n} GO ${b.j===DATA.today?'this morning':relL(b.j)}`:b.v.call==='Maybe'?`${n} maybe ${relL(b.j)}`:`${n} stay home`;
-  const bm=[bd,bg].filter(Boolean).sort((x,y)=>y.v.score-x.v.score)[0];
-  $('finding').textContent=`${a.n}: ${[ph('ducks',bd),ph('geese',bg)].filter(Boolean).join(' · ')}`;
-  if(bm){$('findSub').textContent=`${bm.v.why.slice(0,2).join('. ')}.`+(lock!==null?(lock===DATA.today?' Still water is locked up: hunt moving water.':` Ponds lock up ${rel(lock)}: then hunt moving water.`):'');return}
+  const td=both(id,DATA.today),bm=[bd&&{...bd,k:'ducks'},bg&&{...bg,k:'geese'}].filter(Boolean).sort((x,y)=>y.v.r-x.v.r||y.v.score-x.v.score)[0];
+  $('findArea').textContent=`${a.n}, ${a.st} · this morning`;
+  $('finding').textContent=`Ducks ${td.duck?.r??'–'}/10 · Geese ${td.goose?.r??'–'}/10`;
+  if(bm){$('findSub').textContent=`Best morning this week: ${relL(bm.j)}, ${bm.k} ${bm.v.r}/10. ${bm.v.why.slice(0,2).join('. ')}.`+(lock!==null?(lock===DATA.today?' Still water is locked up: hunt moving water.':` Ponds lock up ${rel(lock)}: then hunt moving water.`):'');return}
   $('findSub').textContent=`${SP[sp].n}. Today ${now.score}`+(pk&&pk.s>=35&&pk.j!==DATA.today?`, peaking at ${pk.s} ${rel(pk.j)}.`:pk&&pk.s>=35?'.':', no push in the next week.')+(lock!==null?(lock===DATA.today?' Still water is locked up: hunt moving water.':` Ponds lock up ${rel(lock)}: then hunt moving water.`):'');
 }
-function drawDay(){const i=day;$('daySl').value=i;$('dayLab').textContent=rel(i)+(i>DATA.today?' · forecast':i<DATA.today?' · observed':'')}
+function drawDay(){const i=day,d=dateOf(i);$('daySl').value=i;
+  $('dayLab').innerHTML=`${WK[d.getDay()]} ${MO[d.getMonth()]} ${d.getDate()}<small>${i===DATA.today?'Today':i===DATA.today+1?'Tomorrow · forecast':i>DATA.today?'Forecast':'Observed'}</small>`;
+  $('nowTick').style.left=`calc(8px + (100% - 16px) * ${DATA.n>1?DATA.today/(DATA.n-1):0})`}
 function render(){wsiAll();iceAll();drawDay();drawMap();drawPanel();drawHero();$('thrLab').textContent=SP[sp].thr}
 
 /* ---------- my areas ---------- */
@@ -805,7 +857,7 @@ function drawFavs(){
     const a=BY[id],p=pressure(id,DATA.today);let pk={j:DATA.today,s:p.score};
     for(let j=DATA.today;j<Math.min(DATA.n,DATA.today+8);j++){const q=pressure(id,j).score;if(q>pk.s)pk={j,s:q}}
     const th=al[id]||0;let fire=null;if(th)for(let j=DATA.today;j<Math.min(DATA.n,DATA.today+8);j++)if(pressure(id,j).score>=th){fire=j;break}
-    return `<div class="card"><h3>${esc(a.n)}, ${a.st}</h3><div class="big" style="color:${p.source?'var(--lock)':COL[p.st]}">${p.source?Math.round(p.wsi):p.score}</div><div>${p.source?'Severity index (staging area)':p.st+' today'}</div><div class="small muted">Best day this week: ${rel(pk.j)} (${pk.s})</div><div class="small">${th?(fire!==null?`<b style="color:var(--blaze)">Alert ${th}+ fires ${rel(fire)}</b>`:`Alert at ${th}: not expected this week`):'No alert set'}</div><button class="btn" data-open="${id}">Open on map</button></div>`}).join('')+'</div>';
+    return `<div class="card"><h3>${esc(a.n)}, ${a.st}</h3><div class="big" style="color:${p.source?'var(--lock)':COL[p.st]}">${p.source?Math.round(p.wsi):p.score}</div><div>${p.source?'Severity index (staging area)':p.st+' today (migration pressure)'}</div>${(()=>{const b=both(id,DATA.today);return `<div class="small">Hunt rating today: ducks <b>${b.duck?.r??'–'}/10</b> · geese <b>${b.goose?.r??'–'}/10</b></div>`})()}<div class="small muted">Best day this week: ${rel(pk.j)} (${pk.s})</div><div class="small">${th?(fire!==null?`<b style="color:var(--blaze)">Alert ${th}+ fires ${rel(fire)}</b>`:`Alert at ${th}: not expected this week`):'No alert set'}</div><button class="btn" data-open="${id}">Open on map</button></div>`}).join('')+'</div>';
 }
 
 /* ---------- reports ---------- */
@@ -895,7 +947,7 @@ function poll(){if(!DATA.live)return;
   setInterval(srcLine,60e3)}
 load().then(async d=>{
   if(!d){$('srcNote').innerHTML='<b>Live weather is down right now.</b> No forecast is shown rather than an old or made-up one. Try again in a few minutes.';
-    $('finding').textContent='Weather data is temporarily unavailable';document.querySelectorAll('#v-map .grid,#v-map .up,#v-map .ctrl').forEach(e=>e.hidden=true);return}
+    $('finding').textContent='Weather data is temporarily unavailable';document.querySelectorAll('#v-map .grid,#v-map .up').forEach(e=>e.hidden=true);return}
   DATA=d;await loadWet();const h=location.hash.slice(1);if(h.startsWith('area-')&&BY[h.slice(5).replace(/-/g,'_')])sel=h.slice(5).replace(/-/g,'_');
   // ?st=wa from the species menus: rank that state, and open its first area unless a link named one
   let qst=null;try{qst=(new URLSearchParams(location.search).get('st')||'').toUpperCase()}catch(e){}
