@@ -1,0 +1,39 @@
+name: Flyway Forecast weekly abundance
+# Builds site/data/flyway-abundance.json from eBird Status and Trends (needs the EBIRDST_KEY repository secret)
+# and commits it if it changed. eBird publishes new Status and Trends data about once a year.
+on:
+  workflow_dispatch: {}
+  schedule:
+    - cron: "11 14 5 * *"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/flyway-abundance.yml"
+permissions:
+  contents: write
+concurrency:
+  group: flyway-abundance
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r pipeline/requirements.txt rasterio numpy
+      - name: Weekly abundance
+        env:
+          EBIRDST_KEY: ${{ secrets.EBIRDST_KEY }}
+        run: python pipeline/flyway_abundance.py
+      - name: Commit changed data
+        run: |
+          git add -N site/data/flyway-abundance.json 2>/dev/null || true
+          if git diff --quiet -- site/data; then echo "No changes."; exit 0; fi
+          git config user.name "elk-planner bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add site/data/flyway-abundance.json
+          git commit -m "Refresh Flyway weekly abundance $(date -u +%Y-%m-%d)"
+          git pull --rebase -q
+          git push
