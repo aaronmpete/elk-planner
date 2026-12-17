@@ -63,7 +63,7 @@ nav a.on{background:rgba(255,255,255,.12);color:#fff;font-weight:600}
 .mapwin{position:relative}
 #lmap{position:relative;z-index:0}
 .tbar{position:absolute;left:10px;right:10px;bottom:24px;z-index:2;display:grid;gap:2px;background:rgba(8,20,22,.85);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);color:#eef5f2;border-radius:12px;padding:6px 10px;box-shadow:0 4px 16px rgba(0,0,0,.35)}
-.tbar .row{display:flex;align-items:center;gap:10px}.tbar .row[hidden],.tbar .fnote[hidden]{display:none}
+.tbar .row{display:flex;align-items:center;gap:10px}.tbar .row[hidden]{display:none}
 .tbar .trk{position:relative;flex:1;display:flex;align-items:center}
 .tbar input[type=range]{flex:1;width:100%;margin:0;accent-color:var(--blaze);min-height:40px}
 .tbar .now{position:absolute;top:3px;width:2px;height:9px;margin-left:-1px;background:#fff;border-radius:1px;opacity:.85;pointer-events:none}
@@ -71,12 +71,7 @@ nav a.on{background:rgba(255,255,255,.12);color:#fff;font-weight:600}
 .tbar .lab small{display:block;font-weight:500;font-size:12.5px;color:#bcd3cd}
 .play{width:40px;height:40px;border-radius:50%;border:0;background:var(--blaze);color:#1b0b00;font-size:16px;flex:none}
 .tbar .rrow input{accent-color:#6fc3e0}.tbar .rrow .play{background:#6fc3e0;color:#062027}
-.tbar .rt{font-weight:600;font-size:13px;color:#bcd3cd;width:3.1em;flex:none}
-.tbar .fnote{font-size:13px;line-height:1.35;color:#d6e6e1;padding:2px 2px 4px}.tbar .fnote b{color:#fff}
-.mchips{display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 4px}.mchips button{min-height:34px;padding:2px 10px;border-radius:99px;border:1px solid rgba(255,255,255,.3);background:none;color:#eef5f2;font-size:13px}
-.mchips button.on{background:#eef5f2;border-color:#eef5f2;color:#0f3b3f;font-weight:600}
-.mchips .msep{flex:none;width:1px;margin:4px 4px;background:rgba(255,255,255,.3)}.mchips .sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-inline-end:5px;vertical-align:-1px}
-@media(max-width:600px){.tbar{left:6px;right:6px;bottom:20px;padding:4px 8px}.tbar .lab{min-width:7.4em;font-size:14px}.tbar .row{gap:8px}.mchips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.mchips button{flex:none}}
+@media(max-width:600px){.tbar{left:6px;right:6px;bottom:20px;padding:4px 8px}.tbar .lab{min-width:7.4em;font-size:14px}.tbar .row{gap:8px}}
 .grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px;padding-block:20px}
 @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
 .mapbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;position:relative}
@@ -100,6 +95,7 @@ nav a.on{background:rgba(255,255,255,.12);color:#fff;font-weight:600}
 #lmap .leaflet-control-layers{font:14px Barlow,system-ui,sans-serif}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;padding:10px 14px;font-size:14px;border-top:1px solid var(--line)}
 .legend i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-inline-end:6px}
+.rramp{width:60px!important;background:linear-gradient(90deg,#9ecfe8,#2fbf4a 35%,#f2e33a 60%,#f0841f 78%,#d62020)}
 .ramp{width:60px!important;background:linear-gradient(90deg,#e1eefa,#8fc0e3 50%,#3d7fbf)}
 </style>
 <main>
@@ -114,18 +110,18 @@ nav a.on{background:rgba(255,255,255,.12);color:#fff;font-weight:600}
     <div>
       <div class="mapbox" id="map"><div class="mapwin"><div id="lmap" role="region" aria-label="Map of waterfowl areas and the freeze line"></div>
         <div class="tbar" id="tbar">
-          <div class="row"><button type="button" class="play" id="play" aria-label="Play the days">▶</button><span class="trk"><input type="range" id="daySl" min="0" max="23" value="14" aria-label="Day"><i class="now" id="nowTick"></i></span><span class="lab" id="dayLab"></span></div>
-          <div class="row rrow" id="rbar" hidden><span class="rt">Radar</span><button type="button" class="play" id="rplay" aria-label="Play the radar loop">▶</button><span class="trk"><input type="range" id="rsl" min="0" max="24" value="24" aria-label="Radar time, last 24 hours"></span><span class="lab" id="rlab"></span></div>
-          <div class="fnote" id="fnote" hidden></div>
+          <div class="row" id="dbar"><button type="button" class="play" id="play" aria-label="Play the days">▶</button><span class="trk"><input type="range" id="daySl" min="0" max="23" value="14" aria-label="Day"><i class="now" id="nowTick"></i></span><span class="lab" id="dayLab"></span></div>
+          <div class="row rrow" id="rbar" hidden><button type="button" class="play" id="rplay" aria-label="Play the radar">▶</button><span class="trk"><input type="range" id="rsl" min="0" max="12" value="12" aria-label="Radar time"><i class="now" id="rnow"></i></span><span class="lab" id="rlab"></span></div>
         </div></div>
         <div class="peek" id="peek"></div>
         <div class="legend">
-          <span>Dots are hunting areas. The number is the hunt rating out of 10 (better of ducks and geese) for the day on the slider:</span><span><i style="background:#ff4f00;border-radius:50%"></i>8–10</span><span><i style="background:#ff8f45;border-radius:50%"></i>6–7</span><span><i style="background:#e8b04a;border-radius:50%"></i>4–5</span><span><i style="background:#9db3ad;border-radius:50%"></i>1–3</span>
+          <span>Hunt rating out of 10:</span><span><i style="background:#ff4f00;border-radius:50%"></i>8–10</span><span><i style="background:#ff8f45;border-radius:50%"></i>6–7</span><span><i style="background:#e8b04a;border-radius:50%"></i>4–5</span><span><i style="background:#9db3ad;border-radius:50%"></i>1–3</span>
           <span><i class="ramp"></i>Blue: cold enough to push birds out</span>
           <span><i style="background:var(--blaze);height:4px;vertical-align:3px"></i>Freeze line (WSI <b id="thrLab">8</b>)</span>
           <span><i style="background:#0f3b3f;transform:rotate(45deg) scale(.75)"></i>Upstream weather (not rated)</span>
-          <span id="flyLeg" hidden><i style="background:#ff6a13;height:3px;vertical-align:4px"></i><i style="background:#22c7ff;height:3px;vertical-align:4px"></i>Flyway: each line runs from where a duck (orange) or goose (bright blue) was banded to where it was shot that month. Dashed: banded in WA/OR/ID/MT, shot farther along.</span>
-          <span class="muted">Tap a dot for its forecast · flyway, radar, springs and gauges under Layers</span>
+          <span id="flyLeg" hidden></span>
+          <span id="radLeg" hidden><i class="rramp"></i>Radar, light to heavy rain or snow. Past hours are NEXRAD radar; future hours are the HRRR forecast model.</span>
+          <span class="muted">Tap a dot for its forecast</span>
         </div>
       </div>
     </div>
@@ -350,13 +346,13 @@ form.rep .full{grid-column:1/-1}
   <p>Each morning gets one rating for ducks and one for geese. Migration pressure is three quarters of it. The rest is the morning itself: wind (8 to 20 mph is best; dead calm or a gale costs points), clouds, snow or light rain at shooting light, fog, a falling barometer, a full moon (birds feed at night), open moving water once the ponds freeze, and big eBird counts nearby. That adds up on a 100-point scale, divided by 10. A lock-up caps it at 3.</p>
   <p>Rough guide: 1–3 slow, 4–5 fair, 6–7 good, 8–10 excellent. Each dot on the map shows the better of the two for the day on the slider. Tap a dot to see what's driving it.</p>
   <h3>6. The flyway layer</h3>
-  <p>Turn on Flyway on the map to see where birds come from and go. Each line is a set of USGS band returns since 1960: it starts where the birds were banded and ends where hunters shot them, for the month of the day on the slider. Solid lines end in Washington, Oregon, Idaho or Montana; dashed lines are birds banded in those states and shot farther along. Thicker lines carry more birds. Locations are rounded to 1-degree blocks by the Bird Banding Lab.</p>
+  <p>Tap Flyway on the map to see where your birds come from. Each line is a corridor from USGS band returns since 1960: the dot is where the birds were banded and the line ends where hunters in Washington, Oregon, Idaho or Montana shot them, in the month of the day on the slider. Only the biggest corridors are drawn, and thicker lines carry more birds. The Bird Banding Lab rounds locations to 1-degree blocks.</p>
   <h3>How sure is it?</h3>
   <p>This is a beta. The pieces come from published research, but the score hasn't been tested against bird counts in these areas yet. Treat 60 versus 70 as the same thing. The trend and the timing of a push matter more than the exact number. Your field reports are how it gets tuned.</p>
   <h3>Coverage</h3>
   <p>Forecasts are for hunting areas in Washington, Oregon, Idaho and Montana, the same states as Game Planner's big game tools. The model also reads weather in Alberta, Saskatchewan and British Columbia, because that's where the cold air and the birds come from. Those show as diamonds on the map.</p>
   <h3>Doppler radar</h3>
-  <p>The radar layer loops the last 24 hours of NOAA NEXRAD base reflectivity, one frame per hour, so you can watch a front's snow bands and storms come through.</p>
+  <p>Tap Radar on the map and the slider becomes a radar loop: the last 6 hours of NOAA NEXRAD radar, then forecast radar from NOAA's HRRR model for about the next 12 hours. That's as far ahead as forecast radar goes. For the days after that, use the day slider and the freeze line.</p>
   <p>Radar can see birds too, but only close to a radar site. Wintering ducks lift off to feed about 20–30 minutes after sunset, flying a few hundred feet up, and research using these radars picked those flights up out to about 50 miles. Farther out, the beam passes over them: at Moses Lake and Potholes, about 85 miles from the Spokane radar, it's more than a mile up. Spots close enough to a radar include Skagit, Ridgefield, Turnbull, the Treasure Valley, Freezout Lake, Walla Walla, Sprague Lake and the Tri-Cities. On radar a dusk flight looks like faint blue-green echoes blooming out of lakes and refuges on a clear evening, which is easy to confuse with ground clutter and light snow, so we don't flag birds on the map yet.</p>
   <h3>Data</h3>
   <p>Forecasts blend up to seven weather models (NOAA's calibrated National Blend counts double, plus GFS, ECMWF, Canada's GEM and 2.5 km HRDPS, Germany's ICON and the UK Met Office) through Open-Meteo, then mix in the National Weather Service's official forecast for the next 7 days. Past days use real thermometer readings from the nearest weather station where there is one. Stream gauges, Weather Service alerts and eBird sightings come in separately. Everything is pulled every hour on the live site (about as often as the weather models themselves update), with open pages checking for new data every 5 minutes. Each model's numbers are stored separately, so over the season we can score which one is most accurate for each area. It's a model, not a bird count: check it against your own field reports, and against eBird and state survey counts as those get added.</p>
@@ -573,7 +569,7 @@ function initMap(){
   const hydro=L.tileLayer(usgs('USGSHydroCached'),{minZoom:4,maxNativeZoom:16,maxZoom:19,opacity:.9,className:'hydro',attribution:'Water: USGS NHD'});
   const springs=L.layerGroup(),gauges=L.layerGroup(),radar=L.layerGroup(),origins=L.layerGroup(),flyway=L.layerGroup();
   sat.addTo(m);hydro.addTo(m);
-  L.control.layers({'Satellite':sat,'Satellite, USGS 1 m (US only)':naip,'Topo':topo},{'Flyway: band returns by month (USGS)':flyway,'Band origins for this spot (USGS)':origins,'Doppler radar, last 24 h (NEXRAD)':radar,'Streams and lakes (USGS)':hydro,'Springs and seeps (USGS)':springs,'Stream gauges (USGS)':gauges},{position:'topright'}).addTo(m);
+  L.control.layers({'Satellite':sat,'Satellite, USGS 1 m (US only)':naip,'Topo':topo},{'Band origins for this spot (USGS)':origins,'Streams and lakes (USGS)':hydro,'Springs and seeps (USGS)':springs,'Stream gauges (USGS)':gauges},{position:'topright'}).addTo(m);
   m.on('baselayerchange',e=>$('lmap').classList.toggle('topo',e.name==='Topo'));
   m.createPane('radar').style.zIndex=380;m.createPane('land').style.zIndex=250;m.createPane('heat').style.zIndex=350;m.createPane('line').style.zIndex=420;m.createPane('wet').style.zIndex=440;m.createPane('fly').style.zIndex=410;
   const flyR=L.canvas({pane:'fly',padding:.5});
@@ -596,32 +592,42 @@ function initMap(){
   const Reset=L.Control.extend({onAdd(){const b=L.DomUtil.create('button','mapbtn');b.type='button';b.textContent='Reset view';
     L.DomEvent.on(b,'click',e=>{L.DomEvent.stop(e);m.fitBounds(home)});return b}});
   new Reset({position:'topleft'}).addTo(m);
-  let flyBtn=null;const Fly=L.Control.extend({onAdd(){const b=flyBtn=L.DomUtil.create('button','mapbtn');b.type='button';b.textContent='Flyway';b.setAttribute('aria-pressed','false');
-    L.DomEvent.on(b,'click',e=>{L.DomEvent.stop(e);m.hasLayer(flyway)?m.removeLayer(flyway):m.addLayer(flyway)});return b}});
-  new Fly({position:'topleft'}).addTo(m);
-  const flySet=on=>{if(flyBtn){flyBtn.classList.toggle('on',on);flyBtn.setAttribute('aria-pressed',String(on))}$('flyLeg').hidden=!on;if(!on){$('fnote').hidden=true;flyM=null}};
-  m.on('overlayadd',e=>{if(e.layer===flyway){flySet(true);drawFlyway(true)}});
-  m.on('overlayremove',e=>{if(e.layer===flyway){flySet(false);flyway.clearLayers();flyPick=null}});
-  $('fnote').addEventListener('click',e=>{const b=e.target.closest('[data-mo],[data-sp]');if(!b)return;if(b.dataset.mo)flyPick=+b.dataset.mo;else flySp=b.dataset.sp;flyM=null;drawFlyway(false)});
+  // Flyway and Radar are one-tap buttons on the map; everything else lives under Layers
+  const toggle=(t,fn)=>{let el;const C=L.Control.extend({onAdd(){el=L.DomUtil.create('button','mapbtn');el.type='button';el.textContent=t;el.setAttribute('aria-pressed','false');
+    L.DomEvent.on(el,'click',e=>{L.DomEvent.stop(e);fn()});return el}});new C({position:'topleft'}).addTo(m);return on=>{el.classList.toggle('on',on);el.setAttribute('aria-pressed',String(on))}};
+  const flyMark=toggle('Flyway',()=>flyShow(!m.hasLayer(flyway)));
+  const flyShow=on=>{flyMark(on);$('flyLeg').hidden=!on;flyM=null;if(on){flyway.addTo(m);drawFlyway(true)}else{m.removeLayer(flyway);flyway.clearLayers()}};
+  const radMark=toggle('Radar',()=>radShow(!m.hasLayer(radar)));
   const box=$('map');
   if(box.requestFullscreen){const FS=L.Control.extend({onAdd(){const b=L.DomUtil.create('button','mapbtn');b.type='button';b.textContent='Full screen';
     L.DomEvent.on(b,'click',e=>{L.DomEvent.stop(e);(document.fullscreenElement?document.exitFullscreen():box.requestFullscreen()).catch(()=>{})});
     document.addEventListener('fullscreenchange',()=>{b.textContent=document.fullscreenElement?'Exit full screen':'Full screen';setTimeout(()=>m.invalidateSize(),120)});return b}});
     new FS({position:'topleft'}).addTo(m)}
 
-  // ---- Doppler radar: NEXRAD base reflectivity, hourly frames for the last 24 hours (Iowa Environmental Mesonet)
-  const RF=[],rbar=$('rbar');let rk=24,rtimer=null;
-  const base=new Date(Date.now()-10*6e4);base.setUTCMinutes(base.getUTCMinutes()-base.getUTCMinutes()%5,0,0);
-  const frameTime=k=>new Date(base.getTime()-(24-k)*36e5);
-  const frame=k=>RF[k]||(RF[k]=L.tileLayer.wms('https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q-t.cgi?',{layers:'nexrad-n0q-wmst',format:'image/png',transparent:true,time:frameTime(k).toISOString().slice(0,19)+'Z',opacity:0,pane:'radar',attribution:'Radar: NOAA NEXRAD via Iowa Environmental Mesonet'}));
-  const showR=k=>{rk=k;for(let j=Math.max(0,k-2);j<=Math.min(24,k+2);j++){const f=frame(j);if(!radar.hasLayer(f))radar.addLayer(f)}
-    RF.forEach((f,j)=>f&&f.setOpacity(j===k?.75:0));const t=frameTime(k),h=24-k;
-    $('rlab').textContent=t.toLocaleString([], {weekday:'short',hour:'numeric',minute:'2-digit'})+(h?' · '+h+' h ago':' · latest');$('rsl').value=k};
+  // ---- Radar, past and future on one slider: the last 6 hours of NOAA NEXRAD radar, then the HRRR model's forecast
+  // radar out to the end of its latest run (12 to 18 hours ahead). Tiles from the Iowa Environmental Mesonet.
+  const IEM='https://mesonet.agron.iastate.edu/',RA='Radar: NOAA via Iowa Mesonet',RF=[];let RT=[],rk=0,rNow=0,rtimer=null;
+  const rFrames=async()=>{const now=new Date(Date.now()-10*6e4);now.setUTCMinutes(now.getUTCMinutes()-now.getUTCMinutes()%5,0,0);
+    const T=[];for(let h=6;h>=1;h--)T.push({t:new Date(now.getTime()-h*36e5)});T.push({t:now});rNow=T.length-1;
+    let init=null;try{const r=await fetch('/api/hrrr');if(r.ok)init=(await r.json()).init}catch(e){}
+    if(init){const i0=new Date(init),run=i0.toISOString().replace(/\D/g,'').slice(0,12),h0=new Date();h0.setUTCMinutes(0,0,0);
+      for(let h=1;h<=18;h++){const t=new Date(h0.getTime()+h*36e5),min=Math.round((t-i0)/6e4);if(min>1080)break;
+        if(min>0)T.push({t,f:'hrrr::REFD-F'+String(min).padStart(4,'0')+'-'+run})}}
+    return T};
+  const frame=k=>RF[k]||(RF[k]=RT[k].f?L.tileLayer(IEM+'cache/tile.py/1.0.0/'+RT[k].f+'/{z}/{x}/{y}.png',{opacity:0,pane:'radar',maxNativeZoom:9,attribution:RA})
+    :L.tileLayer.wms(IEM+'cgi-bin/wms/nexrad/n0q-t.cgi?',{layers:'nexrad-n0q-wmst',format:'image/png',transparent:true,time:RT[k].t.toISOString().slice(0,19)+'Z',opacity:0,pane:'radar',attribution:RA}));
+  const showR=k=>{rk=k;for(let j=Math.max(0,k-1);j<=Math.min(RT.length-1,k+2);j++){const f=frame(j);if(!radar.hasLayer(f))radar.addLayer(f)}
+    RF.forEach((f,j)=>f&&f.setOpacity(j===k?.75:0));const t=RT[k].t,h=Math.max(1,Math.round(Math.abs(t-Date.now())/36e5));
+    $('rlab').innerHTML=esc(t.toLocaleString([],{weekday:'short',hour:'numeric',minute:'2-digit'}))+'<small>'+(k===rNow?'Now':k<rNow?h+' h ago':'Forecast · in '+h+' h')+'</small>';$('rsl').value=k};
   const stopR=()=>{clearInterval(rtimer);rtimer=null;$('rplay').textContent='▶'};
-  m.on('overlayadd',e=>{if(e.layer===radar){rbar.hidden=false;showR(24)}});
-  m.on('overlayremove',e=>{if(e.layer===radar){rbar.hidden=true;stopR();radar.clearLayers()}});
+  // radar swaps in for the day slider while it's on, so there's only ever one slider
+  const radShow=async on=>{radMark(on);stopR();$('radLeg').hidden=!on;$('rbar').hidden=!on;$('dbar').hidden=on;radar.clearLayers();RF.length=0;
+    if(!on){m.removeLayer(radar);return}
+    radar.addTo(m);if(DATA&&day!==DATA.today){day=DATA.today;drawDay();drawMap();drawPanel()}
+    $('rlab').innerHTML='Loading…';const T=await rFrames();if(!m.hasLayer(radar))return;RT=T;
+    $('rsl').max=RT.length-1;$('rnow').style.left=`calc(8px + (100% - 16px) * ${rNow/Math.max(1,RT.length-1)})`;showR(rNow)};
   $('rsl').oninput=e=>{stopR();showR(+e.target.value)};
-  $('rplay').onclick=()=>{if(rtimer){stopR();return}$('rplay').textContent='❚❚';if(rk>=24)rk=-1;rtimer=setInterval(()=>{const n=rk+1>24?0:rk+1;showR(n)},700)};
+  $('rplay').onclick=()=>{if(rtimer){stopR();return}$('rplay').textContent='❚❚';if(rk>=RT.length-1)rk=-1;rtimer=setInterval(()=>showR(rk+1>RT.length-1?0:rk+1),800)};
   const wetVis=()=>{}; // springs and gauges show only when turned on under Layers
   LM={m,heat,halo,line,mk,springs,gauges,wetVis,origins,flyway,flyR};
   m.on('overlayadd',e=>{if(e.layer===origins){drawOrigins();const B=BANDS?.areas?.[sel];if(B){const pts=['ducks','geese'].flatMap(k=>(B[k]?.blocks||[]).map(b=>[b[0],b[1]]));if(pts.length)m.fitBounds(L.latLngBounds(pts).extend([BY[sel].lat,BY[sel].lon]),{padding:[20,20]})}}});drawWet();
@@ -744,33 +750,33 @@ function drawOrigins(){if(!LM)return;LM.origins.clearLayers();const B=BANDS?.are
   for(const [k,c] of [['ducks','#ff6a13'],['geese','#6fc3e0']]){const bl=B[k]?.blocks||[],mx=Math.max(1,...bl.map(b=>b[2]));
     for(const [lat,lon,n] of bl){const w=n/mx;L.polyline([[lat,lon],[a.lat,a.lon]],{pane:'line',color:c,weight:1+3*w,opacity:.15+.5*w,interactive:false}).addTo(LM.origins);
       L.circleMarker([lat,lon],{pane:'wet',radius:3+9*Math.sqrt(w),color:'#fff',weight:1,fillColor:c,fillOpacity:.85}).bindTooltip(`${n} ${k} banded here`).addTo(LM.origins)}}}
-/* ---------- flyway layer: USGS band returns, banding block -> shot block, for the month on the slider ---------- */
-let FLOWS=null,flyM=null,flyPick=null,flySp='both';
+/* ---------- flyway layer: where birds shot here in the slider's month were banded (USGS band returns) ---------- */
+let FLOWS=null,flyM=null;
 const FLYC={ducks:'#ff6a13',geese:'#22c7ff'};
 // a gentle curve bending to the right of the direction of travel, so direction reads at a glance
 function arc(a,b,k=.12,n=16){const c=Math.cos((a[0]+b[0])/2*Math.PI/180),ax=a[1]*c,bx=b[1]*c,dx=bx-ax,dy=b[0]-a[0];
   const cx=(ax+bx)/2+dy*k,cy=(a[0]+b[0])/2-dx*k,out=[];
   for(let j=0;j<=n;j++){const t=j/n,u=1-t;out.push([u*u*a[0]+2*u*t*cy+t*t*b[0],(u*u*ax+2*u*t*cx+t*t*bx)/c])}
   return out}
-async function drawFlyway(fit){if(!LM||!LM.m.hasLayer(LM.flyway))return;const note=$('fnote');note.hidden=false;
-  if(!FLOWS){note.textContent='Loading flyway band returns…';FLOWS=await getJ('/data/flyway-flows.json')||{};if(!LM.m.hasLayer(LM.flyway))return}
-  const G=FLOWS.groups;if(!G){note.textContent=DATA.live?'The flyway layer is still being built from the banding data. Check back shortly.':'The flyway layer shows on the live site.';return}
-  const mo=flyPick||dateOf(day).getMonth()+1;if(mo===flyM&&!fit)return;flyM=mo;LM.flyway.clearLayers();
-  const pts=[],tot={ducks:{in:0,out:0},geese:{in:0,out:0}};
-  // ducks first, geese on top: there are far fewer goose lines and they'd be buried otherwise
-  for(const g of ['ducks','geese']){const col=FLYC[g];for(const dir of ['out','in']){const D=G[g]?.[dir];if(!D)continue;
-    tot[g][dir]=D.months?.[mo]||0;if(flySp!=='both'&&flySp!==g)continue;const F=D.flows.filter(f=>f[4]===mo);if(!F.length)continue;const mx=Math.max(...F.map(f=>f[5]));
-    for(const [bl,bo,sl,so,,n] of F){const w=Math.sqrt(n/mx);
-      if(km({lat:bl,lon:bo},{lat:sl,lon:so})<250)continue; // short hops inside a state say nothing about the flyway and bury the dots
-      L.polyline(arc([bl,bo],[sl,so]),{renderer:LM.flyR,color:col,weight:(g==='geese'?1:.7)+3.6*w,opacity:(g==='geese'?.3:.16)+.62*w,dashArray:dir==='out'?'5 6':null,lineCap:'round',interactive:false}).addTo(LM.flyway);
-      if(w>.2)pts.push([bl,bo],[sl,so])}}}
+async function drawFlyway(fit){if(!LM||!LM.m.hasLayer(LM.flyway))return;const leg=$('flyLeg');
+  if(!FLOWS){leg.textContent='Loading the flyway…';FLOWS=await getJ('/data/flyway-flows.json')||{};if(!LM.m.hasLayer(LM.flyway))return}
+  const G=FLOWS.groups;if(!G){leg.textContent=DATA.live?'The flyway is still being built from the banding data. Check back shortly.':'The flyway shows on the live site.';return}
+  const mo=dateOf(day).getMonth()+1;if(mo===flyM&&!fit)return;flyM=mo;LM.flyway.clearLayers();
+  // merge the Bird Banding Lab's 1-degree blocks into 2-degree ones and keep only the biggest corridors, so the map reads at a glance
+  const b2=v=>Math.floor(v/2)*2+1,top={};
+  for(const g of ['ducks','geese']){const agg=new Map();
+    for(const [bl,bo,sl,so,fm,n] of G[g]?.in?.flows||[]){if(fm!==mo)continue;const k=[b2(bl),b2(bo),b2(sl),b2(so)].join();
+      const o=agg.get(k)||[0,0,0,0,0];o[0]+=bl*n;o[1]+=bo*n;o[2]+=sl*n;o[3]+=so*n;o[4]+=n;agg.set(k,o)}
+    top[g]=[...agg.values()].map(o=>[o[0]/o[4],o[1]/o[4],o[2]/o[4],o[3]/o[4],o[4]])
+      .filter(f=>km({lat:f[0],lon:f[1]},{lat:f[2],lon:f[3]})>=250).sort((x,y)=>y[4]-x[4]).slice(0,g==='ducks'?12:8)}
+  const mx=Math.max(1,...top.ducks.map(f=>f[4]),...top.geese.map(f=>f[4])),pts=[];
+  for(const g of ['ducks','geese'])for(const [bl,bo,sl,so,n] of top[g]){const w=Math.sqrt(n/mx);
+    L.polyline(arc([bl,bo],[sl,so]),{renderer:LM.flyR,color:FLYC[g],weight:2+6*w,opacity:.85,lineCap:'round',interactive:false}).addTo(LM.flyway);
+    L.circleMarker([bl,bo],{renderer:LM.flyR,radius:3+4*w,stroke:false,fillColor:FLYC[g],fillOpacity:1,interactive:false}).addTo(LM.flyway);
+    pts.push([bl,bo],[sl,so])}
   const MON=['January','February','March','April','May','June','July','August','September','October','November','December'][mo-1];
-  const chips=[9,10,11,12,1,2,3].map(k=>`<button type="button" data-mo="${k}" class="${k===mo?'on':''}" aria-pressed="${k===mo}">${MO[k-1]}</button>`).join('')
-    +'<i class="msep" aria-hidden="true"></i>'+[['both','Both'],['ducks','Ducks'],['geese','Geese']].map(([k,t])=>`<button type="button" data-sp="${k}" class="${k===flySp?'on':''}" aria-pressed="${k===flySp}">${k==='both'?'':`<i class="sw" style="background:${FLYC[k]}"></i>`}${t}</button>`).join('');
-  const n=(g,d)=>`<span style="color:${g==='ducks'?'#ff8a3d':'#5fd8ff'};font-weight:600">${tot[g][d].toLocaleString()} ${g}</span>`;
-  const sum=tot.ducks.in+tot.ducks.out+tot.geese.in+tot.geese.out;
-  note.innerHTML=`<div class="mchips" role="group" aria-label="Flyway month and birds">${chips}</div>`+(sum?`<b>Flyway · ${MON}</b> · flew in (solid): ${n('ducks','in')}, ${n('geese','in')} · banded here, flew on (dashed): ${n('ducks','out')}, ${n('geese','out')}`
-    :`<b>Flyway · ${MON}</b> · almost no band returns this month (outside hunting season).`);
+  leg.innerHTML=pts.length?`<i style="background:#ff6a13;height:4px;vertical-align:3px"></i><i style="background:#22c7ff;height:4px;vertical-align:3px"></i>Flyway in ${MON}: where ducks (orange) and geese (blue) shot here were banded. The dot is where they were banded; thicker lines carry more birds.`
+    :`Flyway in ${MON}: hardly any band returns this month, since it's outside hunting season.`;
   if(fit&&pts.length)LM.m.fitBounds(L.latLngBounds(pts),{paddingTopLeft:[20,20],paddingBottomRight:[20,$('tbar').offsetHeight+34],maxZoom:6})}
 function drawSeason(){const el=$('season');if(!el)return;const S=ABUN?.areas?.[sel];
   if(!S||!ABUN.weeks){el.innerHTML=`<p class="small muted">${DATA.live?'Week-by-week abundance is still being built.':'Week-by-week abundance shows on the live site.'}</p>`;return}
