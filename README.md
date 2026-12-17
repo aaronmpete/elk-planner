@@ -314,6 +314,13 @@ Turning it on: apply the new table once (`npx wrangler d1 execute bgp-accounts -
 safe to re-run), then merge. The workflow uses the existing `CRON_SECRET`. To load data right away, run the
 "Flyway Forecast weather" workflow by hand from the Actions tab.
 
+Open water: the page models when each area's still water locks up. Shallow marsh (1-2 ft), lakes (~10 ft) and
+big reservoirs (~40 ft) cool toward the air temperature at a rate set by depth and wind, then grow ice by Stefan's
+law (square root of freezing degree-days; slower under snow). When most still water is frozen the area's status
+becomes "Moving water" (birds concentrate on creeks, rivers, springs and spring creeks); it's a true "Lock-up"
+only when creeks freeze too and there's no big river. Named creeks and rivers per area are the `riv` and `cr`
+fields in `AREAS`.
+
 Coverage: Alberta, Saskatchewan and BC areas (`src:1` in the page) are pulled only as upstream data; they show
 as diamonds on the map but can't be selected. To add a hunting area, add the same `id`, `lat` and `lon` to
 `AREAS` in both `site/waterfowl/index.html` (which also needs a name, state and December normal temperature)

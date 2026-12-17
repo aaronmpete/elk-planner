@@ -126,6 +126,10 @@ nav a.on{background:rgba(255,255,255,.12);color:#fff;font-weight:600}
 .facts b{display:block;font-family:"Barlow Condensed";font-size:26px;line-height:1}
 .facts span{font-size:13px;color:var(--mute)}
 .why{margin:6px 0 0;padding-inline-start:18px}
+.water{display:grid;gap:4px;margin:8px 0 4px}
+.water div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.water span{font-size:13px;color:var(--mute);grid-column:1/-1}
+.water p{margin:6px 0 0;font-size:15px}
 .why li{margin:3px 0}
 .alertrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;font-size:15px}
 .alertrow select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:6px 10px}
@@ -151,7 +155,9 @@ nav a.on{background:rgba(255,255,255,.12);color:#fff;font-weight:600}
         <div class="strip" id="strip"></div>
         <div class="best" id="best"></div>
         <div class="facts" id="facts"></div>
-        <h3>Why</h3>
+        <h3>Open water</h3>
+        <div class="water" id="water"></div>
+        <h3 style="margin-top:14px">Why</h3>
         <ul class="why" id="why"></ul>
         <div class="alertrow">
           <label for="alertSel">Alert me when pressure reaches</label>
@@ -249,13 +255,20 @@ form.rep .full{grid-column:1/-1}
   <p>This follows the cumulative Weather Severity Index from Schummer and others (2010), the best of the weather models they tested for dabbling duck numbers in autumn and winter. Snow is weighted more for geese and freezing days more for divers, which go when the water locks up.</p>
   <h3>2. The freeze line</h3>
   <p>The orange line marks where severity crosses the threshold: 8 for dabblers, 11 for geese, 6 for divers. A study of mallards found local numbers fall once severity reaches about 8. North of the line, birds are being pushed out. Slide the days to watch it move.</p>
-  <h3>3. Migration pressure for your area (0–100)</h3>
-  <p>For each hunting area we look at the areas upstream: north of it and in the same corridor (west-side areas only draw from the coast, interior areas only from east of the Cascades), weighted toward closer ones. Each pushes birds in proportion to how far past the threshold it is, times the share of its birds likely still there. An area frozen for weeks has already emptied, so it adds little. North winds after a front add a bump. If your own area freezes past the threshold, the score drops, because the water is locking up and birds are passing through rather than staying.</p>
+  <h3>3. When the water locks up</h3>
+  <p>For each area the model tracks three kinds of still water: shallow marsh and ponds (1–2 ft), lakes (about 10 ft) and big reservoirs (about 40 ft). Each day the water cools toward the air temperature. How fast depends on depth: a foot of water loses its heat in about a day, a 10-foot lake in about a week, and a big reservoir takes weeks. Wind speeds that up.</p>
+  <div class="eq">Water temp change per day = (air temp − water temp) × (1 − e<sup>−1/τ</sup>), where τ = depth × heat capacity ÷ heat loss rate</div>
+  <p>Once the water hits freezing on a below-freezing day, ice forms. It thickens by Stefan's law: thickness grows with the square root of the freezing degree-days, and snow on the ice slows it. Big reservoirs don't skim over on windy days. Thaw days melt the ice back.</p>
+  <div class="eq">Ice (cm) = √( previous ice² + k² × degrees below freezing (°C) today ), with k ≈ 2.2 on bare ice, 1.4 under snow</div>
+  <p>Skim ice under an inch still lets birds keep holes open. Past that, the pond counts as frozen. When most still water freezes, the status turns to <b>Moving water</b>: birds bunch up on creeks, rivers, springs and spring creeks. Creeks only start to ice after about 3 days averaging under 10°F, and springs stay open all winter. Only when the creeks freeze too, with no big river nearby, does it become a true <b>Lock-up</b> and birds leave.</p>
+  <h3>4. Migration pressure for your area (0–100)</h3>
+  <p>For each hunting area we look at the areas upstream: north of it and in the same corridor (west-side areas only draw from the coast, interior areas only from east of the Cascades), weighted toward closer ones. Each pushes birds in proportion to how far past the threshold it is, times the share of its birds likely still there. An area frozen for weeks has already emptied, so it adds little. North winds after a front add a bump. If your own still water freezes, the score drops, because birds pass through rather than settle. It drops less where creeks, rivers or springs stay open.</p>
   <table><thead><tr><th>Score</th><th>Means</th></tr></thead><tbody>
     <tr><td><span class="chip" style="background:var(--quiet)">0–34 Quiet</span></td><td>Mostly the same birds. Hunt pressure and local feed matter more than weather.</td></tr>
     <tr><td><span class="chip" style="background:var(--build)">35–59 Building</span></td><td>Upstream cold is starting to move birds. Watch the next front.</td></tr>
     <tr><td><span class="chip" style="background:var(--push)">60+ Push</span></td><td>Fresh birds likely arriving. Be in the blind.</td></tr>
-    <tr><td><span class="chip" style="background:var(--lock)">Lock-up</span></td><td>Your area is freezing hard. Hunt open water and moving rivers, or follow the birds south.</td></tr>
+    <tr><td><span class="chip" style="background:#2f97a8">Moving water</span></td><td>Ponds and marshes are frozen. Birds are concentrated on creeks, rivers, springs and spring creeks. It can be the best hunting of the year if you know where the open water is.</td></tr>
+    <tr><td><span class="chip" style="background:var(--lock)">Lock-up</span></td><td>Even the creeks are freezing. Most birds leave; follow them south.</td></tr>
   </tbody></table>
   <h3>How sure is it?</h3>
   <p>This is a beta. The pieces come from published research, but the score hasn't been tested against bird counts in these areas yet. Treat 60 versus 70 as the same thing. The trend and the timing of a push matter more than the exact number. Your field reports are how it gets tuned.</p>
@@ -288,21 +301,21 @@ const AREAS=[
  {id:'ab_brooks',src:1,n:'Brooks / SE Alberta',st:'AB',lat:50.6,lon:-111.9,norm:16},
  {id:'bc_okan',src:1,n:'Okanagan Valley',st:'BC',lat:50.3,lon:-119.3,norm:28},
  {id:'bc_fraser',src:1,n:'Fraser River Delta',st:'BC',lat:49.1,lon:-123.0,norm:39},
- {id:'mt_bowd',n:'Bowdoin / Hi-Line',st:'MT',lat:48.4,lon:-107.6,norm:14},
+ {id:'mt_bowd',riv:'Milk River',n:'Bowdoin / Hi-Line',st:'MT',lat:48.4,lon:-107.6,norm:14},
  {id:'mt_freez',n:'Freezout Lake',st:'MT',lat:47.7,lon:-112.0,norm:22},
- {id:'mt_flat',n:'Flathead Valley',st:'MT',lat:48.0,lon:-114.2,norm:24},
- {id:'id_koot',n:'Kootenai Valley',st:'ID',lat:48.7,lon:-116.4,norm:28},
- {id:'wa_skagit',n:'Skagit Flats',st:'WA',lat:48.4,lon:-122.4,norm:40},
- {id:'wa_spok',n:'Turnbull / Spokane',st:'WA',lat:47.4,lon:-117.55,norm:28},
- {id:'wa_basin',n:'Columbia Basin (Moses Lake)',st:'WA',lat:47.13,lon:-119.28,norm:29},
- {id:'wa_potholes',n:'Potholes Reservoir',st:'WA',lat:46.98,lon:-119.35,norm:30},
- {id:'wa_tri',n:'Tri-Cities / McNary',st:'WA',lat:46.2,lon:-119.0,norm:33},
- {id:'wa_ridge',n:'Ridgefield / Lower Columbia',st:'WA',lat:45.8,lon:-122.75,norm:41},
- {id:'or_will',n:'Willamette Valley',st:'OR',lat:44.9,lon:-123.1,norm:41},
- {id:'id_treas',n:'Treasure Valley',st:'ID',lat:43.6,lon:-116.6,norm:31},
+ {id:'mt_flat',riv:'Flathead River',n:'Flathead Valley',st:'MT',lat:48.0,lon:-114.2,norm:24},
+ {id:'id_koot',riv:'Kootenai River',n:'Kootenai Valley',st:'ID',lat:48.7,lon:-116.4,norm:28},
+ {id:'wa_skagit',riv:'Skagit River',n:'Skagit Flats',st:'WA',lat:48.4,lon:-122.4,norm:40},
+ {id:'wa_spok',riv:'Spokane River',n:'Turnbull / Spokane',st:'WA',lat:47.4,lon:-117.55,norm:28},
+ {id:'wa_basin',riv:'Columbia River',cr:'Crab Creek and Rocky Ford Creek (spring-fed)',n:'Columbia Basin (Moses Lake)',st:'WA',lat:47.13,lon:-119.28,norm:29},
+ {id:'wa_potholes',cr:'Lower Crab Creek',n:'Potholes Reservoir',st:'WA',lat:46.98,lon:-119.35,norm:30},
+ {id:'wa_tri',riv:'Columbia and Snake rivers',n:'Tri-Cities / McNary',st:'WA',lat:46.2,lon:-119.0,norm:33},
+ {id:'wa_ridge',riv:'Columbia River',n:'Ridgefield / Lower Columbia',st:'WA',lat:45.8,lon:-122.75,norm:41},
+ {id:'or_will',riv:'Willamette River',n:'Willamette Valley',st:'OR',lat:44.9,lon:-123.1,norm:41},
+ {id:'id_treas',riv:'Snake and Boise rivers',n:'Treasure Valley',st:'ID',lat:43.6,lon:-116.6,norm:31},
  {id:'or_malheur',n:'Malheur Basin',st:'OR',lat:43.3,lon:-118.8,norm:26},
- {id:'id_magic',n:'Magic Valley',st:'ID',lat:42.6,lon:-114.5,norm:28},
- {id:'or_klam',n:'Klamath Basin',st:'OR',lat:42.0,lon:-121.6,norm:30}
+ {id:'id_magic',riv:'Snake River',cr:'Thousand Springs area near Hagerman',n:'Magic Valley',st:'ID',lat:42.6,lon:-114.5,norm:28},
+ {id:'or_klam',riv:'Klamath River',n:'Klamath Basin',st:'OR',lat:42.0,lon:-121.6,norm:30}
 ];
 const BY=Object.fromEntries(AREAS.map(a=>[a.id,a]));
 const HUNT=AREAS.filter(a=>!a.src);
@@ -363,18 +376,39 @@ function upDetail(id,i){
     return {u,w,wsi:s[i],d3:s[i]-s[Math.max(0,i-3)],left,push:over*left};
   });
 }
+/* ---------- water & ice ----------
+   Each water type cools toward the air temperature at a rate set by its depth (deeper = more stored heat = slower).
+   Ice forms once the water reaches freezing on a below-freezing day, then thickens by Stefan's law:
+   thickness grows with the square root of accumulated freezing degree-days. Thaw days melt it back. */
+const WATER=[{k:'marsh',n:'Shallow marsh and ponds',d:.5,off:2,w:.5},{k:'lake',n:'Lakes',d:3,off:4,w:.3},{k:'res',n:'Big reservoirs',d:12,off:6,w:.2,calm:1}];
+let ICE={};
+function iceAll(){ICE={};for(const a of HUNT){const r=DATA.areas[a.id];if(!r)continue;
+  const ta=r.t.map(f=>(f-32)*5/9),n=ta.length,first=ta.slice(0,5).reduce((x,y)=>x+y,0)/5,out={};
+  for(const w of WATER){let tw=clamp(first+w.off,.5,10),h=0;const H=[];
+    for(let i=0;i<n;i++){const hc=15+1.2*r.ws[i],tau=w.d*4.18e6/hc/86400,a2=(r.sn[i]>2?1.4:2.2)**2;
+      if(h<=0){tw+=(ta[i]-tw)*(1-Math.exp(-1/tau));if(tw<=.3&&ta[i]<0&&!(w.calm&&r.ws[i]>=15)){h=Math.sqrt(a2*-ta[i]);tw=0}else tw=Math.max(tw,0)}
+      else if(ta[i]<0)h=Math.sqrt(h*h+a2*-ta[i]);else{h-=.6*ta[i];if(h<=0){h=0;tw=.5}}
+      H.push(+h.toFixed(1))}
+    out[w.k]=H}
+  const avg=(i,k)=>{let s=0,c=0;for(let j=Math.max(0,i-k+1);j<=i;j++){s+=ta[j];c++}return s/c};
+  out.creek=ta.map((_,i)=>avg(i,5)<-18?'Frozen':avg(i,3)<-12?'Icing':'Open');
+  out.river=ta.map((_,i)=>a.riv?(avg(i,7)<-15?'Shelf ice':'Open'):null);
+  out.still=ta.map((_,i)=>WATER.reduce((s,w)=>{const h=out[w.k][i];return s+w.w*(h<=0?1:h<2.5?.6:0)},0));
+  out.moving=ta.map((_,i)=>out.creek[i]!=='Frozen'||!!a.riv);
+  ICE[a.id]=out}}
+const iceSt=h=>h<=0?'Open':h<2.5?'Skim ice':'Frozen';
 function pressure(id,i){
   const thr=SP[sp].thr,r=DATA.areas[id],L=W[id];if(!r||!L)return null;
   const ups=upDetail(id,i),sw=ups.reduce((a,x)=>a+x.w,0);
   const push=sw?ups.reduce((a,x)=>a+x.w*x.push,0)/sw:0;
   const nc=Math.max(0,Math.cos(r.wd[i]*Math.PI/180))*Math.min(1,r.ws[i]/15);
-  const hold=L[i]<thr?1:clamp(1-(L[i]-thr)/6,0,1);
+  const ic=ICE[id],still=ic?ic.still[i]:1,mov=ic?ic.moving[i]:true;
+  const hold=mov?.35+.65*still:.15+.6*still;
   const score=Math.round(clamp(push*1.6*.85+nc*.18*Math.min(1,push*4),0,1)*hold*100);
-  const lock=L[i]>=thr+4;
-  const st=lock?'Lock-up':score>=60?'Push':score>=35?'Building':'Quiet';
-  return {score,st,push,nc,hold,ups,wsi:L[i],source:!ups.length};
+  const st=still<.15&&!mov?'Lock-up':still<.35?'Moving water':score>=60?'Push':score>=35?'Building':'Quiet';
+  return {score,st,push,nc,hold,ups,wsi:L[i],still,source:!ups.length};
 }
-const COL={Push:'var(--push)',Building:'var(--build)',Quiet:'var(--quiet)','Lock-up':'var(--lock)'};
+const COL={'Moving water':'#2f97a8',Push:'var(--push)',Building:'var(--build)',Quiet:'var(--quiet)','Lock-up':'var(--lock)'};
 const dateOf=i=>{const d=parseD(DATA.start);d.setDate(d.getDate()+i);return d};
 const fmt=i=>{const d=dateOf(i);return WK[d.getDay()]+' '+MO[d.getMonth()]+' '+d.getDate()};
 const rel=i=>i===DATA.today?'Today':i===DATA.today+1?'Tomorrow':fmt(i);
@@ -452,6 +486,17 @@ function drawPanel(){
   else $('best').innerHTML='';
   $('peek').innerHTML=`<div class="n" style="color:${p.source?'var(--lock)':COL[p.st]}">${p.source?Math.round(p.wsi):p.score}</div><div class="t"><b>${esc(a.n)}</b><span class="small muted">${p.source?(p.wsi>thr?'Pushing birds out':'Holding birds'):p.st+' · '+rel(i)}</span></div><button class="btn" id="peekGo" type="button">Details</button>`;
   let fr=0;for(let j=i;j>=0&&r.t[j]<=32;j--)fr++;
+  const ic=ICE[sel];if(ic){const CH={Open:'var(--quiet)','Skim ice':'var(--build)',Frozen:'var(--lock)',Icing:'var(--build)','Shelf ice':'var(--build)'};
+    const chip=t=>`<b class="chip" style="background:${CH[t]}">${t}</b>`;
+    const nxt=(f)=>{for(let j=i+1;j<DATA.n;j++)if(f(j))return j;return null};
+    const rows=WATER.map(w=>{const h=ic[w.k][i],st=iceSt(h);let note;
+      if(st==='Frozen'){const o=nxt(j=>ic[w.k][j]<=0);note=o!==null?'Opens about '+rel(o):'Stays frozen through the forecast'}
+      else{const f=nxt(j=>ic[w.k][j]>=2.5);note=f!==null?'Locks up about '+rel(f):'Stays open through the forecast'}
+      return `<div><b>${w.n}</b>${chip(st)}<span>${note} · about ${w.d<1?'1–2 ft':w.d<5?'10 ft':'40 ft'} deep</span></div>`});
+    rows.push(`<div><b>Creeks${a.cr?': '+esc(a.cr):''}</b>${chip(ic.creek[i])}<span>${ic.creek[i]==='Open'?'Current keeps them open until a hard cold snap':'Edges freezing; riffles and spring-fed stretches stay open longest'}</span></div>`);
+    if(a.riv)rows.push(`<div><b>${esc(a.riv)}</b>${chip(ic.river[i])}<span>Big moving water: open backwaters and eddies hold birds when everything else is frozen</span></div>`);
+    rows.push(`<div><b>Springs and spring creeks</b>${chip('Open')}<span>Groundwater stays above freezing all winter</span></div>`);
+    $('water').innerHTML=rows.join('')+(p.still<.35?`<p><b>Hunt moving water.</b> With ponds frozen, birds pile into ${a.cr?esc(a.cr)+', ':''}${a.riv?esc(a.riv)+' backwaters, ':''}springs and spring creeks pooled behind beaver dams or culverts.</p>`:'')+'<p class="small muted">Estimated from the weather. Never use this to judge whether ice is safe to walk on.</p>'}
   const dir=['N','NE','E','SE','S','SW','W','NW'][Math.round(r.wd[i]/45)%8];
   $('facts').innerHTML=[[Math.round(r.t[i])+'°','Mean temp'],[r.sn[i].toFixed(1)+'″','Snow depth'],[fr,'Days frozen'],[dir+' '+r.ws[i],'Wind mph']].map(([b,t])=>`<div><b>${b}</b><span>${t}</span></div>`).join('');
   const why=[];
@@ -462,7 +507,7 @@ function drawPanel(){
     else why.push('Upstream areas are either still mild or already emptied out, so few new birds are being pushed your way.');
     const emptied=p.ups.filter(x=>x.wsi>thr&&x.left<.3).length;if(emptied)why.push(`${emptied} upstream area${emptied>1?'s have':' has'} been frozen long enough that most birds are gone.`);
     if(p.nc>.4)why.push('North wind behind the front helps birds ride south.');
-    if(p.wsi>=thr)why.push(`Your area is freezing too (severity ${p.wsi.toFixed(0)}). Expect birds to stack on open water and rivers, then move on.`);
+    if(p.still<.35)why.push(p.st==='Lock-up'?'Ponds, lakes and creeks are all frozen. Most birds will leave; any that stay will be on the few open holes.':'Still water is mostly frozen. Birds will stack up on moving water: creeks, spring creeks, springs and river backwaters.');
     const nx=[];for(let j=DATA.today;j<Math.min(DATA.n,DATA.today+8);j++)nx.push([j,pressure(sel,j).score]);const pk=nx.sort((x,y)=>y[1]-x[1])[0];
     if(pk&&pk[1]>=35)why.push(`Best day in the next week: ${rel(pk[0])}, score ${pk[1]}.`);
   }
@@ -488,12 +533,12 @@ function drawHero(){
   const now=pressure(id,DATA.today);
   if(!now){$('finding').textContent='No weather for this area yet';return}
   if(now.source){$('finding').textContent=`${a.n}: ${now.wsi>SP[sp].thr?'birds being pushed out':'still holding birds'}`;$('findSub').textContent='Pick a hunting area farther south to see the push coming its way.';return}
-  let lock=null;for(let j=DATA.today;j<Math.min(DATA.n,DATA.today+8);j++)if(pressure(id,j).st==='Lock-up'){lock=j;break}
+  let lock=null;for(let j=DATA.today;j<Math.min(DATA.n,DATA.today+8);j++)if(ICE[id]&&ICE[id].still[j]<.35){lock=j;break}
   $('finding').textContent=pk&&pk.s>=60?`${a.n}: push coming ${rel(pk.j)}`:pk&&pk.s>=35?`${a.n}: pressure building toward ${rel(pk.j)}`:`${a.n}: quiet week, upstream still mild`;
-  $('findSub').textContent=`${SP[sp].n}. Today ${now.score}`+(pk&&pk.s>=35&&pk.j!==DATA.today?`, peaking at ${pk.s} ${rel(pk.j)}.`:pk&&pk.s>=35?'.':', no push in the next week.')+(lock!==null?(lock===DATA.today?' Water is locking up now.':` Lock-up likely from ${rel(lock)}.`):'');
+  $('findSub').textContent=`${SP[sp].n}. Today ${now.score}`+(pk&&pk.s>=35&&pk.j!==DATA.today?`, peaking at ${pk.s} ${rel(pk.j)}.`:pk&&pk.s>=35?'.':', no push in the next week.')+(lock!==null?(lock===DATA.today?' Still water is locked up: hunt moving water.':` Ponds lock up ${rel(lock)}: then hunt moving water.`):'');
 }
 function drawDay(){const i=day;$('daySl').value=i;$('dayLab').textContent=rel(i)+(i>DATA.today?' · forecast':i<DATA.today?' · observed':'')}
-function render(){wsiAll();drawDay();drawMap();drawPanel();drawHero();$('thrLab').textContent=SP[sp].thr}
+function render(){wsiAll();iceAll();drawDay();drawMap();drawPanel();drawHero();$('thrLab').textContent=SP[sp].thr}
 
 /* ---------- my areas ---------- */
 function drawFavs(){
