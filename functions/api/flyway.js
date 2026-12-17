@@ -14,6 +14,6 @@ export async function onRequestGet({ env, waitUntil }) {
   const data = JSON.parse(row.json);
   const feeds = (await env.DB.prepare('SELECT feed, json, updated FROM flyway_feeds').all()).results || [];
   data.feeds = {};
-  for (const f of feeds) { if (f.feed.startsWith('lock_') || f.feed === 'nws_meta') continue; try { data.feeds[f.feed] = { updated: f.updated, areas: JSON.parse(f.json) }; } catch (e) { /* skip */ } }
+  for (const f of feeds) { if (f.feed.startsWith('lock_') || f.feed === 'nws_meta' || f.feed === 'usgs_names') continue; try { data.feeds[f.feed] = { updated: f.updated, areas: JSON.parse(f.json) }; } catch (e) { /* skip */ } }
   return new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=300' } });
 }

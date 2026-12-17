@@ -278,12 +278,20 @@ async function water(env) {
       if (p.time > (g.time || '')) g.time = p.time;
     }
   }
-  // names for the gauges we found
+  // names for the gauges near our areas: looked up in small boxes, kept so later runs skip them
   const ids = Object.keys(gauges);
-  try {
-    const locs = await usgsItems(env, 'monitoring-locations', { bbox });
-    for (const f of locs) { const id = f.id || f.properties?.id; if (gauges[id]) gauges[id].name = f.properties?.monitoring_location_name; }
-  } catch (e) { /* names are a nice-to-have */ }
+  const nm = await env.DB.prepare("SELECT json FROM flyway_feeds WHERE feed = 'usgs_names'").first();
+  const names = nm ? JSON.parse(nm.json) : {};
+  const want = HUNT.filter((a) => ids.some((id) => !names[id] && km(a, gauges[id]) <= 60)).slice(0, 12);
+  for (const a of want) {
+    const d = 0.6;
+    try {
+      const locs = await usgsItems(env, 'monitoring-locations', { bbox: `${a.lon - d * 1.4},${a.lat - d},${a.lon + d * 1.4},${a.lat + d}` });
+      for (const f of locs) { const id = f.id || f.properties?.id; const n = f.properties?.monitoring_location_name; if (id && n) names[id] = n; }
+    } catch (e) { /* try next run */ }
+  }
+  if (want.length) await env.DB.prepare('INSERT INTO flyway_feeds (feed, json, updated) VALUES (?, ?, ?) ON CONFLICT(feed) DO UPDATE SET json = excluded.json, updated = excluded.updated').bind('usgs_names', JSON.stringify(names), now()).run();
+  for (const id of ids) if (names[id]) gauges[id].name = names[id];
   const today = ymdPT(), stale = now() - 3 * 864e5, byArea = {};
   for (const a of HUNT) {
     const near = ids.map((id) => ({ ...gauges[id], d: km(a, gauges[id]) })).filter((g) => g.d <= 60 && (!g.time || Date.parse(g.time) > stale))
