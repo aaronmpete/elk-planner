@@ -67,14 +67,14 @@ nav a.on{background:rgba(255,255,255,.12);color:#fff;font-weight:600}
 .day input{flex:1;accent-color:var(--blaze);min-height:44px}
 .day .lab{min-width:9.5em;font-weight:600}
 .play{width:44px;height:44px;border-radius:50%;border:0;background:var(--blaze);color:#1b0b00;font-size:18px;flex:none}
+.rbar{display:flex;align-items:center;gap:10px;flex:1 1 100%}.rbar[hidden]{display:none}
+.rbar input{flex:1;accent-color:#6fc3e0;min-height:44px}.rbar .play{background:#6fc3e0;color:#062027}
+.rbar .rt{font-weight:600;color:#bcd3cd;min-width:3.5em}.rbar .lab{min-width:9.5em;font-weight:600}
 .grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px;padding-block:20px}
 @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
 .mapbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;position:relative}
 #lmap{height:min(74vh,780px);background:#0b1a1c}
 #map:fullscreen{border-radius:0;display:flex;flex-direction:column}#map:fullscreen #lmap{height:auto;flex:1}
-#map .rbar{position:absolute;left:56px;right:10px;top:10px;z-index:1000;display:flex;align-items:center;gap:8px;background:rgba(8,20,22,.85);color:#fff;border-radius:12px;padding:4px 10px 4px 4px;max-width:520px}
-#map .rbar button{width:40px;height:40px;border-radius:50%;border:0;background:#ff6a13;color:#1b0b00;font-size:16px;flex:none}
-#map .rbar input{flex:1;accent-color:#ff6a13;min-height:40px}#map .rbar span{font-size:14px;font-weight:600;white-space:nowrap}
 #lmap .fzline{filter:drop-shadow(0 0 4px #ff6a13) drop-shadow(0 0 10px rgba(255,106,19,.6))}
 #lmap .amk{filter:drop-shadow(0 1px 3px rgba(0,0,0,.6))}
 #lmap .hydro{filter:saturate(1.6) brightness(1.15)}
@@ -106,6 +106,7 @@ nav a.on{background:rgba(255,255,255,.12);color:#fff;font-weight:600}
         <input type="range" id="daySl" min="0" max="23" value="14" aria-label="Day">
         <span class="lab" id="dayLab"></span>
       </div>
+      <div class="rbar" id="rbar" hidden><span class="rt">Radar</span><button type="button" class="play" id="rplay" aria-label="Play the radar loop">▶</button><input type="range" id="rsl" min="0" max="24" value="24" aria-label="Radar time, last 24 hours"><span class="lab" id="rlab"></span></div>
     </div>
   </div></div>
 
@@ -113,7 +114,6 @@ nav a.on{background:rgba(255,255,255,.12);color:#fff;font-weight:600}
     <div>
       <div class="mapbox" id="map"><div id="lmap" role="region" aria-label="Map of waterfowl areas and the freeze line"></div>
         <div class="peek" id="peek"></div>
-        <div class="rbar" id="rbar" hidden><button type="button" id="rplay" aria-label="Play the radar loop">▶</button><input type="range" id="rsl" min="0" max="24" value="24" aria-label="Radar time"><span id="rlab"></span></div>
         <div class="legend">
           <span><i class="ramp"></i>Blue: cold enough to push ducks out</span>
           <span><i style="background:var(--blaze);height:4px;vertical-align:3px"></i>Freeze line (WSI <b id="thrLab">8</b>)</span>
@@ -558,7 +558,6 @@ function initMap(){
   m.on('overlayremove',e=>{if(e.layer===radar){rbar.hidden=true;stopR();radar.clearLayers()}});
   $('rsl').oninput=e=>{stopR();showR(+e.target.value)};
   $('rplay').onclick=()=>{if(rtimer){stopR();return}$('rplay').textContent='❚❚';if(rk>=24)rk=-1;rtimer=setInterval(()=>{const n=rk+1>24?0:rk+1;showR(n)},700)};
-  L.DomEvent.disableClickPropagation(rbar);L.DomEvent.disableScrollPropagation(rbar);
   const wetVis=()=>{const z=m.getZoom();for(const [g,min] of [[springs,8],[gauges,7]]){const want=z>=min;if(want&&!g._auto){g._auto=1;if(!m.hasLayer(g))m.addLayer(g)}if(!want&&g._auto){g._auto=0;m.removeLayer(g)}}};
   m.on('zoomend',wetVis);
   LM={m,heat,halo,line,mk,springs,gauges,wetVis};drawWet();
