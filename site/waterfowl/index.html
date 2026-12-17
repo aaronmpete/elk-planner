@@ -568,7 +568,7 @@ function initMap(){
   const sat=L.layerGroup([satImg,roads(),places()]);
   const naip=L.layerGroup([L.tileLayer(usgs('USGSImageryOnly'),{maxNativeZoom:16,maxZoom:19,attribution:'Imagery: USGS The National Map (USDA NAIP)'}),roads(),places()]);
   const topo=L.tileLayer(esri('World_Topo_Map'),{maxZoom:19,attribution:'Topo: Esri, USGS, NOAA'});
-  const hydro=L.tileLayer(usgs('USGSHydroCached'),{maxNativeZoom:16,maxZoom:19,opacity:.9,className:'hydro',attribution:'Water: USGS NHD'});
+  const hydro=L.tileLayer(usgs('USGSHydroCached'),{minZoom:4,maxNativeZoom:16,maxZoom:19,opacity:.9,className:'hydro',attribution:'Water: USGS NHD'});
   const springs=L.layerGroup(),gauges=L.layerGroup(),radar=L.layerGroup(),origins=L.layerGroup(),flyway=L.layerGroup();
   sat.addTo(m);hydro.addTo(m);
   L.control.layers({'Satellite':sat,'Satellite, USGS 1 m (US only)':naip,'Topo':topo},{'Flyway: band returns by month (USGS)':flyway,'Band origins for this spot (USGS)':origins,'Doppler radar, last 24 h (NEXRAD)':radar,'Streams and lakes (USGS)':hydro,'Springs and seeps (USGS)':springs,'Stream gauges (USGS)':gauges},{position:'topright'}).addTo(m);
@@ -753,6 +753,7 @@ async function drawFlyway(fit){if(!LM||!LM.m.hasLayer(LM.flyway))return;const no
   for(const [g,col] of [['geese','#6fc3e0'],['ducks','#ff6a13']])for(const dir of ['out','in']){const D=G[g]?.[dir];if(!D)continue;
     tot[dir]+=D.months?.[mo]||0;const F=D.flows.filter(f=>f[4]===mo);if(!F.length)continue;const mx=Math.max(...F.map(f=>f[5]));
     for(const [bl,bo,sl,so,,n] of F){const w=Math.sqrt(n/mx);
+      if(km({lat:bl,lon:bo},{lat:sl,lon:so})<250)continue; // short hops inside a state say nothing about the flyway and bury the dots
       L.polyline(arc([bl,bo],[sl,so]),{renderer:LM.flyR,color:col,weight:.7+3.6*w,opacity:.16+.62*w,dashArray:dir==='out'?'5 6':null,lineCap:'round',interactive:false}).addTo(LM.flyway);
       if(w>.2)pts.push([bl,bo],[sl,so])}}
   const MON=['January','February','March','April','May','June','July','August','September','October','November','December'][mo-1];
