@@ -81,7 +81,7 @@ nav a.on{background:rgba(255,255,255,.12);color:#fff;font-weight:600}
 .mapbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;position:relative}
 #lmap{height:min(74vh,780px);background:#0b1a1c}
 #map:fullscreen{border-radius:0;display:flex;flex-direction:column}#map:fullscreen #lmap{height:auto;flex:1}
-#lmap .fzline{filter:drop-shadow(0 0 4px #ff6a13) drop-shadow(0 0 10px rgba(255,106,19,.6))}
+#lmap .fzline{filter:drop-shadow(0 0 2px rgba(255,106,19,.45))}
 #lmap .rmk{display:grid;place-items:center}
 #lmap .rmk b{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--c,#999);color:#14201f;border:2px solid #fff;font:700 13px/1 Barlow,system-ui,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.55)}
 #lmap .rmk.on b{width:32px;height:32px;font-size:17px;border:3px solid #ff6a13;box-shadow:0 0 0 2px #fff,0 2px 8px rgba(0,0,0,.6)}
@@ -540,7 +540,7 @@ function heatImage(i,thr){
   for(let r=0;r<ch;r++){const lat=latOfY(y0+(y1-y0)*(r+.5)/ch);
     for(let c=0;c<cw;c++){const lon=LON0+(LON1-LON0)*(c+.5)/cw,[v,km]=idw(lon,lat,i),k=(r*cw+c)*4;
       const fade=clamp((380-km)/160,0,1),x=v-thr;let a=0,R=0,G=0,B=0;
-      if(x>-3){const t=clamp((x+3)/18,0,1);R=200-t*150;G=228-t*110;B=255-t*40;a=(x<0?.2*(x+3)/3:.3+.3*t)*fade}
+      if(x>-3){const t=clamp((x+3)/18,0,1);R=200-t*150;G=228-t*110;B=255-t*40;a=(x<0?.1*(x+3)/3:.16+.19*t)*fade}
       im.data[k]=R;im.data[k+1]=G;im.data[k+2]=B;im.data[k+3]=a*255}}
   g.putImageData(im,0,0);return cv.toDataURL()}
 function freezeLine(i,thr){const S=.25,nx=Math.round((LON1-LON0)/S),ny=Math.round((LAT1-LAT0)/S),G=[];
@@ -577,10 +577,14 @@ function initMap(){
   const flyR=L.canvas({pane:'fly',padding:.5});
   const land=L.layerGroup([L.polygon(CANADA.map(([x,y])=>[y,x]),{pane:'land',stroke:false,fill:false,interactive:false}),
     ...STATES.map(r=>L.polygon(r.map(([x,y])=>[y,x]),{pane:'land',color:'#40524e',weight:1.2,opacity:.7,fill:false,interactive:false}))]).addTo(m);
-  let errs=0;satImg.on('tileerror',()=>{if(++errs===4){$('lmap').classList.add('notiles');land.eachLayer(l=>l.setStyle({fill:true,fillColor:'#e6dfca',fillOpacity:1}))}});
+  let errs=0,loads=0,fb=false;
+  const fallback=on=>{if(fb===on)return;fb=on;$('lmap').classList.toggle('notiles',on);land.eachLayer(l=>l.setStyle(on?{fill:true,fillColor:'#e6dfca',fillOpacity:1}:{fill:false}))};
+  satImg.on('tileload',()=>{loads++;fallback(false)});
+  // a tile that fails gets one more try a moment later before it's left blank
+  satImg.on('tileerror',e=>{const t=e.tile;if(t&&!t._retry){t._retry=1;setTimeout(()=>{t.src=e.tile.src.split('?')[0]+'?retry=1'},1500)}if(++errs>=6&&!loads)fallback(true)});
   const heat=L.imageOverlay('data:,',[[LAT0,LON0],[LAT1,LON1]],{pane:'heat',opacity:1,interactive:false}).addTo(m);
-  const halo=L.polyline([],{pane:'line',color:'#ffd2b3',weight:9,opacity:.35,interactive:false,className:'fzhalo'}).addTo(m);
-  const line=L.polyline([],{pane:'line',color:'#ff6a13',weight:4,interactive:false,className:'fzline'}).addTo(m);
+  const halo=L.polyline([],{pane:'line',color:'#2a1200',weight:5,opacity:.22,interactive:false,className:'fzhalo'}).addTo(m);
+  const line=L.polyline([],{pane:'line',color:'#ff6a13',weight:2.5,opacity:.8,interactive:false,className:'fzline'}).addTo(m);
   const mk={};
   for(const a of AREAS){
     if(a.src){mk[a.id]=L.marker([a.lat,a.lon],{icon:L.divIcon({className:'srcmk',html:'<i></i>',iconSize:[14,14]}),keyboard:false}).bindTooltip(a.n+', '+a.st+' (upstream)',{direction:'top'}).addTo(m);continue}
