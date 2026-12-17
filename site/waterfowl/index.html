@@ -151,6 +151,14 @@ nav a.on{background:rgba(255,255,255,.12);color:#fff;font-weight:600}
 .bird{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}
 .bird div{background:var(--bg);border-radius:10px;padding:6px 8px}.bird b{display:block;font-family:"Barlow Condensed";font-size:24px;line-height:1}.bird span{font-size:13px;color:var(--mute)}
 .splist{font-size:14px;margin:4px 0 0;padding-inline-start:18px}
+#hist p{margin:6px 0;font-size:15px}
+.wk{display:grid;grid-template-columns:repeat(22,minmax(0,1fr));gap:2px;align-items:end;height:56px;margin:8px 0 2px}
+.wk i{display:block;background:var(--push);border-radius:2px 2px 0 0;min-height:2px}
+.wk i.now{outline:2px solid var(--ink)}
+.wkl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));font-size:12.5px;color:var(--mute)}
+.hv{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px;align-items:end;height:64px;margin:8px 0 2px}
+.hv div{display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;height:100%}
+.hv i{display:block;background:#2f97a8;border-radius:2px 2px 0 0;min-height:2px}.hv span{font-size:11.5px;color:var(--mute);text-align:center}
 .why li{margin:3px 0}
 .alertrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;font-size:15px}
 .alertrow select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:6px 10px}
@@ -182,6 +190,8 @@ nav a.on{background:rgba(255,255,255,.12);color:#fff;font-weight:600}
         <div class="water" id="water"></div>
         <h3 style="margin-top:14px">Birds reported</h3>
         <div id="birds"></div>
+        <h3 style="margin-top:14px">Past seasons</h3>
+        <div id="hist"></div>
         <h3 style="margin-top:14px">Why</h3>
         <ul class="why" id="why"></ul>
         <div class="alertrow">
@@ -331,12 +341,30 @@ const AREAS=[
  {id:'mt_freez',n:'Freezout Lake',st:'MT',lat:47.7,lon:-112.0,norm:22},
  {id:'mt_flat',riv:'Flathead River',n:'Flathead Valley',st:'MT',lat:48.0,lon:-114.2,norm:24},
  {id:'id_koot',riv:'Kootenai River',n:'Kootenai Valley',st:'ID',lat:48.7,lon:-116.4,norm:28},
- {id:'wa_skagit',riv:'Skagit River',n:'Skagit Flats',st:'WA',lat:48.4,lon:-122.4,norm:40},
- {id:'wa_spok',riv:'Spokane River',n:'Turnbull / Spokane',st:'WA',lat:47.4,lon:-117.55,norm:28},
- {id:'wa_basin',riv:'Columbia River',lk:{n:'Moses Lake',d:5.5},cr:'Crab Creek',crsf:1,spr:'Rocky Ford Creek',n:'Columbia Basin (Moses Lake)',st:'WA',lat:47.13,lon:-119.28,norm:29},
- {id:'wa_potholes',rs:{n:'Potholes Reservoir'},cr:'Lower Crab Creek',crsf:1,n:'Potholes Reservoir',st:'WA',lat:46.98,lon:-119.35,norm:30},
- {id:'wa_tri',riv:'Columbia and Snake rivers',n:'Tri-Cities / McNary',st:'WA',lat:46.2,lon:-119.0,norm:33},
- {id:'wa_ridge',riv:'Columbia River',n:'Ridgefield / Lower Columbia',st:'WA',lat:45.8,lon:-122.75,norm:41},
+ {id:'wa_skagit',co:'Skagit',riv:'Skagit River',n:'Skagit Flats',st:'WA',lat:48.4,lon:-122.4,norm:40},
+ {id:'wa_spok',co:'Spokane',riv:'Spokane River',n:'Turnbull / Spokane',st:'WA',lat:47.4,lon:-117.55,norm:28},
+ {id:'wa_basin',co:'Grant',riv:'Columbia River',lk:{n:'Moses Lake',d:5.5},cr:'Crab Creek',crsf:1,spr:'Rocky Ford Creek',n:'Columbia Basin (Moses Lake)',st:'WA',lat:47.13,lon:-119.28,norm:29},
+ {id:'wa_potholes',co:'Grant',rs:{n:'Potholes Reservoir'},cr:'Lower Crab Creek',crsf:1,n:'Potholes Reservoir',st:'WA',lat:46.98,lon:-119.35,norm:30},
+ {id:'wa_tri',co:'Benton',riv:'Columbia and Snake rivers',n:'Tri-Cities / McNary',st:'WA',lat:46.2,lon:-119.0,norm:33},
+ {id:'wa_cnwr',co:'Adams',n:'Columbia NWR / Othello',st:'WA',lat:46.95,lon:-119.18,norm:30},
+ {id:'wa_desert',co:'Grant',n:'Desert WA / Winchester Wasteway',st:'WA',lat:47.05,lon:-119.55,norm:30},
+ {id:'wa_lenore',co:'Grant',n:'Lake Lenore / Soap Lake',st:'WA',lat:47.45,lon:-119.48,norm:29},
+ {id:'wa_banks',co:'Grant',lk:{n:'Banks Lake',d:20},n:'Banks Lake',st:'WA',lat:47.75,lon:-119.25,norm:27},
+ {id:'wa_hanford',co:'Benton',riv:'Columbia River (Hanford Reach)',n:'Hanford Reach',st:'WA',lat:46.62,lon:-119.45,norm:32},
+ {id:'wa_mesa',co:'Franklin',n:'Mesa / Scooteney (Franklin Co.)',st:'WA',lat:46.58,lon:-119.02,norm:32},
+ {id:'wa_ritz',co:'Adams',n:'Ritzville wheat country',st:'WA',lat:47.13,lon:-118.38,norm:28},
+ {id:'wa_sprague',co:'Lincoln',n:'Sprague Lake / Cow Creek',st:'WA',lat:47.25,lon:-117.98,norm:28},
+ {id:'wa_snake',co:'Walla Walla',riv:'Snake River',n:'Lower Snake River',st:'WA',lat:46.45,lon:-118.6,norm:33},
+ {id:'wa_walla',co:'Walla Walla',riv:'Walla Walla River',n:'Walla Walla Valley / Touchet',st:'WA',lat:46.05,lon:-118.4,norm:35},
+ {id:'wa_yakima',co:'Yakima',riv:'Yakima River',n:'Yakima Valley / Toppenish',st:'WA',lat:46.3,lon:-120.15,norm:31},
+ {id:'wa_vantage',co:'Kittitas',riv:'Columbia River',n:'Wanapum / Vantage',st:'WA',lat:46.95,lon:-119.98,norm:31},
+ {id:'wa_wenatchee',co:'Douglas',riv:'Columbia River',n:'Wenatchee / Rock Island',st:'WA',lat:47.35,lon:-120.15,norm:29},
+ {id:'wa_okanogan',co:'Okanogan',riv:'Okanogan River',n:'Okanogan Valley',st:'WA',lat:48.4,lon:-119.55,norm:24},
+ {id:'wa_roosevelt',co:'Stevens',rs:{n:'Lake Roosevelt'},n:'Lake Roosevelt',st:'WA',lat:47.95,lon:-118.3,norm:26},
+ {id:'wa_kalispel',co:'Pend Oreille',riv:'Pend Oreille River',n:'Pend Oreille / Kalispel',st:'WA',lat:48.3,lon:-117.3,norm:25},
+ {id:'wa_palouse',co:'Whitman',n:'Palouse',st:'WA',lat:46.75,lon:-117.4,norm:30},
+ {id:'wa_asotin',co:'Asotin',riv:'Snake River',n:'Clarkston / Snake',st:'WA',lat:46.4,lon:-117.05,norm:35},
+ {id:'wa_ridge',co:'Clark',riv:'Columbia River',n:'Ridgefield / Lower Columbia',st:'WA',lat:45.8,lon:-122.75,norm:41},
  {id:'or_will',riv:'Willamette River',n:'Willamette Valley',st:'OR',lat:44.9,lon:-123.1,norm:41},
  {id:'id_treas',riv:'Snake and Boise rivers',n:'Treasure Valley',st:'ID',lat:43.6,lon:-116.6,norm:31},
  {id:'or_malheur',n:'Malheur Basin',st:'OR',lat:43.3,lon:-118.8,norm:26},
@@ -362,7 +390,7 @@ function sampleData(){
   const SN0={ab_peace:7,ab_edm:4,sk_sask:5,ab_brooks:1,mt_bowd:2};
   const areas={};
   AREAS.forEach((a,k)=>{
-    const [fd,mag]=FR[a.id];let snow=SN0[a.id]||0;const t=[],sn=[],wd=[],ws=[];
+    const [fd,mag]=FR[a.id]||[a.lat>48?5:6,a.norm<28?-12:-9];let snow=SN0[a.id]||0;const t=[],sn=[],wd=[],ws=[];
     for(let i=0;i<N;i++){
       const d=i-T;let x=a.norm+7+3.2*Math.sin(i*1.7+k)+1.5*Math.sin(i*.6+k*2);
       if(d>=fd)x+=mag*Math.min(1,(d-fd+1)/2);
@@ -594,8 +622,23 @@ function drawPanel(){
   $('upT').innerHTML=ups.length?ups.map(x=>{const st=x.wsi>thr?(x.left>.3?'Pushing':'Emptied'):'Holding';const c=st==='Pushing'?'var(--push)':st==='Emptied'?'var(--lock)':'var(--quiet)';
     const tr=x.d3>3?'getting colder':x.d3<-3?'warming':'steady';
     return `<div><div><b>${esc(x.u.n)}</b><span>${st==='Holding'?'Open water, birds staying':st==='Pushing'?Math.round(x.left*100)+'% of birds still there · '+tr:'Mostly emptied'}</span></div><div class="bar"><i style="width:${clamp(x.wsi/(thr*3),0.02,1)*100}%;background:${c}"></i><u></u></div><span class="chip" style="background:${c}">${st}</span></div>`}).join(''):`<div><div>Nothing in this tool sits north of here yet. Its birds come from the boreal forest and arctic.</div></div>`;
-  drawRank();
+  drawRank();drawHist();
 }
+function drawHist(){const a=BY[sel],el=$('hist');if(!el)return;const H=HIST?.areas?.[sel];const out=[];
+  const t0=dateOf(DATA.today),y0=t0.getMonth()>=8?t0.getFullYear():t0.getFullYear()-1;
+  const sept=off=>{const d=new Date(y0,8,1);d.setDate(d.getDate()+off);return MO[d.getMonth()]+' '+d.getDate()};
+  if(H&&H.n_seasons){const M=H.median;
+    out.push(`<p>Over the last ${H.n_seasons} seasons here, ${M.marsh!=null?`ponds and marshes usually locked up around <b>${sept(M.marsh)}</b>`:'ponds rarely froze hard'}${M.first_push!=null?`, and the first big push usually came around <b>${sept(M.first_push)}</b>`:''}.${M.frozen?` Ponds stayed frozen about ${M.frozen} days a winter.`:''}</p>`);
+    const ic=ICE[sel];if(ic){let first=null;for(let j=0;j<=DATA.today;j++)if(ic.marsh[j]>=2.5){first=j;break}
+      out.push(`<p class="small">${first!=null?'This season: ponds first locked up '+rel(first)+'.':'This season: ponds haven\'t locked up yet'+(M.marsh!=null?' (normally by '+sept(M.marsh)+').':'.')}</p>`)}
+    const wk=H.push_weeks.slice(4,26),mx=Math.max(1,...wk),nowWk=Math.floor((t0-new Date(y0,8,1))/864e5/7)-4;
+    if(wk.some(v=>v>0))out.push(`<div class="wk" role="img" aria-label="Push days by week, past seasons">${wk.map((v,k)=>`<i class="${k===nowWk?'now':''}" style="height:${Math.max(3,v/mx*100)}%" title="${v} push days"></i>`).join('')}</div><div class="wkl"><span>Oct</span><span>Nov</span><span>Dec</span><span>Jan</span><span>Feb</span></div><p class="small muted">Days with a push (score 60+) in each week, all past seasons. The outlined bar is this week.</p>`)}
+  const C=a.co&&HARV?.counties?.[a.co];
+  if(C?.duck){const ys=Object.keys(C.duck).sort().slice(-12),v=ys.map(y=>C.duck[y][0]||0),mx=Math.max(1,...v),ly=ys[ys.length-1],[h,hu,dd]=C.duck[ly],g=C.goose?.[ly]?.[0];
+    const rank=Object.values(HARV.counties).map(c=>c.duck?.[ly]?.[0]||0).sort((x,y)=>y-x).indexOf(h)+1;
+    out.push(`<p><b>${esc(a.co)} County harvest, ${ly}:</b> ${h.toLocaleString()} ducks${g!=null?' and '+g.toLocaleString()+' geese':''}${hu?' by '+hu.toLocaleString()+' hunters':''}${dd?' · '+(h/dd).toFixed(1)+' ducks per hunter-day':''}${rank?' · #'+rank+' in Washington for ducks':''}.</p>
+    <div class="hv">${ys.map((y,k)=>`<div><i style="height:${Math.max(3,v[k]/mx*100)}%" title="${y}: ${v[k].toLocaleString()} ducks"></i><span>'${y.slice(2)}</span></div>`).join('')}</div><p class="small muted">Ducks taken in ${esc(a.co)} County each season. Source: WDFW harvest reports.</p>`)}
+  el.innerHTML=out.length?out.join(''):`<p class="small muted">${DATA.live?'Past-season data is still being built.':'Past seasons and county harvest show on the live site.'}</p>`}
 function drawRank(){
   const stF=$('stF').value,i=day,home=BY[store.get('gp_fly_home','wa_basin')]||BY.wa_basin;
   const L=HUNT.filter(a=>!stF||a.st===stF).map(a=>({a,p:pressure(a.id,i)})).filter(x=>x.p).sort((x,y)=>y.p.score-x.p.score);
@@ -646,7 +689,8 @@ function route(){const h=location.hash.slice(1);
   if(v==='areas')drawFavs();if(v==='reports')drawReports();}
 
 /* ---------- boot ---------- */
-let WETDATA=null;
+let WETDATA=null,HIST=null,HARV=null;
+const getJ=async u=>{try{const r=await fetch(u,{cache:'no-store'});return r.ok?await r.json():null}catch(e){return null}};
 // NWS on top of the model blend: real station readings replace modeled past days; the official forecast is
 // blended into the next 7 days (40% NWS, 60% models).
 function mergeNws(j){const N=j.feeds?.nws?.areas;if(!N)return;
@@ -656,7 +700,7 @@ function mergeNws(j){const N=j.feeds?.nws?.areas;if(!N)return;
       if(i<j.today&&o){r.t[i]=o.mean;if(r.tmin)r.tmin[i]=o.lo;if(r.tmax)r.tmax[i]=o.hi;r.obs[i]=1}
       else if(i>=j.today&&i<=j.today+7&&f&&f.lo!=null&&f.hi!=null){const nm=(f.lo+f.hi)/2;r.t[i]=+(.6*r.t[i]+.4*nm).toFixed(1);if(r.tmin)r.tmin[i]=+(.6*r.tmin[i]+.4*f.lo).toFixed(1);if(r.tmax)r.tmax[i]=+(.6*r.tmax[i]+.4*f.hi).toFixed(1);r.nws=1}}
     r.station=nw.station}}
-async function loadWet(){try{const r=await fetch('/data/flyway-water.json',{cache:'no-store'});if(r.ok)WETDATA=await r.json()}catch(e){}}
+async function loadWet(){[WETDATA,HIST,HARV]=await Promise.all([getJ('/data/flyway-water.json'),getJ('/data/flyway-history.json'),getJ('/data/flyway-harvest.json')])}
 async function load(){
   const own=/(^|\.)(big)?gameplanner\.com$|(^|\.)elk-planner\.pages\.dev$/.test(location.hostname)||/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   try{const r=await fetch('/api/flyway',{cache:'no-store'});if(r.ok){const j=await r.json();if(j&&j.areas&&j.start){j.live=true;mergeNws(j);const t=new Date();t.setHours(0,0,0,0);j.today=clamp(Math.round((t-parseD(j.start))/864e5),0,j.n-1);return j}}}catch(e){}

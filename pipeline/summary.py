@@ -14,7 +14,7 @@ SPECIES_ORDER = ["elk", "deer", "mule-deer", "whitetail", "pronghorn", "moose", 
 
 
 # hunting areas per state in the waterfowl forecast (AREAS in site/waterfowl/index.html)
-WATERFOWL_AREAS = {"wa": 6, "or": 3, "id": 3, "mt": 3}
+WATERFOWL_AREAS = {"wa": 24, "or": 3, "id": 3, "mt": 3}
 
 
 def species_summary(d):

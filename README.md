@@ -314,6 +314,8 @@ matrix the model gets fitted against once a season of data and field reports has
 | National Weather Service | active alerts (cold, storms, wind chill) per area | hourly | `alerts` |
 | eBird | latest count of each duck, goose and swan species within 50 km, past 7 days | every 3 hours | `birds` (needs `EBIRD_KEY`) |
 | USGS National Hydrography Dataset | springs and seeps (FType 458) and the biggest named lakes and reservoirs within 40 km | monthly | `pipeline/flyway_water.py` -> `site/data/flyway-water.json` |
+| WDFW small game harvest reports | duck, late goose and September goose harvest, hunters and days by county, 2013 on | monthly | `pipeline/flyway_harvest.py` -> `site/data/flyway-harvest.json` |
+| Open-Meteo historical weather (ERA5) | every past season since 2013 run through the same severity, ice and pressure math: freeze dates, push days by week | monthly | `pipeline/flyway_history.py` -> `site/data/flyway-history.json` |
 | Hunters | field reports | as posted | browser for now |
 
 USGS's old WaterServices API shuts down in Feb 2027, so gauges use the new Water Data API. Ducks Unlimited and
@@ -324,7 +326,7 @@ onX aren't scraped (their terms forbid it).
 | `functions/api/flyway.js` | `GET /api/flyway`: latest weather snapshot plus the newest water, alert and bird feeds |
 | `functions/api/cron/flyway.js` | `POST /api/cron/flyway?parts=weather,water,alerts` (or `birds`) with `X-Cron-Secret` |
 | `.github/workflows/flyway.yml` | hourly weather, NWS, water and alerts as separate requests; birds every 3 hours |
-| `.github/workflows/flyway-water.yml` | monthly springs and lakes rebuild, committed to `site/data/` |
+| `.github/workflows/flyway-history.yml` | history, harvest and springs: monthly, by hand, and on any change to the Flyway pipeline; commits to `site/data/` |
 | `db/schema.sql` | `flyway_snapshots` (weather by day), `flyway_obs` (the matrix), `flyway_feeds` (latest per feed) |
 
 Secrets in the Pages project: `CRON_SECRET` (already set), `EBIRD_KEY` (free from ebird.org/api/keygen),
