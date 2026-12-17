@@ -32,7 +32,8 @@ const starBtn = (it, small) => {
   const b = el('button', { type: 'button', class: 'ep-star' + (small ? ' sm' : '') });
   const paint = () => {
     const on = slHas(it);
-    b.textContent = small ? (on ? '★ Saved' : '☆ Add') : (on ? '★ On your shortlist' : '☆ Add to shortlist');
+    if (small) b.replaceChildren(on ? '★' : '☆', el('span', { class: 'ep-starw', text: on ? ' Saved' : ' Add' }));   // the word hides in tight spots
+    else b.textContent = on ? '★ On your shortlist' : '☆ Add to shortlist';
     b.setAttribute('aria-pressed', String(on));
     b.title = on ? 'Remove ' + it.label + ' from your shortlist' : 'Add ' + it.label + ' to your shortlist';
     b.setAttribute('aria-label', b.title);
@@ -2378,7 +2379,7 @@ function start(S) {
       el('section', { class: 'ep-card' }, el('h2', { text: 'Map: best draw odds in each ' + lu }), el('p', { class: 'ep-cap', text: 'Each ' + lu + ' is shaded by the best draw odds among the hunts shown that cover it (' + oddsWho + '): ' + SHADE + ' is easier to draw. ' + (SHADE === 'lighter' ? 'Unshaded' : 'Gray') + ' ' + Us + ' have none of these hunts. Point at a ' + lu + ' for its hunts; tap it to list only those.' }), mapBox2),
       el('section', { class: 'ep-card' }, el('div', { class: 'ep-tablehead' }, el('h2', { text: cap(word) })),
         el('p', { class: 'ep-cap', text: comma(rows.length) + ' hunts' + (rows.length > 400 ? ' (first 400 shown; narrow the filters to see the rest)' : '') + '. Tap a heading to sort. Hunt numbers link to the agency\'s page where it has one.' }),
-        el('div', { class: 'ep-tablewrap' }, el('table', { class: 'ep-rtable', 'aria-label': cap(word) }, el('thead', {}, headRow), tableBody))));
+        el('div', { class: 'ep-tablewrap' }, el('table', { class: 'ep-rtable ep-freeze', 'aria-label': cap(word) }, el('thead', {}, headRow), tableBody))));
     // draw the map
     const W = Math.max(280, mapBox2.clientWidth || permBox.clientWidth - 40);
     const [[x0, y0], [x1, y1]] = d3.geoBounds(S.geo);
