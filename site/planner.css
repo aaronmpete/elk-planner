@@ -469,3 +469,4 @@ td.nowrap, span.nowrap { white-space: nowrap; }
 .ep-costtot span.ep-costup { text-transform: none; letter-spacing: 0; font-size: 12px; max-width: 200px; }
 .ep-linkbtn { background: none; border: 0; padding: 0; font: inherit; color: var(--blaze); text-decoration: underline; cursor: pointer; }
 .ep .ep-rtable th[tabindex] { cursor: pointer; }
+.ep .ep-hunit { text-align: right; white-space: nowrap; }
