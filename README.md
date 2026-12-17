@@ -10,6 +10,9 @@ site/                  the website (plain HTML/CSS/JS, no build step)
   index.html           home page: species picker, map of the West, state cards (data/states.json)
   planner.js/.css      the planner, shared by every state and species
   <state>/<species>/   one small page per planner, e.g. washington/deer/ (written by pipeline/pages.py)
+  <state>/<species>/unit/<unit>/  one page per unit with its own title and a plain-HTML harvest summary,
+                       for search engines (written by pipeline/seo.py); unit/#u=… still works for old links
+  sitemap.xml, robots.txt  written by pipeline/seo.py
   data/<st>-<species>.json  one data file per planner, e.g. wa-deer.json
   data/nav.json        which species each state has (species tabs on planner pages)
   _redirects           old /wa/ and /id/ links forward to the new pages
@@ -18,6 +21,8 @@ pipeline/              Python scripts that build site/data/
   common.py            ArcGIS paging, public-land overlay, map geometry, file writer
   states/wa.py         Washington elk and deer: WDFW Hunt Planner GIS service
   pages.py             writes the per-planner pages and _redirects
+  seo.py               unit pages, canonical/social tags, sitemap.xml, robots.txt (runs after pages.py;
+                       python pipeline/seo.py runs it alone)
   states/id.py         Idaho: builds from pipeline/seed/idaho_seed.json (see below)
   states/mt.py         Montana elk and deer: MyFWP harvest estimates and FWP hunting district boundaries
   states/wy.py         Wyoming elk and deer: WGFD harvest reports (PDF) and WGFD hunt area boundaries

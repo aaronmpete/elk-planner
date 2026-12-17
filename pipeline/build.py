@@ -51,3 +51,5 @@ if __name__ == "__main__":
     import summary
     summary.build()
     pages.build()
+    import seo
+    seo.build()   # one page per unit, canonical/social tags, sitemap.xml and robots.txt

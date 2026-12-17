@@ -289,6 +289,8 @@ function start(S) {
       try { const saved = (JSON.parse(localStorage.getItem('bgp-settings') || '{}') || {})[code]; if (saved) for (const k of SAVE_KEYS) if (saved[k] != null) EP[k] = saved[k]; } catch (e) { /* storage off */ }
     }
     for (const [k, s] of Object.entries(HK)) if (h.has(s)) EP[k] = (k === 'max' || k === 'pub') ? +h.get(s) : h.get(s);
+    // A unit's own page (/<state>/<species>/unit/<unit>/) names its unit; a #u= in the link still wins.
+    if (root.getAttribute('data-unit') && !h.has('u')) EP.sel = root.getAttribute('data-unit');
     // On the planner the selected unit follows the #1 ranked unit until someone taps a unit (pk=1 in the link).
     // Unit pages always take u. Older links carry u without pk: those start on the #1 unit too.
     PICKED = root.getAttribute('data-view') === 'unit' || (h.get('pk') === '1' && h.has('u'));
@@ -484,7 +486,7 @@ function start(S) {
   };
 
   // ---------- page skeleton ----------
-  document.title = C.title + ' | Big Game Planner';
+  if (!root.getAttribute('data-unit')) document.title = C.title + ' | Big Game Planner';
   root.replaceChildren();
   const take = el('p', { class: 'ep-take', 'aria-live': 'polite' });
   const spTabs = el('nav', { class: 'ep-sptabs', 'aria-label': C.name + ' species' });
@@ -1213,7 +1215,10 @@ function start(S) {
   // ---------- unit page: one unit in depth (site/<state>/<species>/unit/#u=...) ----------
   const VIEW = root.getAttribute('data-view') || 'planner';
   const hashFor = (u) => { const h = new URLSearchParams(); h.set('u', u); h.set('w', EP.method); h.set('y', EP.win); if (DRAW) { h.set('t', EP.tag); h.set('r', EP.res); } if (EP.mode === 'd') h.set('h', 'd'); return h.toString(); };
-  const unitHref = (u) => (VIEW === 'unit' ? '' : 'unit/') + '#' + hashFor(u);
+  // Each unit has its own page; must match slug() in pipeline/seo.py.
+  const unitSlug = (u) => String(u).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  const BASE = '/' + C.state + '/' + SP.key + '/';
+  const unitHref = (u) => BASE + 'unit/' + unitSlug(u) + '/#' + hashFor(u);
   const openUnit = (u) => { location.href = unitHref(u); };
   const U_ = {};
   const rankOf = (r, k) => {
@@ -1226,7 +1231,7 @@ function start(S) {
     U_.title = el('h1');
     U_.sub = el('p', { class: 'ep-take' });
     U_.tabs = el('nav', { class: 'ep-sptabs', 'aria-label': 'This ' + lu + ' for other species' });
-    U_.back = el('a', { href: '../' });
+    U_.back = el('a', { href: BASE });
     root.replaceChildren(...[
       el('header', { class: 'band' }, el('p', { class: 'ep-crumb' }, el('a', { href: '/', text: 'Big Game Planner' }), ' / ', el('a', { href: '/#species=' + SP.key, text: C.name }), ' / ', U_.back, U_.crumbUnit = el('span'), slLink()), U_.title, U_.star = el('div', { class: 'ep-starrow' }), U_.tabs, U_.sub, U_.flags = el('div', { class: 'ep-flags' })),
       el('div', { class: 'ep-controls' },
@@ -1260,11 +1265,12 @@ function start(S) {
     const info = unitInfo.get(EP.sel) || {};
     const r = selRow();
     const M = MNAME[EP.method];
-    document.title = uname(EP.sel) + ' | ' + C.title + ' | Big Game Planner';
+    // a unit's own page keeps the title it was built with (the one search engines index)
+    if (EP.sel !== root.getAttribute('data-unit')) document.title = uname(EP.sel) + ' | ' + C.title + ' | Big Game Planner';
     U_.title.textContent = uname(EP.sel);
     U_.back.textContent = SPNAME;
     U_.crumbUnit.textContent = ' / ' + uname(EP.sel);
-    U_.back.href = '../#' + hashFor(EP.sel);
+    U_.back.href = BASE + '#' + hashFor(EP.sel);
     const facts = [C.name + ' ' + SP.plural,
       info.zone ? (DRAW ? info.zone + ' ' + Z : info.zone) : '',
       info.area ? info.area : '',
@@ -1744,7 +1750,7 @@ function start(S) {
     const top = [...TROPHY10].filter(([, x]) => x.top).sort((a, b) => a[1].rank - b[1].rank);
     return el('div', { class: 'ep-t10' },
       el('ol', { class: 'ep-t10-list' }, ...top.map(([u, x]) => el('li', { class: u === EP.sel ? 'on' : null },
-        u === EP.sel ? el('b', { text: uname(u) }) : el('a', { href: '#' + hashFor(u), text: uname(u) }), el('span', { text: ' ' + pct(x.share) })))),
+        u === EP.sel ? el('b', { text: uname(u) }) : el('a', { href: unitHref(u), text: uname(u) }), el('span', { text: ' ' + pct(x.share) })))),
       el('p', {}, el('a', { href: '../#w=' + EP.method + '&y=' + EP.win + '&s=trophy10', text: 'Rank every ' + lu + ' by ' + SP.trophy + ' ' + SP.male + ' share →' })));
   }
   // Flags from the agency's own rules: CWD, closed areas, motor vehicle rules (pipeline/regs.py).
