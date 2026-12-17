@@ -100,7 +100,6 @@ nav a.on{background:rgba(255,255,255,.12);color:#fff;font-weight:600}
     <h1 id="finding">Reading the flyway…</h1>
     <p id="findSub"></p>
     <div class="ctrl">
-      <div class="seg" id="spSeg"></div>
       <div class="day">
         <button class="play" id="play" aria-label="Play the days">▶</button>
         <input type="range" id="daySl" min="0" max="23" value="14" aria-label="Day">
@@ -115,7 +114,7 @@ nav a.on{background:rgba(255,255,255,.12);color:#fff;font-weight:600}
       <div class="mapbox" id="map"><div id="lmap" role="region" aria-label="Map of waterfowl areas and the freeze line"></div>
         <div class="peek" id="peek"></div>
         <div class="legend">
-          <span><i style="background:#ff6a13;border-radius:50%"></i>Go</span><span><i style="background:#e8b04a;border-radius:50%"></i>Maybe</span><span><i style="background:#9db3ad;border-radius:50%"></i>Stay home</span>
+          <span>Dots: better of the duck and goose calls ·</span><span><i style="background:#ff6a13;border-radius:50%"></i>Go</span><span><i style="background:#e8b04a;border-radius:50%"></i>Maybe</span><span><i style="background:#9db3ad;border-radius:50%"></i>Stay home</span>
           <span><i class="ramp"></i>Blue: cold enough to push birds out</span>
           <span><i style="background:var(--blaze);height:4px;vertical-align:3px"></i>Freeze line (WSI <b id="thrLab">8</b>)</span>
           <span><i style="background:#0f3b3f;transform:rotate(45deg) scale(.75)"></i>Upstream (data only)</span>
@@ -148,7 +147,12 @@ nav a.on{background:rgba(255,255,255,.12);color:#fff;font-weight:600}
 .facts b{display:block;font-family:"Barlow Condensed";font-size:26px;line-height:1}
 .facts span{font-size:13px;color:var(--mute)}
 .why{margin:6px 0 0;padding-inline-start:18px}
-.call{margin-top:12px}.callv{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;border-left:8px solid var(--c);padding:6px 0 6px 12px}
+.call{margin-top:12px}.call .when{margin:0 0 6px;font-size:18px;font-weight:600}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile{border-top:6px solid var(--c);background:var(--bg);border-radius:10px;padding:8px 10px}.tile .sp{display:block;font-weight:600;color:var(--mute);font-size:14px}
+.tile>b{font-family:"Barlow Condensed";font-size:40px;line-height:1;color:var(--c)}.tile .why{font-size:14px;padding-inline-start:16px}.tile .why li{margin:2px 0}
+@media(max-width:380px){.tiles{grid-template-columns:minmax(0,1fr)}}
+.callv{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;border-left:8px solid var(--c);padding:6px 0 6px 12px}
 .callv b{font-family:"Barlow Condensed";font-size:56px;line-height:.9;color:var(--c)}.callv span{font-size:18px;font-weight:600}
 .linkb{border:0;background:none;padding:0;font:inherit;font-weight:600;text-decoration:underline;color:inherit;min-height:32px}
 .hrs{display:grid;gap:2px;margin:6px 0}.hrs div{display:grid;grid-template-columns:4.2em 6.4em minmax(0,1fr) 2.6em;gap:8px;align-items:center;padding:6px 8px;border-radius:8px;font-size:15px}
@@ -233,7 +237,7 @@ nav a.on{background:rgba(255,255,255,.12);color:#fff;font-weight:600}
 .ups .bar{height:10px;background:var(--line);border-radius:99px;position:relative}.ups .bar i{display:block;height:100%;border-radius:99px}.ups .bar u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--blaze);left:33.3%}
 </style>
   <div class="wrap up">
-    <div class="rhead" style="margin-top:0"><div><h2 id="rankH">Best spots</h2><p class="muted small" style="margin:4px 0 0">Every hunting area ranked by the morning's call: birds moving plus shooting-hours weather. Tap one to open it.</p></div>
+    <div class="rhead" style="margin-top:0"><div><h2 id="rankH">Best spots</h2><p class="muted small" style="margin:4px 0 0">Every hunting area ranked by the better of its duck and goose calls for that morning. Tap one to open it.</p></div>
       <div style="display:flex;flex-wrap:wrap;gap:8px"><select id="stF" aria-label="State"><option value="">All 4 states</option><option value="WA">Washington</option><option value="OR">Oregon</option><option value="ID">Idaho</option><option value="MT">Montana</option></select>
       <label class="small muted">Miles from <select id="home" aria-label="Home area"></select></label></div></div>
     <div class="rank" id="rank"></div>
@@ -425,16 +429,22 @@ function sampleData(){
 
 /* ---------- model ---------- */
 let DATA,sp='duck',day=14,sel=store.get('gp_fly_sel','wa_basin'),W={};
-function wsiAll(){
-  const s=SP[sp];W={};
-  for(const a of AREAS){
-    const r=DATA.areas[a.id];if(!r){W[a.id]=null;continue}
-    let fr=0,sr=0;W[a.id]=r.t.map((tf,i)=>{
-      const tc=(tf-32)*5/9;fr=tc<=0?fr+1:0;sr=r.sn[i]>=1?sr+1:0;
-      return -tc+s.fw*fr+s.sw*r.sn[i]+s.sw*sr;
-    });
-  }
+let WS={};
+function wsiAll(){WS={};
+  for(const [k,s] of Object.entries(SP)){const out=WS[k]={};
+    for(const a of AREAS){
+      const r=DATA.areas[a.id];if(!r){out[a.id]=null;continue}
+      let fr=0,sr=0;out[a.id]=r.t.map((tf,i)=>{
+        const tc=(tf-32)*5/9;fr=tc<=0?fr+1:0;sr=r.sn[i]>=1?sr+1:0;
+        return -tc+s.fw*fr+s.sw*r.sn[i]+s.sw*sr;
+      });
+    }}
+  W=WS[sp];
 }
+// run fn as if the forecast were for ducks or for geese
+const withSp=(k,fn)=>{const o=sp,ow=W;sp=k;W=WS[k];try{return fn()}finally{sp=o;W=ow}};
+const both=(id,i)=>({duck:withSp('duck',()=>verdict(id,i)),goose:withSp('goose',()=>verdict(id,i))});
+const top2=b=>b.duck&&b.goose?(b.goose.score>b.duck.score?b.goose:b.duck):b.duck||b.goose;
 const km=(a,b)=>{const x=(b.lon-a.lon)*Math.cos((a.lat+b.lat)/2*Math.PI/180)*111,y=(b.lat-a.lat)*111;return Math.hypot(x,y)};
 const UP={};
 const side=a=>a.lon<(a.lat>46?-121.3:-122)?'coast':'interior';
@@ -587,8 +597,8 @@ function drawMap(){if(!LM)return;const thr=SP[sp].thr,i=day;
   for(const a of AREAS){const m=LM.mk[a.id];if(!m)continue;
     if(a.src){const el=m.getElement();if(el)el.classList.toggle('past',(W[a.id]?.[i]??0)>thr);continue}
     const p=pressure(a.id,i),on=a.id===sel;if(!p)continue;
-    const vv=verdict(a.id,i);m.setStyle({fillColor:vv?CALLC[vv.call]:'#999',radius:on?13:9,weight:on?4:2.5,color:on?'#ff6a13':'#fff'});
-    const t=m.getTooltip();if(t){t.setContent((on?'<b>':'')+esc(short(a.n))+' · '+(vv?vv.call:'')+(on?'</b>':''));const el=t.getElement();if(el)el.classList.toggle('sel',on)}
+    const vb=both(a.id,i),vv=top2(vb);m.setStyle({fillColor:vv?CALLC[vv.call]:'#999',radius:on?13:9,weight:on?4:2.5,color:on?'#ff6a13':'#fff'});
+    const t=m.getTooltip();if(t){t.setContent((on?'<b>':'')+esc(short(a.n))+(vb.duck?' · D '+vb.duck.call:'')+(vb.goose?' · G '+vb.goose.call:'')+(on?'</b>':''));const el=t.getElement();if(el)el.classList.toggle('sel',on)}
     if(on)m.bringToFront()}}
 
 /* ---------- panel ---------- */
@@ -673,11 +683,11 @@ function drawHist(){const a=BY[sel],el=$('hist');if(!el)return;const H=HIST?.are
   el.innerHTML=out.length?out.join(''):`<p class="small muted">${DATA.live?'Past-season data is still being built.':'Past seasons and county harvest show on the live site.'}</p>`}
 function drawRank(){
   const stF=$('stF').value,i=day,home=BY[store.get('gp_fly_home','wa_basin')]||BY.wa_basin;
-  const L=HUNT.filter(a=>!stF||a.st===stF).map(a=>({a,p:pressure(a.id,i),v:verdict(a.id,i)})).filter(x=>x.p&&x.v).sort((x,y)=>y.v.score-x.v.score);
+  const L=HUNT.filter(a=>!stF||a.st===stF).map(a=>{const b=both(a.id,i);return {a,p:pressure(a.id,i),b,v:top2(b)}}).filter(x=>x.p&&x.v).sort((x,y)=>y.v.score-x.v.score);
   $('rankH').textContent='Best spots · '+rel(i);
   const all=$('rankMore').dataset.all==='1',shown=all?L:L.slice(0,8);
   $('rankMore').textContent=all?'Show top 8':'Show all '+L.length+' areas';$('rankMore').hidden=L.length<=8;
-  $('rank').innerHTML=shown.map((x,k)=>{const mi=Math.round(km(home,x.a)*.621);return `<button data-id="${x.a.id}" class="${x.a.id===sel?'on':''}"><span class="muted">${k+1}</span><span class="nm"><b>${esc(x.a.n)}</b><span>${x.a.st} · ${x.a.id===home.id?'home':mi+' mi'} · <b style="color:${CALLC[x.v.call]}">${x.v.call}</b>${x.p.st==='Moving water'?' · moving water':''}</span></span><span class="bar"><i style="width:${Math.max(2,x.v.score)}%;background:${CALLC[x.v.call]}"></i></span><span class="sc">${x.v.score}</span></button>`}).join('');
+  $('rank').innerHTML=shown.map((x,k)=>{const mi=Math.round(km(home,x.a)*.621);return `<button data-id="${x.a.id}" class="${x.a.id===sel?'on':''}"><span class="muted">${k+1}</span><span class="nm"><b>${esc(x.a.n)}</b><span>${x.a.st} · ${x.a.id===home.id?'home':mi+' mi'} · Ducks <b style="color:${CALLC[x.b.duck?.call]}">${x.b.duck?.call||'–'}</b> · Geese <b style="color:${CALLC[x.b.goose?.call]}">${x.b.goose?.call||'–'}</b></span></span><span class="bar"><i style="width:${Math.max(2,x.v.score)}%;background:${CALLC[x.v.call]}"></i></span><span class="sc">${x.v.score}</span></button>`}).join('');
 }
 /* ---------- the call: Go / Maybe / Stay home ----------
    Each morning's score = 75% migration pressure + shooting-hours conditions (wind, clouds, snow or rain, fog,
@@ -714,11 +724,11 @@ function verdict(id,i){const p=pressure(id,i);if(!p||p.source)return null;const 
   const top=why.filter(x=>x[0]).sort((x,y)=>call==='Go'?y[0]-x[0]:call==='Stay home'?x[0]-y[0]:Math.abs(y[0])-Math.abs(x[0])).slice(0,3).map(x=>x[1]);
   return {score,call,why:top,p,m}}
 function bestMorning(id){let b=null;for(let j=DATA.today;j<Math.min(DATA.n,DATA.today+8);j++){const v=verdict(id,j);if(v&&(!b||v.score>b.v.score))b={j,v}}return b}
-function drawCall(){const i=day,v=verdict(sel,i);if(!v){$('call').innerHTML='';return}
-  const past=i<DATA.today,b=bestMorning(sel);
-  $('call').innerHTML=`<div class="callv" style="--c:${CALLC[v.call]}"><b>${past?'Was a ':''}${v.call.toUpperCase()}</b><span>${i>=DATA.today?morn(i):rel(i)}</span></div>
-  <ul class="why">${v.why.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>
-  ${b?`<p class="small">Best morning this week: <button type="button" class="linkb" data-d="${b.j}">${rel(b.j)}</button> <b style="color:${CALLC[b.v.call]}">${b.v.call}</b> (${b.v.score})</p>`:''}`;
+function drawCall(){const i=day,B=both(sel,i),v=B.duck||B.goose;if(!v){$('call').innerHTML='';return}
+  const past=i<DATA.today;
+  const tile=(k,x)=>{if(!x)return'';const bm=withSp(k,()=>bestMorning(sel));
+    return `<div class="tile" style="--c:${CALLC[x.call]}"><span class="sp">${SP[k].n}</span><b>${past?'Was ':''}${x.call.toUpperCase()}</b><ul class="why">${x.why.slice(0,2).map(w=>`<li>${esc(w)}</li>`).join('')}</ul>${bm?`<p class="small">Best this week: <button type="button" class="linkb" data-d="${bm.j}">${rel(bm.j)}</button> <b style="color:${CALLC[bm.v.call]}">${bm.v.call}</b></p>`:''}</div>`};
+  $('call').innerHTML=`<p class="when">${i>=DATA.today?morn(i):rel(i)}</p><div class="tiles">${tile('duck',B.duck)}${tile('goose',B.goose)}</div>`;
   const m=v.m,mo=moon(dateOf(i).getTime()+12*36e5);
   if(!m){$('shoot').innerHTML=`<p class="small muted">${DATA.live?(i>DATA.today+7||i<DATA.today?'Hour-by-hour detail covers the next 8 mornings.':'Hour-by-hour forecast is loading.'):'Hour-by-hour forecast for shooting hours shows on the live site.'} Moon: ${mo.n.toLowerCase()}, ${mo.ill}% lit.</p>`;return}
   const tm=d=>d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
@@ -733,9 +743,11 @@ function drawHero(){
   if(!now){$('finding').textContent='No weather for this area yet';return}
   if(now.source){$('finding').textContent=`${a.n}: ${now.wsi>SP[sp].thr?'birds being pushed out':'still holding birds'}`;$('findSub').textContent='Pick a hunting area farther south to see the push coming its way.';return}
   let lock=null;for(let j=DATA.today;j<Math.min(DATA.n,DATA.today+8);j++)if(ICE[id]&&ICE[id].still[j]<.35){lock=j;break}
-  const bm=bestMorning(id),vt=verdict(id,DATA.today);
-  $('finding').textContent=bm?(bm.v.call==='Go'?`${a.n}: GO ${bm.j===DATA.today?'this morning':relL(bm.j)}`:bm.v.call==='Maybe'?`${a.n}: maybe ${relL(bm.j)}, no clear go this week`:`${a.n}: stay home this week`):`${a.n}`;
-  if(bm){$('findSub').textContent=`${SP[sp].n}. ${bm.v.why.slice(0,2).join('. ')}.`+(lock!==null?(lock===DATA.today?' Still water is locked up: hunt moving water.':` Ponds lock up ${rel(lock)}: then hunt moving water.`):'');return}
+  const bd=withSp('duck',()=>bestMorning(id)),bg=withSp('goose',()=>bestMorning(id));
+  const ph=(n,b)=>!b?'':b.v.call==='Go'?`${n} GO ${b.j===DATA.today?'this morning':relL(b.j)}`:b.v.call==='Maybe'?`${n} maybe ${relL(b.j)}`:`${n} stay home`;
+  const bm=[bd,bg].filter(Boolean).sort((x,y)=>y.v.score-x.v.score)[0];
+  $('finding').textContent=`${a.n}: ${[ph('ducks',bd),ph('geese',bg)].filter(Boolean).join(' · ')}`;
+  if(bm){$('findSub').textContent=`${bm.v.why.slice(0,2).join('. ')}.`+(lock!==null?(lock===DATA.today?' Still water is locked up: hunt moving water.':` Ponds lock up ${rel(lock)}: then hunt moving water.`):'');return}
   $('findSub').textContent=`${SP[sp].n}. Today ${now.score}`+(pk&&pk.s>=35&&pk.j!==DATA.today?`, peaking at ${pk.s} ${rel(pk.j)}.`:pk&&pk.s>=35?'.':', no push in the next week.')+(lock!==null?(lock===DATA.today?' Still water is locked up: hunt moving water.':` Ponds lock up ${rel(lock)}: then hunt moving water.`):'');
 }
 function drawDay(){const i=day;$('daySl').value=i;$('dayLab').textContent=rel(i)+(i>DATA.today?' · forecast':i<DATA.today?' · observed':'')}
@@ -788,7 +800,6 @@ async function load(){
   return own?null:sampleData();
 }
 function setup(){
-  $('spSeg').innerHTML=Object.entries(SP).map(([k,v])=>`<button data-sp="${k}" class="${k===sp?'on':''}">${v.n}</button>`).join('');
   $('areaSel').innerHTML=HUNT.map(a=>`<option value="${a.id}">${esc(a.n)}, ${a.st}</option>`).join('');
   $('rArea').innerHTML=areaOpts;$('rFilter').innerHTML='<option value="">All areas</option>'+areaOpts;
   $('rDate').value=localISO(new Date());$('rArea').value=sel;
@@ -796,7 +807,6 @@ function setup(){
   const g=new Date(DATA.generated);
   srcLine();
 
-  $('spSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;sp=b.dataset.sp;document.querySelectorAll('#spSeg button').forEach(x=>x.classList.toggle('on',x===b));render()};
   $('daySl').oninput=e=>{day=+e.target.value;drawDay();drawMap();drawPanel()};
   let timer=null;$('play').onclick=()=>{if(timer){clearInterval(timer);timer=null;$('play').textContent='▶';return}
     $('play').textContent='❚❚';day=Math.max(0,DATA.today-5);timer=setInterval(()=>{day++;if(day>=DATA.n){clearInterval(timer);timer=null;$('play').textContent='▶';day=DATA.today}drawDay();drawMap();drawPanel()},650)};
