@@ -11,6 +11,8 @@
 //                 snow depth. Hourly.
 //   part=nws      National Weather Service: the official forecast (forecaster-edited 2.5 km grid) and real
 //                 thermometer readings from the nearest station for the past 14 days. Hourly.
+//   part=hourly   Open-Meteo best-match forecast (HRRR/NBM in the US), hour by hour around shooting light for the
+//                 next 8 mornings: wind, gusts, clouds, rain/snow, fog, temperature, pressure; plus sunrise. Hourly.
 //   part=water    USGS Water Data API (api.waterdata.usgs.gov): latest water temperature and flow at every
 //                 active stream gauge near each area. Hourly.
 //   part=alerts   National Weather Service active alerts for each area. Hourly.
@@ -170,6 +172,42 @@ async function weather(env) {
     .bind(days[PAST_DAYS], JSON.stringify(payload), now()).run();
   await putObs(env, rows);
   return { models: [...used], areas: Object.keys(areas).length, cells: rows.length };
+}
+
+/* ---------------- shooting hours: hour by hour around sunrise ---------------- */
+const HOURLY = ['temperature_2m', 'wind_speed_10m', 'wind_direction_10m', 'wind_gusts_10m', 'cloud_cover', 'precipitation', 'snowfall', 'visibility', 'weather_code', 'pressure_msl'];
+
+async function hourly(env) {
+  const byArea = {};
+  for (let i = 0; i < HUNT.length; i += 11) {
+    const batch = HUNT.slice(i, i + 11);
+    const q = new URLSearchParams({
+      latitude: batch.map((a) => a.lat).join(','), longitude: batch.map((a) => a.lon).join(','),
+      hourly: HOURLY.join(','), daily: 'sunrise,sunset',
+      temperature_unit: 'fahrenheit', wind_speed_unit: 'mph', precipitation_unit: 'inch', timezone: 'America/Los_Angeles', forecast_days: '8',
+    });
+    if (env.OPEN_METEO_KEY) q.set('apikey', env.OPEN_METEO_KEY);
+    let res = await getJSON(`${omBase(env)}?${q}`);
+    res = Array.isArray(res) ? res : [res];
+    res.forEach((r, k) => {
+      const H = r.hourly, out = {};
+      (r.daily?.time || []).forEach((d, j) => {
+        const sr = r.daily.sunrise[j], ss = r.daily.sunset[j];
+        const srH = +sr.slice(11, 13);
+        const hours = [];
+        // from the hour before shooting light (half an hour before sunrise) to four hours after sunrise
+        for (let h = srH - 1; h <= srH + 4; h++) {
+          const idx = H.time.indexOf(`${d}T${String(h).padStart(2, '0')}:00`);
+          if (idx < 0) continue;
+          hours.push({ h, t: H.temperature_2m[idx], ws: H.wind_speed_10m[idx], wd: H.wind_direction_10m[idx], g: H.wind_gusts_10m[idx], c: H.cloud_cover[idx], p: H.precipitation[idx], sn: H.snowfall[idx], v: H.visibility[idx], wc: H.weather_code[idx], pr: H.pressure_msl[idx] });
+        }
+        out[d] = { sr, ss, hours };
+      });
+      byArea[batch[k].id] = out;
+    });
+  }
+  await env.DB.prepare('INSERT INTO flyway_feeds (feed, json, updated) VALUES (?, ?, ?) ON CONFLICT(feed) DO UPDATE SET json = excluded.json, updated = excluded.updated').bind('hourly', JSON.stringify(byArea), now()).run();
+  return { areas: Object.keys(byArea).length };
 }
 
 /* ---------------- NWS: official forecast and station readings ---------------- */
@@ -356,16 +394,16 @@ async function birds(env) {
   return { areas: Object.keys(byArea).length, cells: rows.length };
 }
 
-export const PARTS = { weather, nws, water, alerts, birds };
+export const PARTS = { weather, hourly, nws, water, alerts, birds };
 
 // Called on page loads: refresh at most one stale feed in the background, so the site stays current from its own
 // traffic even if the scheduled job isn't running. A short lock keeps simultaneous visitors from doubling up.
-const STALE = { weather: 70, nws: 20, water: 70, alerts: 70, birds: 180 }; // minutes
+const STALE = { weather: 70, hourly: 60, nws: 20, water: 70, alerts: 70, birds: 180 }; // minutes
 export async function refreshIfStale(env) {
   const snap = await env.DB.prepare('SELECT generated FROM flyway_snapshots ORDER BY day DESC LIMIT 1').first();
   const feeds = Object.fromEntries(((await env.DB.prepare('SELECT feed, updated FROM flyway_feeds').all()).results || []).map((f) => [f.feed, f.updated]));
   const age = { weather: snap ? now() - snap.generated : Infinity };
-  for (const p of ['nws', 'water', 'alerts', 'birds']) age[p] = feeds[p] ? now() - feeds[p] : Infinity;
+  for (const p of ['hourly', 'nws', 'water', 'alerts', 'birds']) age[p] = feeds[p] ? now() - feeds[p] : Infinity;
   if (!env.EBIRD_KEY) delete age.birds;
   const due = Object.keys(age).filter((p) => age[p] > STALE[p] * 6e4).sort((x, y) => age[y] / STALE[y] - age[x] / STALE[x]);
   for (const p of due) {

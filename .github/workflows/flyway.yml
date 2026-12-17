@@ -21,13 +21,13 @@ jobs:
           SCHED: ${{ github.event.schedule }}
         run: |
           if [ -n "$CRON_SECRET" ]; then
-            if [ "$SCHED" = "47 */3 * * *" ]; then GROUPS="birds"; elif [ -z "$SCHED" ]; then GROUPS="weather nws water,alerts birds"; else GROUPS="weather nws water,alerts"; fi
+            if [ "$SCHED" = "47 */3 * * *" ]; then GROUPS="birds"; elif [ -z "$SCHED" ]; then GROUPS="weather hourly nws water,alerts birds"; else GROUPS="weather hourly nws water,alerts"; fi
             for P in $GROUPS; do
               curl -sS -X POST "https://biggameplanner.com/api/cron/flyway?parts=$P" -H "X-Cron-Secret: $CRON_SECRET" -w "\n$P: HTTP %{http_code}\n" || true
             done
           else
             # no secret needed: each read of the public data refreshes the stalest feed in the background
-            for i in 1 2 3 4 5 6; do
+            for i in 1 2 3 4 5 6 7; do
               curl -sS -o /dev/null "https://biggameplanner.com/api/flyway?t=$(date +%s)" -w "read $i: HTTP %{http_code}\n" || true
               sleep 40
             done
