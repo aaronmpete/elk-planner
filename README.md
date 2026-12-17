@@ -293,3 +293,35 @@ Free accounts (sign in with Google or an emailed one-time link) keep a hunter's 
 - **Secrets** (Cloudflare Pages > Settings > Variables and Secrets): `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (Google OAuth web client; redirect URI `https://biggameplanner.com/api/auth/google/callback`), `RESEND_API_KEY` (Resend, with biggameplanner.com verified as a sending domain), `CRON_SECRET`.
 - **Reminders:** `.github/workflows/reminders.yml` calls `/api/cron/reminders` daily with the repository secret `CRON_SECRET` (same value as in Cloudflare). Each hunter with reminders on gets one email 7 days and 1 day before each deadline in `deadlines.json`, for the states on their shortlist (all states if it's empty).
 - **Local testing:** `npx wrangler d1 execute bgp-accounts --local --file db/schema.sql`, then `npx wrangler pages dev`.
+
+## Flyway Forecast (waterfowl)
+
+`site/waterfowl/` is a waterfowl migration forecast for Washington, Oregon, Idaho and Montana. It maps a
+weather severity index (after Schummer et al. 2010) and the freeze line, scores migration pressure for each
+hunting area day by day, ranks the best spots, and lets hunters save areas, set alert levels and log field
+reports (saved in the browser for now).
+
+| piece | what it does |
+| --- | --- |
+| `site/waterfowl/index.html` | the whole page; all severity and pressure math runs in the browser |
+| `functions/api/_flyway.js` | area list and the Open-Meteo weather pull (14 days back, 10 ahead) |
+| `functions/api/flyway.js` | `GET /api/flyway`: latest weather snapshot from D1 |
+| `functions/api/cron/flyway.js` | `POST /api/cron/flyway` with `X-Cron-Secret`: pull fresh weather |
+| `.github/workflows/flyway.yml` | calls the cron endpoint every hour at :17 |
+| `db/schema.sql` | `flyway_snapshots`: one row per day, kept for checking the model later |
+
+Turning it on: apply the new table once (`npx wrangler d1 execute bgp-accounts --remote --file db/schema.sql`,
+safe to re-run), then merge. The workflow uses the existing `CRON_SECRET`. To load data right away, run the
+"Flyway Forecast weather" workflow by hand from the Actions tab.
+
+Coverage: Alberta, Saskatchewan and BC areas (`src:1` in the page) are pulled only as upstream data; they show
+as diamonds on the map but can't be selected. To add a hunting area, add the same `id`, `lat` and `lon` to
+`AREAS` in both `site/waterfowl/index.html` (which also needs a name, state and December normal temperature)
+and `functions/api/_flyway.js`.
+
+If the API fails on the real site the page shows "weather is down" and never falls back to its sample
+scenario; the sample only shows outside biggameplanner.com, gameplanner.com, elk-planner.pages.dev and localhost.
+Weather over 3 hours old is flagged as out of date.
+
+Before charging for the site: Open-Meteo's free API is for non-commercial use. Buy their API plan and set the
+`OPEN_METEO_KEY` secret in the Pages project; the pull switches to the paid endpoint automatically.

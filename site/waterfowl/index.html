@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Flyway Forecast: waterfowl migration | Big Game Planner</title>
+<meta name="description" content="Waterfowl migration forecast for Washington, Oregon, Idaho and Montana: the freeze line, migration pressure by hunting area, and the best days to hunt.">
+<meta name="claude:search" content="A waterfowl migration forecast for duck and goose hunters in Washington, Oregon, Idaho and Montana. It maps a weather severity index and the freeze line from Alberta south, scores migration pressure for each hunting area day by day, and lets hunters save areas, set alerts and log field reports. Looks like a marsh-toned weather map with a day slider, like a hunting forecast app.">
+<link rel="stylesheet" href="/planner.css?v=202612161740">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfaf7,#0b1517);--ink:light-dark(#14201f,#e9eee9);--mute:light-dark(#5b6764,#9fb0ab);--water:#0f3b3f;--reed:light-dark(#c9b98f,#8f8260);--blaze:#ff6a13;--line:light-dark(#d9d5ca,#243437);--panel:light-dark(#ffffff,#122023);--land:light-dark(#ebe5d3,#1a2a2b);--sea:light-dark(#c4d8da,#0a2730);--push:#ff6a13;--build:#e8b04a;--quiet:light-dark(#9db3ad,#4b6460);--lock:#6fa8dc}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+h2{font-size:30px}h3{font-size:22px}
+button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--blaze);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.muted{color:var(--mute)}.small{font-size:14px}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}html{scroll-padding-top:72px}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);font-size:15px}th{font-size:13px;color:var(--mute);font-weight:600}
+.chip{display:inline-block;padding:2px 9px;border-radius:99px;font-size:13px;font-weight:600;white-space:nowrap}
+.btn{min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel)}
+.btn.pri{background:var(--blaze);border-color:var(--blaze);color:#1b0b00;font-weight:600}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute);font-size:13px}.stack td:empty{display:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+header{background:var(--water);color:#eef5f2}
+header .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding-block:10px}
+.brand{font-family:"Barlow Condensed";font-size:24px;font-weight:700;letter-spacing:.2px}
+.brand span{color:var(--blaze)}
+nav{display:flex;gap:4px;overflow-x:auto;margin-inline-start:auto}
+nav a{color:#cfe1dc;text-decoration:none;padding:10px 12px;border-radius:8px;white-space:nowrap;min-height:44px;display:flex;align-items:center}
+nav a.on{background:rgba(255,255,255,.12);color:#fff;font-weight:600}
+.src{background:light-dark(#fff1e6,#2a1a0f);border-bottom:1px solid var(--line);font-size:14px}
+.src .wrap{padding-block:8px}
+</style>
+<header><div class="wrap">
+  <div class="brand">Flyway Forecast <span>·</span> waterfowl</div>
+  <nav id="nav">
+    <a href="#map" data-v="map">Map</a>
+    <a href="#areas" data-v="areas">My areas</a>
+    <a href="#reports" data-v="reports">Field reports</a>
+    <a href="#how" data-v="how">How it works</a>
+  </nav>
+</div></header>
+<div class="src"><div class="wrap" id="srcNote">Loading weather…</div></div>
+
+<style>
+.hero{background:var(--water);color:#eef5f2;padding:18px 0 22px}
+.hero h1{font-size:clamp(32px,6vw,50px);max-width:22ch}
+.hero p{margin:8px 0 0;color:#bcd3cd;max-width:60ch}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
+.seg{display:flex;flex-wrap:wrap;background:rgba(255,255,255,.08);border-radius:12px;padding:4px;gap:4px}
+.seg button{border:0;background:none;color:#cfe1dc;min-height:40px;padding:6px 12px;border-radius:9px}
+.seg button.on{background:#eef5f2;color:var(--water);font-weight:600}
+.day{display:flex;align-items:center;gap:10px;flex:1 1 320px}
+.day input{flex:1;accent-color:var(--blaze);min-height:44px}
+.day .lab{min-width:9.5em;font-weight:600}
+.play{width:44px;height:44px;border-radius:50%;border:0;background:var(--blaze);color:#1b0b00;font-size:18px;flex:none}
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;padding-block:20px}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.mapbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;position:relative}
+#map svg{display:block;width:100%;height:auto;touch-action:manipulation}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;padding:10px 14px;font-size:14px;border-top:1px solid var(--line)}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-inline-end:6px}
+.ramp{width:90px!important;background:linear-gradient(90deg,#d8c9a0,#e9eef0 45%,#8fc0e3 70%,#3d7fbf)}
+</style>
+<main>
+<section id="v-map">
+  <div class="hero"><div class="wrap">
+    <h1 id="finding">Reading the flyway…</h1>
+    <p id="findSub"></p>
+    <div class="ctrl">
+      <div class="seg" id="spSeg"></div>
+      <div class="day">
+        <button class="play" id="play" aria-label="Play the days">▶</button>
+        <input type="range" id="daySl" min="0" max="23" value="14" aria-label="Day">
+        <span class="lab" id="dayLab"></span>
+      </div>
+    </div>
+  </div></div>
+
+  <div class="wrap grid">
+    <div>
+      <div class="mapbox" id="map"><svg id="svg" role="img" aria-label="Pacific Flyway weather severity map"></svg>
+        <div class="peek" id="peek"></div>
+        <div class="legend">
+          <span><i class="ramp"></i>Weather severity: mild → severe</span>
+          <span><i style="background:var(--blaze);height:4px;vertical-align:3px"></i>Freeze line (WSI <b id="thrLab">8</b>)</span>
+          <span><i style="background:#0f3b3f;transform:rotate(45deg) scale(.75)"></i>Upstream (data only)</span>
+          <span class="muted">Tap any circle</span>
+        </div>
+      </div>
+    </div>
+
+<style>
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.ptop{display:flex;gap:14px;align-items:flex-start;justify-content:space-between}
+.ptop select{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:6px 10px;max-width:100%}
+.star{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:22px;flex:none}
+.star.on{color:var(--blaze);border-color:var(--blaze)}
+.gauge{display:flex;align-items:center;gap:16px;margin:14px 0 6px}
+.gauge .n{font-family:"Barlow Condensed";font-size:72px;font-weight:700;line-height:.9}
+.gauge .s{font-size:20px;font-weight:600}
+.meter{height:10px;border-radius:99px;background:var(--line);overflow:hidden;margin:6px 0 2px}
+.meter b{display:block;height:100%;border-radius:99px}
+.strip{display:grid;grid-template-columns:repeat(17,minmax(0,1fr));gap:3px;align-items:end;height:96px;margin-top:14px}
+.strip button{border:0;padding:0;background:none;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;gap:2px;min-width:0}
+.strip b{display:block;border-radius:3px 3px 0 0;min-height:3px}
+.strip span{font-size:12.5px;color:var(--mute);text-align:center;line-height:1.1}
+.strip button.cur span{color:var(--ink);font-weight:700}
+.strip button.cur b{outline:2px solid var(--ink);outline-offset:1px}
+.strip .td{border-inline-start:2px dashed var(--reed)}
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:14px 0}
+@media(max-width:480px){.facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.facts div{background:var(--bg);border-radius:10px;padding:8px 10px}
+.facts b{display:block;font-family:"Barlow Condensed";font-size:26px;line-height:1}
+.facts span{font-size:13px;color:var(--mute)}
+.why{margin:6px 0 0;padding-inline-start:18px}
+.why li{margin:3px 0}
+.alertrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;font-size:15px}
+.alertrow select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:6px 10px}
+.best{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.best button{min-height:40px;border-radius:99px;border:1px solid var(--line);background:var(--bg);padding:4px 12px;font-size:15px}
+.best button b{font-family:"Barlow Condensed";font-size:18px;margin-inline-start:4px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center}
+.tools .btn{min-height:40px;padding:6px 12px;font-size:15px}
+.peek{position:absolute;left:10px;right:10px;bottom:56px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:12px;box-shadow:0 6px 20px rgba(0,0,0,.18)}
+.peek .n{font-family:"Barlow Condensed";font-size:38px;font-weight:700;line-height:1;min-width:1.6em;text-align:center}
+.peek .t{flex:1;min-width:0}.peek .t b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(min-width:901px){.peek{display:none}}
+</style>
+    <div>
+      <div class="panel" id="panel">
+        <div class="ptop">
+          <select id="areaSel" aria-label="Hunting area"></select>
+          <button class="star" id="star" aria-label="Save to my areas">☆</button>
+        </div>
+        <div class="tools"><button class="btn" id="near" type="button">Nearest to me</button><button class="btn" id="share" type="button">Copy link to this spot</button><span class="small muted" id="toolMsg"></span></div>
+        <div class="gauge"><div class="n" id="gN">–</div><div><div class="s" id="gS"></div><div class="muted small" id="gD"></div></div></div>
+        <div class="meter"><b id="gM"></b></div>
+        <div class="strip" id="strip"></div>
+        <div class="best" id="best"></div>
+        <div class="facts" id="facts"></div>
+        <h3>Why</h3>
+        <ul class="why" id="why"></ul>
+        <div class="alertrow">
+          <label for="alertSel">Alert me when pressure reaches</label>
+          <select id="alertSel"><option value="0">Off</option><option value="35">35 · building</option><option value="50">50</option><option value="60">60 · push</option><option value="75">75 · big push</option></select>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<style>
+.up{padding-bottom:28px}
+.up h2{margin-bottom:4px}
+.rank{display:grid;gap:6px;margin-top:10px}
+.rank button{display:grid;grid-template-columns:1.4em minmax(0,1fr) minmax(56px,22%) 2.6em;gap:10px;align-items:center;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-height:52px}
+.rank button.on{border-color:var(--ink);border-width:2px}
+.rank .nm b{display:block}.rank .nm span{font-size:13px;color:var(--mute)}
+.rank .bar{height:10px;background:var(--line);border-radius:99px;overflow:hidden}.rank .bar i{display:block;height:100%}
+.rank .sc{font-family:"Barlow Condensed";font-size:26px;font-weight:700;text-align:right}
+.rhead{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:end;justify-content:space-between;margin-top:28px}
+.rhead select{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:6px 10px}
+.ups{display:grid;gap:6px;margin-top:10px}
+.ups>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(80px,32%) auto;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.ups span{font-size:13px;color:var(--mute);display:block}
+.ups .bar{height:10px;background:var(--line);border-radius:99px;position:relative}.ups .bar i{display:block;height:100%;border-radius:99px}.ups .bar u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--blaze);left:33.3%}
+</style>
+  <div class="wrap up">
+    <div class="rhead" style="margin-top:0"><div><h2 id="rankH">Best spots</h2><p class="muted small" style="margin:4px 0 0">Hunting areas in Washington, Oregon, Idaho and Montana, ranked by migration pressure. Tap one to open it.</p></div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px"><select id="stF" aria-label="State"><option value="">All 4 states</option><option value="WA">Washington</option><option value="OR">Oregon</option><option value="ID">Idaho</option><option value="MT">Montana</option></select>
+      <label class="small muted">Miles from <select id="home" aria-label="Home area"></select></label></div></div>
+    <div class="rank" id="rank"></div>
+    <button class="btn" id="rankMore" type="button" style="margin-top:8px">Show all areas</button>
+    <div class="rhead"><div><h2 id="upH">Where the birds come from</h2>
+    <p class="muted small" id="upSub" style="margin:4px 0 0">Upstream areas. The orange tick is the freeze threshold: past it, fresh cold pushes birds your way. Areas frozen for weeks have mostly emptied.</p></div></div>
+    <div class="ups" id="upT"></div>
+  </div>
+</section>
+
+<style>
+.view{padding-block:24px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin-top:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.card h3{font-size:22px}
+.card .big{font-family:"Barlow Condensed";font-size:44px;font-weight:700;line-height:1}
+.card button{margin-top:10px}
+.empty{background:var(--panel);border:1px dashed var(--line);border-radius:14px;padding:20px;margin-top:14px}
+</style>
+<section id="v-areas" class="view" hidden><div class="wrap">
+  <h2>My areas</h2>
+  <p class="muted">Saved areas with today's pressure, the best day in the next week, and which alerts would fire.</p>
+  <div id="favs"></div>
+  <p class="small muted">Alerts are checked against the forecast each time the weather updates. Email and phone alerts switch on with Game Planner accounts; until then, saved areas and alerts live in this browser.</p>
+</div></section>
+
+<style>
+form.rep{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:14px}
+form.rep label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute)}
+form.rep input,form.rep select,form.rep textarea{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 10px;color:var(--ink)}
+form.rep .full{grid-column:1/-1}
+.rbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:18px 0 8px}
+.rbar select{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:6px 10px}
+.del{border:0;background:none;color:var(--mute);min-height:44px;padding:0 6px;text-decoration:underline}
+</style>
+<section id="v-reports" class="view" hidden><div class="wrap">
+  <h2>Field reports</h2>
+  <p class="muted">Log what you saw. Reports sit next to the forecast so you can check the model against the marsh.</p>
+  <form class="rep" id="repForm">
+    <label>Date<input type="date" id="rDate" required></label>
+    <label>Area<select id="rArea"></select></label>
+    <label>Birds<select id="rSp"><option>Dabblers</option><option>Mallards</option><option>Geese</option><option>Divers</option><option>Mixed</option></select></label>
+    <label>Birds seen (estimate)<input type="number" id="rSeen" min="0" inputmode="numeric" placeholder="e.g. 400"></label>
+    <label>Birds taken<input type="number" id="rBag" min="0" inputmode="numeric" placeholder="0"></label>
+    <label>Movement<select id="rMove"><option>Mostly local birds</option><option>New birds, flying south</option><option>Birds leaving / ice-up</option><option>Few birds</option></select></label>
+    <label class="full">Notes<textarea id="rNote" rows="2" placeholder="Wind, ice, where they were working"></textarea></label>
+    <div class="full"><button class="btn pri" type="submit">Save report</button></div>
+  </form>
+  <div class="rbar">
+    <select id="rFilter" aria-label="Filter by area"></select>
+    <button class="btn" id="rCopy" type="button">Copy as CSV</button>
+    <span class="small muted" id="rMsg"></span>
+  </div>
+  <table class="stack"><thead><tr><th>Date</th><th>Area</th><th>Birds</th><th>Seen</th><th>Taken</th><th>Movement</th><th>Pressure that day</th><th>Notes</th><th></th></tr></thead><tbody id="rT"></tbody></table>
+  <p class="small muted">Reports are saved in this browser for now. With accounts they'll be shared, so everyone sees the latest marsh reports on the map.</p>
+</div></section>
+
+<style>
+.how{max-width:760px}
+.how h3{margin:22px 0 6px}
+.how .eq{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--blaze);border-radius:10px;padding:12px 14px;font-size:17px}
+</style>
+<section id="v-how" class="view" hidden><div class="wrap how">
+  <h2>How the forecast works</h2>
+  <p>Ducks hold north as long as they can feed. Cold raises their energy cost, and snow and ice bury food and lock up water. When that gets bad enough, they move. The forecast turns that into numbers for every area, every day, seven days ahead.</p>
+  <h3>1. Weather severity for each area</h3>
+  <div class="eq">Severity = −(mean temp °C) + days in a row at or below freezing + snow depth (in) + days in a row with snow cover</div>
+  <p>This follows the cumulative Weather Severity Index from Schummer and others (2010), the best of the weather models they tested for dabbling duck numbers in autumn and winter. Snow is weighted more for geese and freezing days more for divers, which go when the water locks up.</p>
+  <h3>2. The freeze line</h3>
+  <p>The orange line marks where severity crosses the threshold: 8 for dabblers, 11 for geese, 6 for divers. A study of mallards found local numbers fall once severity reaches about 8. North of the line, birds are being pushed out. Slide the days to watch it move.</p>
+  <h3>3. Migration pressure for your area (0–100)</h3>
+  <p>For each hunting area we look at the areas upstream: north of it and in the same corridor (west-side areas only draw from the coast, interior areas only from east of the Cascades), weighted toward closer ones. Each pushes birds in proportion to how far past the threshold it is, times the share of its birds likely still there. An area frozen for weeks has already emptied, so it adds little. North winds after a front add a bump. If your own area freezes past the threshold, the score drops, because the water is locking up and birds are passing through rather than staying.</p>
+  <table><thead><tr><th>Score</th><th>Means</th></tr></thead><tbody>
+    <tr><td><span class="chip" style="background:var(--quiet)">0–34 Quiet</span></td><td>Mostly the same birds. Hunt pressure and local feed matter more than weather.</td></tr>
+    <tr><td><span class="chip" style="background:var(--build)">35–59 Building</span></td><td>Upstream cold is starting to move birds. Watch the next front.</td></tr>
+    <tr><td><span class="chip" style="background:var(--push)">60+ Push</span></td><td>Fresh birds likely arriving. Be in the blind.</td></tr>
+    <tr><td><span class="chip" style="background:var(--lock)">Lock-up</span></td><td>Your area is freezing hard. Hunt open water and moving rivers, or follow the birds south.</td></tr>
+  </tbody></table>
+  <h3>How sure is it?</h3>
+  <p>This is a beta. The pieces come from published research, but the score hasn't been tested against bird counts in these areas yet. Treat 60 versus 70 as the same thing. The trend and the timing of a push matter more than the exact number. Your field reports are how it gets tuned.</p>
+  <h3>Coverage</h3>
+  <p>Forecasts are for hunting areas in Washington, Oregon, Idaho and Montana, the same states as Game Planner's big game tools. The model also reads weather in Alberta, Saskatchewan and British Columbia, because that's where the cold air and the birds come from. Those show as diamonds on the map.</p>
+  <h3>Data</h3>
+  <p>Daily temperature, snow depth and wind come from the Open-Meteo weather service, for the last 14 days and the next 9, pulled every hour on the live site (about as often as the weather models themselves update), with open pages checking for new data every 5 minutes. It's a model, not a bird count: check it against your own field reports, and against eBird and state survey counts as those get added.</p>
+  <h3>Sources</h3>
+  <ul class="small">
+    <li><a href="https://bioone.org/journals/Journal-of-Wildlife-Management/volume-74/issue-1/2008-524/Weather-Related-Indices-of-AutumnWinter-Dabbling-Duck-Abundance-in-Middle/10.2193/2008-524.full">Schummer et al. 2010, Weather-related indices of autumn–winter dabbling duck abundance</a></li>
+    <li><a href="https://scholarsjunction.msstate.edu/td/2975">Mississippi State thesis on the WSI 8 line and mallard movement</a></li>
+    <li><a href="https://pubs.usgs.gov/publication/70256728">USGS: environmental drivers of autumn departure in midcontinent mallards</a></li>
+    <li><a href="https://open-meteo.com/">Open-Meteo weather API</a></li>
+  </ul>
+</div></section>
+</main>
+
+<style>
+footer{background:var(--water);color:#bcd3cd;font-size:14px}
+footer .wrap{padding-block:18px;display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between}
+</style>
+<footer><div class="wrap"><span>Big Game Planner · Flyway Forecast</span><span>Forecasts are estimates. Always check current regulations and conditions.</span></div></footer>
+
+<script>
+{
+const AREAS=[
+ {id:'ab_peace',src:1,n:'Peace Country',st:'AB',lat:56.2,lon:-117.3,norm:5},
+ {id:'ab_edm',src:1,n:'Edmonton parklands',st:'AB',lat:53.5,lon:-113.5,norm:12},
+ {id:'sk_sask',src:1,n:'Saskatoon prairie',st:'SK',lat:52.1,lon:-106.7,norm:5},
+ {id:'ab_brooks',src:1,n:'Brooks / SE Alberta',st:'AB',lat:50.6,lon:-111.9,norm:16},
+ {id:'bc_okan',src:1,n:'Okanagan Valley',st:'BC',lat:50.3,lon:-119.3,norm:28},
+ {id:'bc_fraser',src:1,n:'Fraser River Delta',st:'BC',lat:49.1,lon:-123.0,norm:39},
+ {id:'mt_bowd',n:'Bowdoin / Hi-Line',st:'MT',lat:48.4,lon:-107.6,norm:14},
+ {id:'mt_freez',n:'Freezout Lake',st:'MT',lat:47.7,lon:-112.0,norm:22},
+ {id:'mt_flat',n:'Flathead Valley',st:'MT',lat:48.0,lon:-114.2,norm:24},
+ {id:'id_koot',n:'Kootenai Valley',st:'ID',lat:48.7,lon:-116.4,norm:28},
+ {id:'wa_skagit',n:'Skagit Flats',st:'WA',lat:48.4,lon:-122.4,norm:40},
+ {id:'wa_spok',n:'Turnbull / Spokane',st:'WA',lat:47.4,lon:-117.55,norm:28},
+ {id:'wa_basin',n:'Columbia Basin (Moses Lake)',st:'WA',lat:47.13,lon:-119.28,norm:29},
+ {id:'wa_potholes',n:'Potholes Reservoir',st:'WA',lat:46.98,lon:-119.35,norm:30},
+ {id:'wa_tri',n:'Tri-Cities / McNary',st:'WA',lat:46.2,lon:-119.0,norm:33},
+ {id:'wa_ridge',n:'Ridgefield / Lower Columbia',st:'WA',lat:45.8,lon:-122.75,norm:41},
+ {id:'or_will',n:'Willamette Valley',st:'OR',lat:44.9,lon:-123.1,norm:41},
+ {id:'id_treas',n:'Treasure Valley',st:'ID',lat:43.6,lon:-116.6,norm:31},
+ {id:'or_malheur',n:'Malheur Basin',st:'OR',lat:43.3,lon:-118.8,norm:26},
+ {id:'id_magic',n:'Magic Valley',st:'ID',lat:42.6,lon:-114.5,norm:28},
+ {id:'or_klam',n:'Klamath Basin',st:'OR',lat:42.0,lon:-121.6,norm:30}
+];
+const BY=Object.fromEntries(AREAS.map(a=>[a.id,a]));
+const HUNT=AREAS.filter(a=>!a.src);
+const SP={dab:{n:'Dabblers',thr:8,sw:1,fw:1},goose:{n:'Geese',thr:11,sw:1.6,fw:.8},div:{n:'Divers',thr:6,sw:.7,fw:1.5}};
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const localISO=d=>{const z=new Date(d);return z.getFullYear()+'-'+String(z.getMonth()+1).padStart(2,'0')+'-'+String(z.getDate()).padStart(2,'0')};
+const parseD=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const WK=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],MO=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+/* ---------- sample scenario (used until the live API answers) ---------- */
+function sampleData(){
+  const N=24,T=14,now=new Date();now.setHours(0,0,0,0);
+  const start=new Date(now);start.setDate(now.getDate()-T);
+  const FR={ab_peace:[2,-28],ab_edm:[2,-26],sk_sask:[2,-28],ab_brooks:[3,-24],bc_okan:[4,-12],bc_fraser:[5,-6],mt_freez:[3,-22],mt_bowd:[3,-24],mt_flat:[4,-14],id_koot:[4,-14],wa_spok:[5,-12],wa_basin:[6,-10],wa_potholes:[6,-9],wa_tri:[6,-8],wa_skagit:[6,-4],wa_ridge:[7,-3],id_magic:[6,-9],id_treas:[6,-7],or_will:[7,-2],or_malheur:[6,-9],or_klam:[7,-6],ut_bear:[6,-8],nv_still:[7,-5],ca_sac:[8,-3]};
+  const SN0={ab_peace:7,ab_edm:4,sk_sask:5,ab_brooks:1,mt_bowd:2};
+  const areas={};
+  AREAS.forEach((a,k)=>{
+    const [fd,mag]=FR[a.id];let snow=SN0[a.id]||0;const t=[],sn=[],wd=[],ws=[];
+    for(let i=0;i<N;i++){
+      const d=i-T;let x=a.norm+7+3.2*Math.sin(i*1.7+k)+1.5*Math.sin(i*.6+k*2);
+      if(d>=fd)x+=mag*Math.min(1,(d-fd+1)/2);
+      if(d===fd&&x<32)snow+=4*Math.abs(mag)/25;
+      if(d===fd+1&&mag<-15)snow+=2;
+      if(x>36)snow-=1.5;else if(x>33)snow-=.5;
+      snow=Math.max(0,snow);
+      const front=d>=fd&&d<=fd+2;
+      t.push(+x.toFixed(1));sn.push(+snow.toFixed(1));wd.push(front?10:200+20*Math.sin(i+k));ws.push(+(front?18:8+4*Math.sin(i*.9+k)).toFixed(0));
+    }
+    areas[a.id]={t,sn,wd,ws};
+  });
+  return {live:false,start:localISO(start),today:T,n:N,areas,generated:new Date().toISOString()};
+}
+
+/* ---------- model ---------- */
+let DATA,sp='dab',day=14,sel=store.get('gp_fly_sel','wa_basin'),W={};
+function wsiAll(){
+  const s=SP[sp];W={};
+  for(const a of AREAS){
+    const r=DATA.areas[a.id];if(!r){W[a.id]=null;continue}
+    let fr=0,sr=0;W[a.id]=r.t.map((tf,i)=>{
+      const tc=(tf-32)*5/9;fr=tc<=0?fr+1:0;sr=r.sn[i]>=1?sr+1:0;
+      return -tc+s.fw*fr+s.sw*r.sn[i]+s.sw*sr;
+    });
+  }
+}
+const km=(a,b)=>{const x=(b.lon-a.lon)*Math.cos((a.lat+b.lat)/2*Math.PI/180)*111,y=(b.lat-a.lat)*111;return Math.hypot(x,y)};
+const UP={};
+const side=a=>a.lon<(a.lat>46?-121.3:-122)?'coast':'interior';
+for(const t of AREAS)UP[t.id]=AREAS.filter(u=>u.lat>t.lat+.8&&Math.abs(u.lon-t.lon)<8.5&&side(u)===side(t)).map(u=>({u,w:Math.exp(-km(t,u)/500)}));
+function upDetail(id,i){
+  const thr=SP[sp].thr;
+  return UP[id].filter(x=>W[x.u.id]).map(({u,w})=>{
+    const s=W[u.id];let prev=0;for(let j=0;j<i;j++)if(s[j]>thr)prev++;
+    const left=Math.exp(-prev/5),over=clamp((s[i]-thr)/8,0,1.5);
+    return {u,w,wsi:s[i],d3:s[i]-s[Math.max(0,i-3)],left,push:over*left};
+  });
+}
+function pressure(id,i){
+  const thr=SP[sp].thr,r=DATA.areas[id],L=W[id];if(!r||!L)return null;
+  const ups=upDetail(id,i),sw=ups.reduce((a,x)=>a+x.w,0);
+  const push=sw?ups.reduce((a,x)=>a+x.w*x.push,0)/sw:0;
+  const nc=Math.max(0,Math.cos(r.wd[i]*Math.PI/180))*Math.min(1,r.ws[i]/15);
+  const hold=L[i]<thr?1:clamp(1-(L[i]-thr)/6,0,1);
+  const score=Math.round(clamp(push*1.6*.85+nc*.18*Math.min(1,push*4),0,1)*hold*100);
+  const lock=L[i]>=thr+4;
+  const st=lock?'Lock-up':score>=60?'Push':score>=35?'Building':'Quiet';
+  return {score,st,push,nc,hold,ups,wsi:L[i],source:!ups.length};
+}
+const COL={Push:'var(--push)',Building:'var(--build)',Quiet:'var(--quiet)','Lock-up':'var(--lock)'};
+const dateOf=i=>{const d=parseD(DATA.start);d.setDate(d.getDate()+i);return d};
+const fmt=i=>{const d=dateOf(i);return WK[d.getDay()]+' '+MO[d.getMonth()]+' '+d.getDate()};
+const rel=i=>i===DATA.today?'Today':i===DATA.today+1?'Tomorrow':fmt(i);
+
+/* ---------- map ---------- */
+const LON0=-126,LON1=-104,LAT0=41,LAT1=57,VW=600,KX=VW/(LON1-LON0),KY=KX/Math.cos(47.5*Math.PI/180),VH=Math.round((LAT1-LAT0)*KY);
+const px=(lon,lat)=>[(lon-LON0)*KX,(LAT1-lat)*KY];
+const pts=a=>a.map(([lo,la])=>px(lo,la).map(v=>v.toFixed(1)).join(',')).join(' ');
+const OCEAN=[[-126,57],[-126,50.6],[-125.3,49.5],[-124.7,48.4],[-124.1,46.9],[-124,46.2],[-123.95,45],[-124.1,44],[-124.5,42.8],[-124.2,41.9],[-124.4,40.4],[-123.8,39.5],[-123.1,38.3],[-123,37],[-126,37]];
+const SALISH=[[-124.7,48.4],[-123.3,48.15],[-122.75,47.75],[-122.45,47.25],[-122.35,47.85],[-122.5,48.6],[-122.9,49.05],[-123.4,49.4],[-124.4,49.9],[-125.3,49.5]];
+const BORDERS=[
+ [[-123.3,49],[-104,49]],[[-124.2,42],[-111.05,42]],
+ [[-124,46.25],[-123,46.15],[-121.2,45.65],[-119.6,45.9],[-119,46],[-116.92,46]],
+ [[-117.04,49],[-117.04,46.42],[-116.92,46]],
+ [[-116.92,46],[-116.5,45.5],[-116.95,44.3],[-117.03,43.8],[-117.03,42]],
+ [[-116.05,49],[-116.05,47.98],[-115.7,47.42],[-114.6,46.65],[-114.35,45.5],[-113.45,44.85],[-112.8,44.4],[-111.05,44.5]],
+ [[-111.05,45],[-104,45]],[[-111.05,45],[-111.05,41],[-109.05,41],[-109.05,38]],
+ [[-114.05,42],[-114.05,38]],[[-120,42],[-120,39],[-119.2,38.4],[-118.4,38]],
+ [[-120,57],[-120,53.8],[-118.5,53],[-116.5,51.6],[-115.5,50.6],[-114.07,49]],
+ [[-110,49],[-110,57]],[[-104.05,49],[-104.05,45]]
+];
+const LBL=[['ALBERTA',-114,55.2],['SASK.',-106.6,55],['B.C.',-123.5,53.2],['MONTANA',-109.6,46.6],['IDAHO',-114.6,44.2],['WASHINGTON',-120.6,47.85],['OREGON',-120.8,44.1],['WYOMING',-107.2,43],['NEVADA',-117,41.5],['UTAH',-112.6,41.5]];
+function idw(lon,lat,i){let s=0,ws=0;const c=Math.cos(lat*Math.PI/180);
+  for(const a of AREAS){const v=W[a.id];if(!v)continue;const d2=((a.lon-lon)*c)**2+(a.lat-lat)**2+.15,w=1/(d2*d2);s+=w*v[i];ws+=w}return ws?s/ws:0}
+function heatColor(v,thr){
+  if(v<thr-6)return 'rgb(216,201,160)';
+  if(v<thr){const k=(v-thr+6)/6;return `rgb(${216+k*17|0},${201+k*37|0},${160+k*80|0})`}
+  const k=clamp((v-thr)/16,0,1);return `rgb(${233-k*172|0},${238-k*111|0},${240-k*49|0})`;
+}
+const G=.6,GX=Math.round((LON1-LON0)/G),GY=Math.round((LAT1-LAT0)/G);
+function drawMap(){
+  const thr=SP[sp].thr,i=day,grid=[];
+  for(let y=0;y<=GY;y++){grid.push([]);for(let x=0;x<=GX;x++)grid[y].push(idw(LON0+x*G,LAT1-y*G,i))}
+  let cells='';const cw=G*KX+.6,ch=G*KY+.6;
+  for(let y=0;y<GY;y++)for(let x=0;x<GX;x++){const v=(grid[y][x]+grid[y][x+1]+grid[y+1][x]+grid[y+1][x+1])/4;const[X,Y]=px(LON0+x*G,LAT1-y*G);cells+=`<rect x="${X.toFixed(1)}" y="${Y.toFixed(1)}" width="${cw.toFixed(1)}" height="${ch.toFixed(1)}" fill="${heatColor(v,thr)}"/>`}
+  let seg='';const P=(x,y)=>px(LON0+x*G,LAT1-y*G);
+  for(let y=0;y<GY;y++)for(let x=0;x<GX;x++){
+    const a=grid[y][x],b=grid[y][x+1],c=grid[y+1][x+1],d=grid[y+1][x];
+    const e=[];const t=(p,q)=>(thr-p)/(q-p);
+    if((a>thr)!==(b>thr))e.push(P(x+t(a,b),y));
+    if((b>thr)!==(c>thr))e.push(P(x+1,y+t(b,c)));
+    if((d>thr)!==(c>thr))e.push(P(x+t(d,c),y+1));
+    if((a>thr)!==(d>thr))e.push(P(x,y+t(a,d)));
+    for(let k=0;k+1<e.length;k+=2)seg+=`M${e[k][0].toFixed(1)} ${e[k][1].toFixed(1)}L${e[k+1][0].toFixed(1)} ${e[k+1][1].toFixed(1)}`;
+  }
+  const srcs=AREAS.filter(a=>a.src).map(a=>{const[X,Y]=px(a.lon,a.lat),v=W[a.id]?.[i]??0;return `<rect x="${X-5}" y="${Y-5}" width="10" height="10" transform="rotate(45 ${X} ${Y})" fill="${v>thr?'#0f3b3f':'#fff'}" stroke="#0f3b3f" stroke-width="1.5"><title>${esc(a.n)}, ${a.st} · upstream severity ${v.toFixed(0)}</title></rect>`}).join('');
+  const dots=HUNT.map(a=>{const p=pressure(a.id,i);if(!p)return'';const[X,Y]=px(a.lon,a.lat),on=a.id===sel;
+    const fill=p.source?(p.wsi>thr?'#0f3b3f':'#fff'):COL[p.st];
+    return `<g class="dot" data-id="${a.id}" tabindex="0" role="button" aria-label="${esc(a.n)}"><circle cx="${X}" cy="${Y}" r="24" fill="transparent"/><circle cx="${X}" cy="${Y}" r="${on?9:6.5}" fill="${fill}" stroke="${on?'var(--ink)':'#0f3b3f'}" stroke-width="${on?3:1.5}"/>${on?`<text x="${X+13}" y="${Y+5}" font-size="15" font-weight="700" fill="var(--ink)" stroke="var(--bg)" stroke-width="4" paint-order="stroke">${esc(a.n)}</text>`:''}</g>`}).join('');
+  $('svg').setAttribute('viewBox',`0 0 ${VW} ${VH}`);
+  $('svg').innerHTML=`<defs><filter id="bl" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="7"/></filter></defs><rect width="${VW}" height="${VH}" fill="var(--land)"/><g opacity=".85" filter="url(#bl)">${cells}</g>
+  <polygon points="${pts(OCEAN)}" fill="var(--sea)"/><polygon points="${pts(SALISH)}" fill="var(--sea)"/>
+  ${BORDERS.map(b=>`<polyline points="${pts(b)}" fill="none" stroke="var(--mute)" stroke-width="1.2" stroke-dasharray="${b[0][1]===49&&b[1][1]===49?'':'5 4'}" opacity=".7"/>`).join('')}
+  ${LBL.map(([t,lo,la])=>{const[X,Y]=px(lo,la);return `<text x="${X}" y="${Y}" text-anchor="middle" font-size="13" font-weight="600" letter-spacing="1.5" fill="var(--mute)">${t}</text>`}).join('')}
+  <path d="${seg}" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".7"/><path d="${seg}" stroke="var(--blaze)" stroke-width="4" stroke-linecap="round"/>
+  ${srcs}${dots}`;
+}
+
+/* ---------- panel ---------- */
+function drawPanel(){
+  const a=BY[sel],i=day,p=pressure(sel,i),r=DATA.areas[sel],thr=SP[sp].thr;
+  $('areaSel').value=sel;
+  const favs=store.get('gp_fly_fav',[]);$('star').classList.toggle('on',favs.includes(sel));$('star').textContent=favs.includes(sel)?'★':'☆';
+  $('star').setAttribute('aria-label',favs.includes(sel)?'Remove from my areas':'Save to my areas');
+  $('alertSel').value=String(store.get('gp_fly_alert',{})[sel]||0);
+  if(!p){$('gN').textContent='–';return}
+  if(p.source){$('gN').textContent=Math.round(p.wsi);$('gS').textContent=p.wsi>thr?'Pushing birds out':'Holding birds';$('gS').style.color='';$('gD').textContent='Staging area. Number is its severity index; birds leave once it passes '+thr+'.';$('gM').style.width=clamp(p.wsi/(thr*2),0,1)*100+'%';$('gM').style.background='var(--lock)'}
+  else{$('gN').textContent=p.score;$('gS').textContent=p.st;$('gS').style.color=COL[p.st];$('gD').textContent='Migration pressure · '+rel(i)+(i>DATA.today?' (forecast)':i<DATA.today?' (observed)':'');$('gM').style.width=p.score+'%';$('gM').style.background=COL[p.st]}
+  let s='';for(let j=Math.max(0,DATA.today-7);j<Math.min(DATA.n,DATA.today+10);j++){const q=pressure(sel,j),v=q.source?clamp(q.wsi/(thr*2),0,1)*100:q.score,c=q.source?'var(--lock)':COL[q.st];const d=dateOf(j);
+    s+=`<button data-d="${j}" class="${j===i?'cur':''} ${j===DATA.today?'td':''}" aria-label="${rel(j)} ${q.source?'':q.score}"><b style="height:${Math.max(3,v*.7)}px;background:${c}"></b><span>${j===DATA.today?'Now':WK[d.getDay()][0]}<br>${d.getDate()}</span></button>`}
+  $('strip').innerHTML=s;
+  if(!p.source){const nx=[];for(let j=DATA.today;j<Math.min(DATA.n,DATA.today+8);j++)nx.push([j,pressure(sel,j)]);
+    const top=nx.filter(x=>x[1].score>=35&&x[1].st!=='Lock-up').sort((x,y)=>y[1].score-x[1].score).slice(0,3).sort((x,y)=>x[0]-y[0]);
+    $('best').innerHTML=top.length?'<span class="small muted" style="align-self:center">Best days:</span>'+top.map(([j,q])=>`<button data-d="${j}">${rel(j)}<b style="color:${COL[q.st]}">${q.score}</b></button>`).join(''):'<span class="small muted">No good push days in the next week.</span>'}
+  else $('best').innerHTML='';
+  $('peek').innerHTML=`<div class="n" style="color:${p.source?'var(--lock)':COL[p.st]}">${p.source?Math.round(p.wsi):p.score}</div><div class="t"><b>${esc(a.n)}</b><span class="small muted">${p.source?(p.wsi>thr?'Pushing birds out':'Holding birds'):p.st+' · '+rel(i)}</span></div><button class="btn" id="peekGo" type="button">Details</button>`;
+  let fr=0;for(let j=i;j>=0&&r.t[j]<=32;j--)fr++;
+  const dir=['N','NE','E','SE','S','SW','W','NW'][Math.round(r.wd[i]/45)%8];
+  $('facts').innerHTML=[[Math.round(r.t[i])+'°','Mean temp'],[r.sn[i].toFixed(1)+'″','Snow depth'],[fr,'Days frozen'],[dir+' '+r.ws[i],'Wind mph']].map(([b,t])=>`<div><b>${b}</b><span>${t}</span></div>`).join('');
+  const why=[];
+  if(p.source)why.push(p.wsi>thr?`Severity ${p.wsi.toFixed(0)} is past the ${thr} threshold, so birds here are being pushed south.`:`Severity ${p.wsi.toFixed(0)} is under ${thr}: open water and feed are holding birds.`);
+  else{
+    const top=p.ups.filter(x=>x.push>.05&&x.left>.25).sort((x,y)=>y.push*y.w-x.push*x.w).slice(0,3);
+    if(top.length)top.forEach(x=>why.push(`${x.u.n} is at severity ${x.wsi.toFixed(0)}${x.d3>3?', up '+x.d3.toFixed(0)+' in 3 days':''}, with about ${Math.round(x.left*100)}% of its birds still there.`));
+    else why.push('Upstream areas are either still mild or already emptied out, so few new birds are being pushed your way.');
+    const emptied=p.ups.filter(x=>x.wsi>thr&&x.left<.3).length;if(emptied)why.push(`${emptied} upstream area${emptied>1?'s have':' has'} been frozen long enough that most birds are gone.`);
+    if(p.nc>.4)why.push('North wind behind the front helps birds ride south.');
+    if(p.wsi>=thr)why.push(`Your area is freezing too (severity ${p.wsi.toFixed(0)}). Expect birds to stack on open water and rivers, then move on.`);
+    const nx=[];for(let j=DATA.today;j<Math.min(DATA.n,DATA.today+8);j++)nx.push([j,pressure(sel,j).score]);const pk=nx.sort((x,y)=>y[1]-x[1])[0];
+    if(pk&&pk[1]>=35)why.push(`Best day in the next week: ${rel(pk[0])}, score ${pk[1]}.`);
+  }
+  $('why').innerHTML=why.map(w=>`<li>${esc(w)}</li>`).join('');
+  const ups=upDetail(sel,i).sort((x,y)=>y.w-x.w);
+  $('upH').textContent=ups.length?'Where '+a.n+' birds come from':a.n+' is a staging area';
+  $('upT').innerHTML=ups.length?ups.map(x=>{const st=x.wsi>thr?(x.left>.3?'Pushing':'Emptied'):'Holding';const c=st==='Pushing'?'var(--push)':st==='Emptied'?'var(--lock)':'var(--quiet)';
+    const tr=x.d3>3?'getting colder':x.d3<-3?'warming':'steady';
+    return `<div><div><b>${esc(x.u.n)}</b><span>${st==='Holding'?'Open water, birds staying':st==='Pushing'?Math.round(x.left*100)+'% of birds still there · '+tr:'Mostly emptied'}</span></div><div class="bar"><i style="width:${clamp(x.wsi/(thr*3),0.02,1)*100}%;background:${c}"></i><u></u></div><span class="chip" style="background:${c}">${st}</span></div>`}).join(''):`<div><div>Nothing in this tool sits north of here yet. Its birds come from the boreal forest and arctic.</div></div>`;
+  drawRank();
+}
+function drawRank(){
+  const stF=$('stF').value,i=day,home=BY[store.get('gp_fly_home','wa_basin')]||BY.wa_basin;
+  const L=HUNT.filter(a=>!stF||a.st===stF).map(a=>({a,p:pressure(a.id,i)})).filter(x=>x.p).sort((x,y)=>y.p.score-x.p.score);
+  $('rankH').textContent='Best spots · '+rel(i);
+  const all=$('rankMore').dataset.all==='1',shown=all?L:L.slice(0,8);
+  $('rankMore').textContent=all?'Show top 8':'Show all '+L.length+' areas';$('rankMore').hidden=L.length<=8;
+  $('rank').innerHTML=shown.map((x,k)=>{const mi=Math.round(km(home,x.a)*.621);return `<button data-id="${x.a.id}" class="${x.a.id===sel?'on':''}"><span class="muted">${k+1}</span><span class="nm"><b>${esc(x.a.n)}</b><span>${x.a.st} · ${x.a.id===home.id?'home':mi+' mi'} · ${x.p.st}</span></span><span class="bar"><i style="width:${Math.max(2,x.p.score)}%;background:${COL[x.p.st]}"></i></span><span class="sc">${x.p.score}</span></button>`}).join('');
+}
+function drawHero(){
+  const id=sel,a=BY[id];let pk=null;
+  for(let j=DATA.today;j<Math.min(DATA.n,DATA.today+8);j++){const q=pressure(id,j);if(!q||q.source)break;if(!pk||q.score>pk.s)pk={j,s:q.score,st:q.st}}
+  const now=pressure(id,DATA.today);
+  if(!now){$('finding').textContent='No weather for this area yet';return}
+  if(now.source){$('finding').textContent=`${a.n}: ${now.wsi>SP[sp].thr?'birds being pushed out':'still holding birds'}`;$('findSub').textContent='Pick a hunting area farther south to see the push coming its way.';return}
+  let lock=null;for(let j=DATA.today;j<Math.min(DATA.n,DATA.today+8);j++)if(pressure(id,j).st==='Lock-up'){lock=j;break}
+  $('finding').textContent=pk&&pk.s>=60?`${a.n}: push coming ${rel(pk.j)}`:pk&&pk.s>=35?`${a.n}: pressure building toward ${rel(pk.j)}`:`${a.n}: quiet week, upstream still mild`;
+  $('findSub').textContent=`${SP[sp].n}. Today ${now.score}`+(pk&&pk.s>=35&&pk.j!==DATA.today?`, peaking at ${pk.s} ${rel(pk.j)}.`:pk&&pk.s>=35?'.':', no push in the next week.')+(lock!==null?(lock===DATA.today?' Water is locking up now.':` Lock-up likely from ${rel(lock)}.`):'');
+}
+function drawDay(){const i=day;$('daySl').value=i;$('dayLab').textContent=rel(i)+(i>DATA.today?' · forecast':i<DATA.today?' · observed':'')}
+function render(){wsiAll();drawDay();drawMap();drawPanel();drawHero();$('thrLab').textContent=SP[sp].thr}
+
+/* ---------- my areas ---------- */
+function drawFavs(){
+  const favs=store.get('gp_fly_fav',[]),al=store.get('gp_fly_alert',{});
+  if(!favs.length){$('favs').innerHTML='<div class="empty">No saved areas yet. Open an area on the map and tap ☆ to save it.</div>';return}
+  $('favs').innerHTML='<div class="cards">'+favs.filter(id=>BY[id]&&!BY[id].src).map(id=>{
+    const a=BY[id],p=pressure(id,DATA.today);let pk={j:DATA.today,s:p.score};
+    for(let j=DATA.today;j<Math.min(DATA.n,DATA.today+8);j++){const q=pressure(id,j).score;if(q>pk.s)pk={j,s:q}}
+    const th=al[id]||0;let fire=null;if(th)for(let j=DATA.today;j<Math.min(DATA.n,DATA.today+8);j++)if(pressure(id,j).score>=th){fire=j;break}
+    return `<div class="card"><h3>${esc(a.n)}, ${a.st}</h3><div class="big" style="color:${p.source?'var(--lock)':COL[p.st]}">${p.source?Math.round(p.wsi):p.score}</div><div>${p.source?'Severity index (staging area)':p.st+' today'}</div><div class="small muted">Best day this week: ${rel(pk.j)} (${pk.s})</div><div class="small">${th?(fire!==null?`<b style="color:var(--blaze)">Alert ${th}+ fires ${rel(fire)}</b>`:`Alert at ${th}: not expected this week`):'No alert set'}</div><button class="btn" data-open="${id}">Open on map</button></div>`}).join('')+'</div>';
+}
+
+/* ---------- reports ---------- */
+const areaOpts=HUNT.map(a=>`<option value="${a.id}">${esc(a.n)}, ${a.st}</option>`).join('');
+function drawReports(){
+  const R=store.get('gp_fly_reports',[]),f=$('rFilter').value;
+  const L=R.filter(r=>!f||r.area===f).sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts);
+  $('rT').innerHTML=L.length?L.map(r=>{let pr='';const i=Math.round((parseD(r.date)-parseD(DATA.start))/864e5);if(i>=0&&i<DATA.n&&BY[r.area]){const q=pressure(r.area,i);pr=q.source?'Severity '+Math.round(q.wsi):q.score+' · '+q.st}
+    return `<tr><td>${esc(r.date)}</td><td>${esc(BY[r.area]?.n||r.area)}</td><td>${esc(r.sp)}</td><td>${esc(r.seen)}</td><td>${esc(r.bag)}</td><td>${esc(r.move)}</td><td>${esc(pr)}</td><td>${esc(r.note)}</td><td><button class="del" data-del="${r.ts}">Delete</button></td></tr>`}).join(''):'<tr><td colspan="9" class="muted">No reports yet.</td></tr>';
+}
+
+/* ---------- views ---------- */
+const VIEWS=['map','areas','reports','how'];
+function route(){const h=location.hash.slice(1);
+  if(h.startsWith('area-')){const id=h.slice(5).replace(/-/g,'_');if(BY[id]&&!BY[id].src&&window.__pick&&id!==sel)window.__pick(id,true)}
+  const v=VIEWS.includes(h)?h:'map';
+  VIEWS.forEach(x=>$('v-'+x).hidden=x!==v);document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));
+  if(v==='areas')drawFavs();if(v==='reports')drawReports();}
+
+/* ---------- boot ---------- */
+async function load(){
+  const own=/(^|\.)(big)?gameplanner\.com$|(^|\.)elk-planner\.pages\.dev$/.test(location.hostname)||/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  try{const r=await fetch('/api/flyway',{cache:'no-store'});if(r.ok){const j=await r.json();if(j&&j.areas&&j.start){j.live=true;const t=new Date();t.setHours(0,0,0,0);j.today=clamp(Math.round((t-parseD(j.start))/864e5),0,j.n-1);return j}}}catch(e){}
+  return own?null:sampleData();
+}
+function setup(){
+  $('spSeg').innerHTML=Object.entries(SP).map(([k,v])=>`<button data-sp="${k}" class="${k===sp?'on':''}">${v.n}</button>`).join('');
+  $('areaSel').innerHTML=HUNT.map(a=>`<option value="${a.id}">${esc(a.n)}, ${a.st}</option>`).join('');
+  $('rArea').innerHTML=areaOpts;$('rFilter').innerHTML='<option value="">All areas</option>'+areaOpts;
+  $('rDate').value=localISO(new Date());$('rArea').value=sel;
+  $('daySl').max=DATA.n-1;day=DATA.today;
+  const g=new Date(DATA.generated);
+  srcLine();
+
+  $('spSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;sp=b.dataset.sp;document.querySelectorAll('#spSeg button').forEach(x=>x.classList.toggle('on',x===b));render()};
+  $('daySl').oninput=e=>{day=+e.target.value;drawDay();drawMap();drawPanel()};
+  let timer=null;$('play').onclick=()=>{if(timer){clearInterval(timer);timer=null;$('play').textContent='▶';return}
+    $('play').textContent='❚❚';day=Math.max(0,DATA.today-5);timer=setInterval(()=>{day++;if(day>=DATA.n){clearInterval(timer);timer=null;$('play').textContent='▶';day=DATA.today}drawDay();drawMap();drawPanel()},650)};
+  const pick=(id,keepHash)=>{if(!BY[id])return;sel=id;store.set('gp_fly_sel',id);drawMap();drawPanel();drawHero();
+    if(!keepHash)try{history.replaceState(null,'','#area-'+id.replace(/_/g,'-'))}catch(e){}};
+  window.__pick=pick;
+  $('home').innerHTML=HUNT.map(a=>`<option value="${a.id}">${esc(a.n)}</option>`).join('');$('home').value=store.get('gp_fly_home','wa_basin');
+  $('stF').value=store.get('gp_fly_st','');$('stF').onchange=e=>{store.set('gp_fly_st',e.target.value);drawRank()};
+  $('rankMore').onclick=()=>{const b=$('rankMore');b.dataset.all=b.dataset.all==='1'?'0':'1';drawRank()};
+  $('home').onchange=e=>{store.set('gp_fly_home',e.target.value);drawRank()};
+  $('rank').onclick=e=>{const b=e.target.closest('[data-id]');if(b){pick(b.dataset.id);$('panel').scrollIntoView({behavior:'smooth',block:'start'})}};
+  $('best').onclick=e=>{const b=e.target.closest('[data-d]');if(b){day=+b.dataset.d;drawDay();drawMap();drawPanel()}};
+  $('peek').onclick=e=>{if(e.target.closest('#peekGo'))$('panel').scrollIntoView({behavior:'smooth',block:'start'})};
+  const msg=t=>{$('toolMsg').textContent=t;setTimeout(()=>{if($('toolMsg').textContent===t)$('toolMsg').textContent=''},4000)};
+  $('near').onclick=()=>{if(!navigator.geolocation){msg('Location isn\'t available in this browser.');return}msg('Finding you…');
+    navigator.geolocation.getCurrentPosition(pos=>{const me={lat:pos.coords.latitude,lon:pos.coords.longitude};
+      const n=HUNT.slice().sort((x,y)=>km(me,x)-km(me,y))[0];pick(n.id);msg('Closest area: '+Math.round(km(me,n)*.621)+' mi away.')},
+      ()=>msg('Location was blocked. Pick an area from the list.'),{timeout:8000})};
+  $('share').onclick=async()=>{try{await navigator.clipboard.writeText(location.href.split('#')[0]+'#area-'+sel.replace(/_/g,'-'));msg('Link copied.')}catch(e){msg('Copy was blocked by the browser.')}};
+  $('svg').addEventListener('click',e=>{const g=e.target.closest('.dot');if(g)pick(g.dataset.id)});
+  $('svg').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const g=e.target.closest('.dot');if(g){e.preventDefault();pick(g.dataset.id)}}});
+  $('areaSel').onchange=e=>pick(e.target.value);
+  $('strip').onclick=e=>{const b=e.target.closest('button');if(b){day=+b.dataset.d;drawDay();drawMap();drawPanel()}};
+  $('star').onclick=()=>{let f=store.get('gp_fly_fav',[]);f=f.includes(sel)?f.filter(x=>x!==sel):[...f,sel];store.set('gp_fly_fav',f);drawPanel()};
+  $('alertSel').onchange=e=>{const a=store.get('gp_fly_alert',{});a[sel]=+e.target.value;store.set('gp_fly_alert',a);let f=store.get('gp_fly_fav',[]);if(+e.target.value&&!f.includes(sel)){f.push(sel);store.set('gp_fly_fav',f)}drawPanel()};
+  $('favs').onclick=e=>{const b=e.target.closest('[data-open]');if(b){pick(b.dataset.open);location.hash='map'}};
+  $('repForm').addEventListener('submit',e=>{e.preventDefault();const R=store.get('gp_fly_reports',[]);
+    R.push({ts:Date.now(),date:$('rDate').value,area:$('rArea').value,sp:$('rSp').value,seen:$('rSeen').value,bag:$('rBag').value,move:$('rMove').value,note:$('rNote').value.trim()});
+    store.set('gp_fly_reports',R);$('rSeen').value='';$('rBag').value='';$('rNote').value='';$('rMsg').textContent='Saved.';drawReports()});
+  $('rFilter').onchange=drawReports;
+  $('rT').onclick=e=>{const b=e.target.closest('[data-del]');if(!b)return;if(b.dataset.c){store.set('gp_fly_reports',store.get('gp_fly_reports',[]).filter(r=>String(r.ts)!==b.dataset.del));drawReports()}else{b.dataset.c=1;b.textContent='Tap again to delete'}};
+  $('rCopy').onclick=async()=>{const R=store.get('gp_fly_reports',[]);const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+    const csv=['date,area,birds,seen,taken,movement,notes',...R.map(r=>[r.date,BY[r.area]?.n||r.area,r.sp,r.seen,r.bag,r.move,r.note].map(q).join(','))].join('\n');
+    try{await navigator.clipboard.writeText(csv);$('rMsg').textContent='Copied '+R.length+' reports.'}catch(e){$('rMsg').textContent='Copy was blocked by the browser.'}};
+  addEventListener('hashchange',route);
+}
+function srcLine(){const g=new Date(DATA.generated),m=Math.round((Date.now()-g)/6e4);
+  $('srcNote').innerHTML=DATA.live?(m>180?'<b>Weather is out of date.</b> ':'')+'Live weather from Open-Meteo · updated '+(m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' hr ago')+' · checks for new data every 5 minutes'
+  :'<b>Sample weather:</b> a made-up mild-winter scenario with an arctic front reaching Alberta in two days. Not today\'s real forecast. Live data switches on when this runs on Big Game Planner.'}
+function poll(){if(!DATA.live)return;
+  setInterval(async()=>{const d=await load();if(!d||!d.live||d.generated===DATA.generated)return;const off=day-DATA.today;DATA=d;day=clamp(DATA.today+off,0,DATA.n-1);$('daySl').max=DATA.n-1;srcLine();render()},5*60e3);
+  setInterval(srcLine,60e3)}
+load().then(d=>{
+  if(!d){$('srcNote').innerHTML='<b>Live weather is down right now.</b> No forecast is shown rather than an old or made-up one. Try again in a few minutes.';
+    $('finding').textContent='Weather data is temporarily unavailable';document.querySelectorAll('#v-map .grid,#v-map .up,#v-map .ctrl').forEach(e=>e.hidden=true);return}
+  DATA=d;const h=location.hash.slice(1);if(h.startsWith('area-')&&BY[h.slice(5).replace(/-/g,'_')])sel=h.slice(5).replace(/-/g,'_');
+  if(!BY[sel]||BY[sel].src)sel='wa_basin';setup();render();route();poll()});
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#repForm input,#repForm textarea,#repForm select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+<script src="/nav.js?v=202612161740"></script>
+<script src="/account.js?v=202612161740"></script>
+</body>
+</html>
