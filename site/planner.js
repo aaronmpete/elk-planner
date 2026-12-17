@@ -2319,7 +2319,13 @@ function start(S) {
     const mapBox2 = el('div', { class: 'ep-map' });
     const tableBody = el('tbody');
     const cols = [
-      { f: 'num', t: 'Hunt', l: 1, v: (r) => el('span', { class: 'nowrap' }, starBtn(huntItem(r.h), true), r.h.url ? el('a', { href: r.h.url, target: '_blank', rel: 'noopener', text: r.num }) : r.num) },
+      { f: 'num', t: 'Hunt', l: 1, v: (r) => {
+        // the unit(s) right by the hunt number, so it reads at a glance on a phone (e.g. "1205 · GMU 204")
+        const us = r.h.units || [], uw = us.length > 1 ? cap(Us) : cap(U);
+        const ut = us.length ? uw + ' ' + (us.length > 3 ? us.slice(0, 3).join(', ') + ' +' + (us.length - 3) : us.join(', ')) : '';
+        return el('div', {}, el('span', { class: 'nowrap' }, starBtn(huntItem(r.h), true), r.h.url ? el('a', { href: r.h.url, target: '_blank', rel: 'noopener', text: r.num }) : r.num),
+          ut ? el('div', { class: 'ep-sub ep-hunit', text: ut }) : null);
+      } },
       { f: 'fit', t: 'Match', v: (r) => r.fit == null ? '—' : el('b', { title: 'How this hunt ranks on what you picked (' + dOn().map((x) => x.t.toLowerCase()).join(', ') + '), among the hunts shown: 100 is the best.', text: Math.round(r.fit * 100) + '/100' }) },
       { f: 'name', t: 'Name', l: 1, v: (r) => el('span', {}, el('b', { text: r.name }), r.h.category ? el('div', { class: 'ep-sub', text: r.h.category }) : null) },
       { f: 'pub', t: 'Public land', v: (r) => r.pub == null ? '—' : pct(r.pub) },
