@@ -294,7 +294,7 @@ form.rep .full{grid-column:1/-1}
   <h3>Coverage</h3>
   <p>Forecasts are for hunting areas in Washington, Oregon, Idaho and Montana, the same states as Game Planner's big game tools. The model also reads weather in Alberta, Saskatchewan and British Columbia, because that's where the cold air and the birds come from. Those show as diamonds on the map.</p>
   <h3>Data</h3>
-  <p>Daily temperature, snow depth and wind come from the Open-Meteo weather service, for the last 14 days and the next 9, pulled every hour on the live site (about as often as the weather models themselves update), with open pages checking for new data every 5 minutes. It's a model, not a bird count: check it against your own field reports, and against eBird and state survey counts as those get added.</p>
+  <p>Forecasts blend up to seven weather models (NOAA's calibrated National Blend counts double, plus GFS, ECMWF, Canada's GEM and 2.5 km HRDPS, Germany's ICON and the UK Met Office) through Open-Meteo, then mix in the National Weather Service's official forecast for the next 7 days. Past days use real thermometer readings from the nearest weather station where there is one. Stream gauges, Weather Service alerts and eBird sightings come in separately. Everything is pulled every hour on the live site (about as often as the weather models themselves update), with open pages checking for new data every 5 minutes. Each model's numbers are stored separately, so over the season we can score which one is most accurate for each area. It's a model, not a bird count: check it against your own field reports, and against eBird and state survey counts as those get added.</p>
   <h3>Sources</h3>
   <ul class="small">
     <li><a href="https://bioone.org/journals/Journal-of-Wildlife-Management/volume-74/issue-1/2008-524/Weather-Related-Indices-of-AutumnWinter-Dabbling-Duck-Abundance-in-Middle/10.2193/2008-524.full">Schummer et al. 2010, Weather-related indices of autumn–winter dabbling duck abundance</a></li>
@@ -551,7 +551,8 @@ function drawPanel(){
   const lohi=r.tmin&&r.tmax?Math.round(r.tmin[i])+'° / '+Math.round(r.tmax[i])+'°':Math.round(r.t[i])+'°';
   const pt=r.pr&&i>0?r.pr[i]-r.pr[i-1]:0;
   $('facts').innerHTML=[[lohi,r.tmin?'Low / high':'Mean temp'],[r.sn[i].toFixed(1)+'″','Snow depth'],[fr,'Days frozen'],[dir+' '+r.ws[i],'Wind mph'+(r.pr?(pt<=-4?' · pressure falling':pt>=4?' · pressure rising':''):'')]].map(([b,t])=>`<div><b>${b}</b><span>${t}</span></div>`).join('');
-  const sdv=r.sd?.[i];$('conf').textContent=i<DATA.today?'Observed weather.':sdv==null?'':sdv<=2?'Forecast models agree (within ±'+Math.max(1,Math.round(sdv))+'°).':sdv<=5?'Models differ by about ±'+Math.round(sdv)+'°: fairly confident.':'Models disagree by ±'+Math.round(sdv)+'°: low confidence this far out.';
+  const nmod=r.nm?.[i],srcs=(nmod?nmod+' forecast models':'Forecast models')+(r.nws&&i<=DATA.today+7?' + NWS official forecast':'');
+  const sdv=r.sd?.[i];$('conf').textContent=i<DATA.today?(r.obs?.[i]&&r.station?'Measured at '+r.station.n+' ('+r.station.id+').':'Modeled past weather (no station reading).'):srcs+'. '+(sdv==null?'':sdv<=2?'Forecast models agree (within ±'+Math.max(1,Math.round(sdv))+'°).':sdv<=5?'Models differ by about ±'+Math.round(sdv)+'°: fairly confident.':'Models disagree by ±'+Math.round(sdv)+'°: low confidence this far out.');
   const AL=DATA.feeds?.alerts?.areas?.[sel]||[];$('alerts').innerHTML=AL.slice(0,3).map(x=>`<div class="alert"><b>${esc(x.ev)}</b>${x.end?' until '+esc(new Date(x.end).toLocaleString([], {weekday:'short',hour:'numeric'})):''}</div>`).join('');
   const BD=DATA.feeds?.birds?.areas?.[sel];
   $('birds').innerHTML=BD?`<div class="bird"><div><b>${BD.dabblers.toLocaleString()}</b><span>Dabblers</span></div><div><b>${BD.geese.toLocaleString()}</b><span>Geese and swans</span></div><div><b>${BD.divers.toLocaleString()}</b><span>Divers</span></div></div><ul class="splist">${BD.species.slice(0,6).map(x=>`<li>${esc(x.n)}${x.c?': '+x.c.toLocaleString():''}${x.loc?' <span class="muted">· '+esc(x.loc)+'</span>':''}</li>`).join('')}</ul><p class="small muted">Latest count of each species within about 30 miles, past 7 days. Source: eBird.</p>`
@@ -627,10 +628,19 @@ function route(){const h=location.hash.slice(1);
 
 /* ---------- boot ---------- */
 let WETDATA=null;
+// NWS on top of the model blend: real station readings replace modeled past days; the official forecast is
+// blended into the next 7 days (40% NWS, 60% models).
+function mergeNws(j){const N=j.feeds?.nws?.areas;if(!N)return;
+  for(const [id,nw] of Object.entries(N)){const r=j.areas[id];if(!r)continue;r.obs=[];
+    for(let i=0;i<j.n;i++){const d=parseD(j.start);d.setDate(d.getDate()+i);const k=localISO(d);
+      const o=nw.obs?.[k],f=nw.fc?.[k];
+      if(i<j.today&&o){r.t[i]=o.mean;if(r.tmin)r.tmin[i]=o.lo;if(r.tmax)r.tmax[i]=o.hi;r.obs[i]=1}
+      else if(i>=j.today&&i<=j.today+7&&f&&f.lo!=null&&f.hi!=null){const nm=(f.lo+f.hi)/2;r.t[i]=+(.6*r.t[i]+.4*nm).toFixed(1);if(r.tmin)r.tmin[i]=+(.6*r.tmin[i]+.4*f.lo).toFixed(1);if(r.tmax)r.tmax[i]=+(.6*r.tmax[i]+.4*f.hi).toFixed(1);r.nws=1}}
+    r.station=nw.station}}
 async function loadWet(){try{const r=await fetch('/data/flyway-water.json',{cache:'no-store'});if(r.ok)WETDATA=await r.json()}catch(e){}}
 async function load(){
   const own=/(^|\.)(big)?gameplanner\.com$|(^|\.)elk-planner\.pages\.dev$/.test(location.hostname)||/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-  try{const r=await fetch('/api/flyway',{cache:'no-store'});if(r.ok){const j=await r.json();if(j&&j.areas&&j.start){j.live=true;const t=new Date();t.setHours(0,0,0,0);j.today=clamp(Math.round((t-parseD(j.start))/864e5),0,j.n-1);return j}}}catch(e){}
+  try{const r=await fetch('/api/flyway',{cache:'no-store'});if(r.ok){const j=await r.json();if(j&&j.areas&&j.start){j.live=true;mergeNws(j);const t=new Date();t.setHours(0,0,0,0);j.today=clamp(Math.round((t-parseD(j.start))/864e5),0,j.n-1);return j}}}catch(e){}
   return own?null:sampleData();
 }
 function setup(){

@@ -308,7 +308,8 @@ matrix the model gets fitted against once a season of data and field reports has
 
 | source | what | how often | file |
 | --- | --- | --- | --- |
-| Open-Meteo, three models (GFS, ECMWF, Canada GEM) | mean, low, high, model spread, snow depth, wind, pressure; 14 days back, 10 ahead | hourly | `functions/api/_flyway.js` `weather` |
+| Open-Meteo, seven models (NOAA Blend x2, GFS, ECMWF, Canada GEM and HRDPS, DWD ICON, UK Met Office), each pulled separately | weighted mean, low, high, model spread, snow depth, wind, pressure; every model's temps also stored on their own for scoring | hourly | `functions/api/_flyway.js` `weather` |
+| National Weather Service | official forecaster-edited lows and highs (blended 40% into the next 7 days); real station readings for the past 14 days (replace modeled past days) | hourly | `nws` |
 | USGS Water Data API (`api.waterdata.usgs.gov`) | latest water temperature, flow and gage height at active stream gauges within 60 km | hourly | `water` |
 | National Weather Service | active alerts (cold, storms, wind chill) per area | hourly | `alerts` |
 | eBird | latest count of each duck, goose and swan species within 50 km, past 7 days | every 3 hours | `birds` (needs `EBIRD_KEY`) |
@@ -322,7 +323,7 @@ onX aren't scraped (their terms forbid it).
 | --- | --- |
 | `functions/api/flyway.js` | `GET /api/flyway`: latest weather snapshot plus the newest water, alert and bird feeds |
 | `functions/api/cron/flyway.js` | `POST /api/cron/flyway?parts=weather,water,alerts` (or `birds`) with `X-Cron-Secret` |
-| `.github/workflows/flyway.yml` | hourly weather, water and alerts; birds every 3 hours |
+| `.github/workflows/flyway.yml` | hourly weather, NWS, water and alerts as separate requests; birds every 3 hours |
 | `.github/workflows/flyway-water.yml` | monthly springs and lakes rebuild, committed to `site/data/` |
 | `db/schema.sql` | `flyway_snapshots` (weather by day), `flyway_obs` (the matrix), `flyway_feeds` (latest per feed) |
 

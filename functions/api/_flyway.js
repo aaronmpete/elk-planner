@@ -5,8 +5,12 @@
 // alert readings for each area. Each source runs on its own and fails on its own: one feed being down never
 // blanks the others.
 //
-//   part=weather  Open-Meteo, three forecast models (GFS, ECMWF, Canada GEM): mean, spread, highs, lows,
-//                 pressure, wind, snow depth. Hourly.
+//   part=weather  Open-Meteo: up to seven forecast models (NOAA Blend, GFS, ECMWF, Canada GEM and HRDPS, German
+//                 ICON, UK Met Office), each pulled separately so one bad model never blocks the rest.
+//                 Weighted mean (the calibrated NOAA Blend counts double), spread, highs, lows, pressure, wind,
+//                 snow depth. Hourly.
+//   part=nws      National Weather Service: the official forecast (forecaster-edited 2.5 km grid) and real
+//                 thermometer readings from the nearest station for the past 14 days. Hourly.
 //   part=water    USGS Water Data API (api.waterdata.usgs.gov): latest water temperature and flow at every
 //                 active stream gauge near each area. Hourly.
 //   part=alerts   National Weather Service active alerts for each area. Hourly.
@@ -73,61 +77,151 @@ async function putObs(env, rows) {
   }
 }
 
-/* ---------------- weather: Open-Meteo, three models ---------------- */
-const MODELS = ['gfs_seamless', 'ecmwf_ifs025', 'gem_seamless'];
+/* ---------------- weather: Open-Meteo, several models ---------------- */
+// id: Open-Meteo model name; w: weight in the blend. NBM is NOAA's calibrated blend, so it counts double.
+// US-only and short-range models return nothing outside their area or range; the blend uses whatever came back.
+export const MODELS = [
+  { id: 'ncep_nbm_conus', n: 'NOAA Blend (NBM)', w: 2 },
+  { id: 'gfs_seamless', n: 'NOAA GFS', w: 1 },
+  { id: 'ecmwf_ifs025', n: 'ECMWF', w: 1.5 },
+  { id: 'gem_seamless', n: 'Canada GEM', w: 1 },
+  { id: 'gem_hrdps_continental', n: 'Canada HRDPS 2.5 km', w: 1 },
+  { id: 'icon_seamless', n: 'DWD ICON', w: 1 },
+  { id: 'ukmo_seamless', n: 'UK Met Office', w: 1 },
+];
 const omBase = (env) => (env.OPEN_METEO_KEY ? 'https://customer-api.open-meteo.com/v1/forecast' : 'https://api.open-meteo.com/v1/forecast');
+const DAILY = ['temperature_2m_mean', 'temperature_2m_min', 'temperature_2m_max', 'wind_direction_10m_dominant', 'wind_speed_10m_max', 'pressure_msl_mean'];
+
+async function oneModel(env, model, batch) {
+  const q = new URLSearchParams({
+    latitude: batch.map((a) => a.lat).join(','), longitude: batch.map((a) => a.lon).join(','),
+    daily: DAILY.join(','), hourly: 'snow_depth', models: model,
+    temperature_unit: 'fahrenheit', wind_speed_unit: 'mph', timezone: 'America/Los_Angeles',
+    past_days: String(PAST_DAYS), forecast_days: String(FORECAST_DAYS),
+  });
+  if (env.OPEN_METEO_KEY) q.set('apikey', env.OPEN_METEO_KEY);
+  const r = await getJSON(`${omBase(env)}?${q}`, {}, 1);
+  return Array.isArray(r) ? r : [r];
+}
 
 async function weather(env) {
-  const areas = {}, rows = [];
+  const areas = {}, rows = [], used = new Set();
   let days = null;
-  for (let i = 0; i < AREAS.length; i += 7) { // smaller batches: three models per location
-    const batch = AREAS.slice(i, i + 7);
-    const q = new URLSearchParams({
-      latitude: batch.map((a) => a.lat).join(','), longitude: batch.map((a) => a.lon).join(','),
-      daily: 'temperature_2m_mean,temperature_2m_min,temperature_2m_max,wind_direction_10m_dominant,wind_speed_10m_max,pressure_msl_mean,snowfall_sum',
-      hourly: 'snow_depth', models: MODELS.join(','),
-      temperature_unit: 'fahrenheit', wind_speed_unit: 'mph', precipitation_unit: 'inch', timezone: 'America/Los_Angeles',
-      past_days: String(PAST_DAYS), forecast_days: String(FORECAST_DAYS),
-    });
-    if (env.OPEN_METEO_KEY) q.set('apikey', env.OPEN_METEO_KEY);
-    let res = await getJSON(`${omBase(env)}?${q}`);
-    res = Array.isArray(res) ? res : [res];
-    res.forEach((r, k) => {
-      const a = batch[k], d = r.daily, T = d.time;
-      days = days || T;
-      const pick = (v, i2) => MODELS.map((m) => d[`${v}_${m}`]?.[i2] ?? (MODELS.length === 1 ? d[v]?.[i2] : null)).filter((x) => x != null);
-      const mean = (xs) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : null);
-      const fill = (arr, fb) => { let p = fb; return arr.map((v) => (v == null ? p : (p = v))); };
-      const snowDay = {};
-      const hk = Object.keys(r.hourly || {}).filter((k2) => k2.startsWith('snow_depth'));
-      (r.hourly?.time || []).forEach((t, i2) => {
-        const vals = hk.map((k2) => r.hourly[k2][i2]).filter((x) => x != null);
-        if (vals.length) snowDay[t.slice(0, 10)] = Math.max(snowDay[t.slice(0, 10)] ?? 0, mean(vals));
+  const mean = (xs) => { const s2 = xs.reduce((a, x) => a + x.w, 0); return s2 ? xs.reduce((a, x) => a + x.v * x.w, 0) / s2 : null; };
+  for (let i = 0; i < AREAS.length; i += 11) {
+    const batch = AREAS.slice(i, i + 11);
+    const per = batch.map(() => ({})); // per area: metric -> day index -> [{v, w}]
+    const snow = batch.map(() => ({}));
+    const byModel = batch.map(() => ({})); // area -> model -> daily mean temps, to score each model later
+    for (const m of MODELS) {
+      let res;
+      try { res = await oneModel(env, m.id, batch); } catch (e) { continue; } // that model is down or unknown
+      res.forEach((r, k) => {
+        if (!r?.daily?.time) return;
+        days = days || r.daily.time;
+        let got = false;
+        for (const v of DAILY) (r.daily[v] || []).forEach((x, j) => { if (x != null) { ((per[k][v] ||= [])[j] ||= []).push({ v: x, w: m.w }); got = true; } });
+        if (got) used.add(m.n);
+        if (r.daily.temperature_2m_mean) byModel[k][m.id] = r.daily.temperature_2m_mean;
+        (r.hourly?.time || []).forEach((t, j) => { const x = r.hourly.snow_depth?.[j]; if (x != null) { const d = t.slice(0, 10); ((snow[k][d] ||= [])).push({ v: x, w: m.w }); } });
       });
-      const t = fill(T.map((_, j) => mean(pick('temperature_2m_mean', j))), 32);
-      const sd = T.map((_, j) => { const xs = pick('temperature_2m_mean', j); if (xs.length < 2) return null; const m = mean(xs); return Math.sqrt(mean(xs.map((x) => (x - m) ** 2))); });
-      const tmin = fill(T.map((_, j) => mean(pick('temperature_2m_min', j))), 25);
-      const tmax = fill(T.map((_, j) => mean(pick('temperature_2m_max', j))), 40);
-      const wd = fill(T.map((_, j) => pick('wind_direction_10m_dominant', j)[0] ?? null), 180);
-      const ws = fill(T.map((_, j) => mean(pick('wind_speed_10m_max', j))), 0);
-      const pr = fill(T.map((_, j) => mean(pick('pressure_msl_mean', j))), 1015);
-      const sn = T.map((day) => +((snowDay[day] ?? 0) * 39.37).toFixed(1));
-      areas[a.id] = {
-        t: t.map((v) => +v.toFixed(1)), tmin: tmin.map((v) => +v.toFixed(1)), tmax: tmax.map((v) => +v.toFixed(1)),
-        sd: sd.map((v) => (v == null ? null : +v.toFixed(1))), sn, wd: wd.map(Math.round), ws: ws.map(Math.round), pr: pr.map((v) => +v.toFixed(1)),
+    }
+    if (!days) continue;
+    batch.forEach((a, k) => {
+      const P = per[k], fill = (arr, fb) => { let p = fb; return arr.map((v) => (v == null ? p : (p = v))); };
+      const series = (v, fb) => fill(days.map((_, j) => (P[v]?.[j]?.length ? mean(P[v][j]) : null)), fb);
+      const sd = days.map((_, j) => { const xs = P.temperature_2m_mean?.[j] || []; if (xs.length < 2) return null; const m2 = mean(xs); return Math.sqrt(mean(xs.map((x) => ({ v: (x.v - m2) ** 2, w: x.w })))); });
+      const nm = days.map((_, j) => P.temperature_2m_mean?.[j]?.length || 0);
+      const sn = days.map((d) => { const xs = snow[k][d]; return xs?.length ? +(Math.max(...xs.map((x) => x.v)) > 0 ? mean(xs) * 39.37 : 0).toFixed(1) : 0; });
+      const A = {
+        t: series('temperature_2m_mean', 32).map((v) => +v.toFixed(1)), tmin: series('temperature_2m_min', 25).map((v) => +v.toFixed(1)),
+        tmax: series('temperature_2m_max', 40).map((v) => +v.toFixed(1)), sd: sd.map((v) => (v == null ? null : +v.toFixed(1))), nm, sn,
+        wd: series('wind_direction_10m_dominant', 180).map(Math.round), ws: series('wind_speed_10m_max', 0).map(Math.round), pr: series('pressure_msl_mean', 1015).map((v) => +v.toFixed(1)),
       };
-      T.forEach((day, j) => {
-        for (const [metric, arr] of [['t_mean_f', areas[a.id].t], ['t_min_f', areas[a.id].tmin], ['t_max_f', areas[a.id].tmax], ['t_spread_f', areas[a.id].sd], ['snow_in', sn], ['wind_dir', areas[a.id].wd], ['wind_mph', areas[a.id].ws], ['pressure_hpa', areas[a.id].pr]]) {
-          rows.push({ area: a.id, day, source: j < PAST_DAYS ? 'openmeteo_obs' : 'openmeteo_fc', metric, value: arr[j] });
-        }
+      areas[a.id] = A;
+      for (const [mid, arr] of Object.entries(byModel[k])) arr.forEach((v, j) => { if (v != null) rows.push({ area: a.id, day: days[j], source: 'om:' + mid, metric: j < PAST_DAYS ? 't_mean_f_past' : 't_mean_f_fc' + (j - PAST_DAYS), value: v }); });
+      days.forEach((day, j) => {
+        const src = j < PAST_DAYS ? 'openmeteo_obs' : 'openmeteo_fc';
+        for (const [metric, arr] of [['t_mean_f', A.t], ['t_min_f', A.tmin], ['t_max_f', A.tmax], ['t_spread_f', A.sd], ['models_n', nm], ['snow_in', sn], ['wind_dir', A.wd], ['wind_mph', A.ws], ['pressure_hpa', A.pr]]) rows.push({ area: a.id, day, source: src, metric, value: arr[j] });
       });
     });
   }
-  const payload = { start: days[0], today: PAST_DAYS, n: days.length, generated: new Date().toISOString(), source: 'Open-Meteo (GFS, ECMWF, GEM)', areas };
+  if (!days) throw new Error('no weather model answered');
+  const payload = { start: days[0], today: PAST_DAYS, n: days.length, generated: new Date().toISOString(), source: 'Open-Meteo', models: [...used], areas };
   await env.DB.prepare('INSERT INTO flyway_snapshots (day, json, generated) VALUES (?, ?, ?) ON CONFLICT(day) DO UPDATE SET json = excluded.json, generated = excluded.generated')
     .bind(days[PAST_DAYS], JSON.stringify(payload), now()).run();
   await putObs(env, rows);
-  return { areas: Object.keys(areas).length, cells: rows.length };
+  return { models: [...used], areas: Object.keys(areas).length, cells: rows.length };
+}
+
+/* ---------------- NWS: official forecast and station readings ---------------- */
+const NWS = 'https://api.weather.gov';
+const geo = { Accept: 'application/geo+json' };
+
+// ISO 8601 "2026-12-17T14:00:00+00:00/PT13H" -> [start ms, end ms]
+function span(validTime) {
+  const [t, d] = validTime.split('/'), s0 = Date.parse(t);
+  const m = /P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?/.exec(d || '') || [];
+  return [s0, s0 + ((+m[1] || 0) * 24 + (+m[2] || 0)) * 36e5 + (+m[3] || 0) * 6e4];
+}
+const cToF = (c) => c * 9 / 5 + 32;
+
+async function nwsMeta(env) {
+  const row = await env.DB.prepare("SELECT json, updated FROM flyway_feeds WHERE feed = 'nws_meta'").first();
+  if (row && now() - row.updated < 7 * 864e5) return JSON.parse(row.json);
+  const meta = {};
+  for (const a of HUNT) {
+    try {
+      const p = (await getJSON(`${NWS}/points/${a.lat},${a.lon}`, geo)).properties;
+      let station = null;
+      try { const st = await getJSON(p.observationStations, geo); const f = st.features?.[0]; if (f) station = { id: f.properties.stationIdentifier, n: f.properties.name }; } catch (e) { /* no station */ }
+      meta[a.id] = { grid: p.forecastGridData, station };
+    } catch (e) { /* try next week */ }
+  }
+  await env.DB.prepare('INSERT INTO flyway_feeds (feed, json, updated) VALUES (?, ?, ?) ON CONFLICT(feed) DO UPDATE SET json = excluded.json, updated = excluded.updated').bind('nws_meta', JSON.stringify(meta), now()).run();
+  return meta;
+}
+
+const ymdLA = (ms) => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
+
+async function nws(env) {
+  const meta = await nwsMeta(env), byArea = {}, rows = [];
+  for (const a of HUNT) {
+    const m = meta[a.id];
+    if (!m) continue;
+    const out = { station: m.station, fc: {}, obs: {} };
+    // official forecast: daily low and high from the gridded max/min temperature
+    try {
+      const g = (await getJSON(m.grid, geo)).properties;
+      for (const [key, field] of [['maxTemperature', 'hi'], ['minTemperature', 'lo']]) {
+        for (const v of g[key]?.values || []) {
+          if (v.value == null) continue;
+          const [s0, s1] = span(v.validTime), d = ymdLA(key === 'maxTemperature' ? s0 + (s1 - s0) / 2 : s1 - 36e5);
+          (out.fc[d] ||= {})[field] = +cToF(v.value).toFixed(1);
+        }
+      }
+      for (const [d, v] of Object.entries(out.fc)) for (const [f, x] of Object.entries(v)) rows.push({ area: a.id, day: d, source: 'nws_fc', metric: f === 'hi' ? 't_max_f' : 't_min_f', value: x });
+    } catch (e) { /* forecast unavailable this hour */ }
+    // station readings: daily mean, low, high from hourly observations
+    if (m.station) {
+      try {
+        const start = new Date(now() - PAST_DAYS * 864e5).toISOString();
+        const j = await getJSON(`${NWS}/stations/${m.station.id}/observations?start=${encodeURIComponent(start)}&limit=500`, geo);
+        const by = {};
+        for (const f of j.features || []) { const p = f.properties, c = p?.temperature?.value; if (c == null) continue; (by[ymdLA(Date.parse(p.timestamp))] ||= []).push(cToF(c)); }
+        for (const [d, xs] of Object.entries(by)) {
+          if (xs.length < 12) continue; // need most of the day to trust a daily figure
+          const o = { lo: +Math.min(...xs).toFixed(1), hi: +Math.max(...xs).toFixed(1), mean: +(xs.reduce((s2, x) => s2 + x, 0) / xs.length).toFixed(1), n: xs.length };
+          out.obs[d] = o;
+          rows.push({ area: a.id, day: d, source: 'nws_obs:' + m.station.id, metric: 't_mean_f', value: o.mean }, { area: a.id, day: d, source: 'nws_obs:' + m.station.id, metric: 't_min_f', value: o.lo }, { area: a.id, day: d, source: 'nws_obs:' + m.station.id, metric: 't_max_f', value: o.hi });
+        }
+      } catch (e) { /* station quiet this hour */ }
+    }
+    byArea[a.id] = out;
+  }
+  await putObs(env, rows);
+  await env.DB.prepare('INSERT INTO flyway_feeds (feed, json, updated) VALUES (?, ?, ?) ON CONFLICT(feed) DO UPDATE SET json = excluded.json, updated = excluded.updated').bind('nws', JSON.stringify(byArea), now()).run();
+  return { areas: Object.keys(byArea).length, cells: rows.length };
 }
 
 /* ---------------- water: USGS stream gauges (temperature, flow) ---------------- */
@@ -231,7 +325,7 @@ async function birds(env) {
   return { areas: Object.keys(byArea).length, cells: rows.length };
 }
 
-export const PARTS = { weather, water, alerts, birds };
+export const PARTS = { weather, nws, water, alerts, birds };
 
 // run the requested parts; each one is caught on its own
 export async function refresh(env, parts = ['weather', 'water', 'alerts']) {
