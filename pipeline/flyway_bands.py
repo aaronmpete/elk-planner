@@ -21,6 +21,7 @@ import os
 import re
 import sys
 import time
+import urllib.parse
 import urllib.request
 import zipfile
 from collections import Counter, defaultdict
@@ -55,7 +56,14 @@ def find_item():
 
 def files_of(item_id, depth=0):
     it = get_json(f"{SB}/item/{item_id}", {"format": "json"})
-    out = [(f.get("name"), f.get("downloadUri") or f.get("url"), f.get("size"), f.get("url")) for f in it.get("files", [])]
+    out = []
+    for f in it.get("files", []):
+        n = f.get("name")
+        # big files are only reachable through ScienceBase's public S3 copy; the other links open a web app
+        s3 = f.get("publishedS3Uri") or (f"https://prod-is-usgs-sb-prod-publish.s3.amazonaws.com/{item_id}/{urllib.parse.quote(n)}" if n else None)
+        out.append((n, s3, f.get("size"), f.get("downloadUri") or f.get("url")))
+        if n and n.lower().endswith(".zip") and (f.get("size") or 0) > 1e8 and not out[-1][0].startswith("_"):
+            print("  file keys:", sorted(k for k in f.keys()), flush=True)
     if depth < 2:
         kids = get_json(f"{SB}/items", {"parentId": item_id, "format": "json", "max": 100, "fields": "title"})
         for k in kids.get("items", []):
@@ -154,8 +162,8 @@ def main():
         print("species table:", len(species), "entries", flush=True)
     # data files: prefer ones whose name says waterfowl / ducks / geese; otherwise every big csv/zip
     data = [(n, u, sz, alt) for n, u, sz, alt in files if n and n.lower().endswith((".csv", ".zip")) and not re.search(r"species|age|sex|code|status|type|condition|lookup|readme|shp|block", n, re.I)]
-    # BAND_GROUP: which species groups hold waterfowl, e.g. "01-10" (set after reading the README); empty = all
-    wf = [f for f in data if re.search(r"waterfowl|duck|geese|goose|anatid|gamebird|" + (os.environ.get("BAND_GROUP") or "$^"), f[0], re.I)]
+    # groups 01-10 hold every duck, goose and swan (see the dataset README); BAND_GROUP overrides
+    wf = [f for f in data if re.search(r"waterfowl|duck|geese|goose|anatid|gamebird|" + (os.environ.get("BAND_GROUP") or r"grp_01-10"), f[0], re.I)]
     data = wf or data
     print("using:", [f[0] for f in data], flush=True)
     total = sum(f[2] or 0 for f in data)
@@ -176,7 +184,8 @@ def main():
                     "band": col(h, r"band", r"original_band", r"band_num.*"),
                     "type": col(h, r"event_type", r"record_type", r"type"),
                     "how": col(h, r"how_obtained.*code", r"how_obtained.*", r"how.*"),
-                    "sp": col(h, r"species_id", r"species.*", r"sp.*"),
+                    "sp": col(h, r"species_id", r"species.*id", r"sp.*"),
+                    "spname": col(h, r"species_name", r".*species.*name.*"),
                     "lat": col(h, r"lat_dd", r"lat.*decimal.*", r".*lat.*"),
                     "lon": col(h, r"lon_dd", r"lon.*decimal.*", r".*lon.*"),
                     "month": col(h, r"event_month", r"month", r".*month.*"),
@@ -189,7 +198,7 @@ def main():
             if first:
                 print("sample:", dict(list(r.items())[:20]), flush=True)
                 first = False
-            sp = species.get((r.get(cols["sp"]) or "").strip(), r.get(cols["sp"]) or "")
+            sp = (r.get(cols["spname"]) or "").strip() if cols.get("spname") else species.get((r.get(cols["sp"]) or "").strip(), r.get(cols["sp"]) or "")
             if species and not WATERFOWL.search(sp):
                 continue
             t = (r.get(cols["type"]) or "").strip().upper()
