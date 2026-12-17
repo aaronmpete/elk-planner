@@ -1,0 +1,27 @@
+name: Flyway Forecast springs and lakes
+# Monthly: rebuild site/data/flyway-water.json (springs, seeps and named lakes near each waterfowl area)
+# from the USGS National Hydrography Dataset, and commit it if it changed.
+on:
+  workflow_dispatch: {}
+  schedule:
+    - cron: "23 14 3 * *"
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r pipeline/requirements.txt
+      - run: python pipeline/flyway_water.py
+      - name: Commit changed data
+        run: |
+          if git diff --quiet -- site/data/flyway-water.json && git ls-files --error-unmatch site/data/flyway-water.json >/dev/null 2>&1; then echo "No changes."; exit 0; fi
+          git config user.name "elk-planner bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add site/data/flyway-water.json
+          git commit -m "Refresh Flyway springs and lakes $(date -u +%Y-%m-%d)"
+          git push

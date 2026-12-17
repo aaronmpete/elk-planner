@@ -297,22 +297,38 @@ Free accounts (sign in with Google or an emailed one-time link) keep a hunter's 
 ## Flyway Forecast (waterfowl)
 
 `site/waterfowl/` is a waterfowl migration forecast for Washington, Oregon, Idaho and Montana. It maps a
-weather severity index (after Schummer et al. 2010) and the freeze line, scores migration pressure for each
-hunting area day by day, ranks the best spots, and lets hunters save areas, set alert levels and log field
-reports (saved in the browser for now).
+weather severity index (after Schummer et al. 2010) and the freeze line on a Leaflet topo map, scores migration
+pressure for each hunting area day by day, models when ponds, lakes and reservoirs freeze, ranks the best spots,
+and lets hunters save areas, set alert levels and log field reports (saved in the browser for now).
+
+### Data sources: the matrix
+
+Every reading lands in D1 table `flyway_obs` as one row per (area, day, source, metric). That long table is the
+matrix the model gets fitted against once a season of data and field reports has built up.
+
+| source | what | how often | file |
+| --- | --- | --- | --- |
+| Open-Meteo, three models (GFS, ECMWF, Canada GEM) | mean, low, high, model spread, snow depth, wind, pressure; 14 days back, 10 ahead | hourly | `functions/api/_flyway.js` `weather` |
+| USGS Water Data API (`api.waterdata.usgs.gov`) | latest water temperature, flow and gage height at active stream gauges within 60 km | hourly | `water` |
+| National Weather Service | active alerts (cold, storms, wind chill) per area | hourly | `alerts` |
+| eBird | latest count of each duck, goose and swan species within 50 km, past 7 days | every 3 hours | `birds` (needs `EBIRD_KEY`) |
+| USGS National Hydrography Dataset | springs and seeps (FType 458) and the biggest named lakes and reservoirs within 40 km | monthly | `pipeline/flyway_water.py` -> `site/data/flyway-water.json` |
+| Hunters | field reports | as posted | browser for now |
+
+USGS's old WaterServices API shuts down in Feb 2027, so gauges use the new Water Data API. Ducks Unlimited and
+onX aren't scraped (their terms forbid it).
 
 | piece | what it does |
 | --- | --- |
-| `site/waterfowl/index.html` | the whole page; all severity and pressure math runs in the browser |
-| `functions/api/_flyway.js` | area list and the Open-Meteo weather pull (14 days back, 10 ahead) |
-| `functions/api/flyway.js` | `GET /api/flyway`: latest weather snapshot from D1 |
-| `functions/api/cron/flyway.js` | `POST /api/cron/flyway` with `X-Cron-Secret`: pull fresh weather |
-| `.github/workflows/flyway.yml` | calls the cron endpoint every hour at :17 |
-| `db/schema.sql` | `flyway_snapshots`: one row per day, kept for checking the model later |
+| `functions/api/flyway.js` | `GET /api/flyway`: latest weather snapshot plus the newest water, alert and bird feeds |
+| `functions/api/cron/flyway.js` | `POST /api/cron/flyway?parts=weather,water,alerts` (or `birds`) with `X-Cron-Secret` |
+| `.github/workflows/flyway.yml` | hourly weather, water and alerts; birds every 3 hours |
+| `.github/workflows/flyway-water.yml` | monthly springs and lakes rebuild, committed to `site/data/` |
+| `db/schema.sql` | `flyway_snapshots` (weather by day), `flyway_obs` (the matrix), `flyway_feeds` (latest per feed) |
 
-Turning it on: apply the new table once (`npx wrangler d1 execute bgp-accounts --remote --file db/schema.sql`,
-safe to re-run), then merge. The workflow uses the existing `CRON_SECRET`. To load data right away, run the
-"Flyway Forecast weather" workflow by hand from the Actions tab.
+Secrets in the Pages project: `CRON_SECRET` (already set), `EBIRD_KEY` (free from ebird.org/api/keygen),
+optional `USGS_API_KEY` (higher USGS rate limits), and `OPEN_METEO_KEY` once the site charges money (Open-Meteo's
+free API is for non-commercial use). Each feed runs and fails on its own.
 
 Open water: the page models when each area's still water locks up. Shallow marsh (1-2 ft), lakes (~10 ft) and
 big reservoirs (~40 ft) cool toward the air temperature at a rate set by depth and wind, then grow ice by Stefan's

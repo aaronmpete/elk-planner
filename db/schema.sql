@@ -7,3 +7,8 @@ CREATE TABLE IF NOT EXISTS user_data (user_id TEXT NOT NULL, key TEXT NOT NULL, 
 CREATE TABLE IF NOT EXISTS reminders_sent (user_id TEXT NOT NULL, item TEXT NOT NULL, kind TEXT NOT NULL, sent INTEGER NOT NULL, PRIMARY KEY (user_id, item, kind));
 -- Flyway Forecast: one weather snapshot per day (the hourly pull overwrites today's row)
 CREATE TABLE IF NOT EXISTS flyway_snapshots (day TEXT PRIMARY KEY, json TEXT NOT NULL, generated INTEGER NOT NULL);
+-- Flyway Forecast data matrix: every reading from every source, one row per area, day, source and metric
+CREATE TABLE IF NOT EXISTS flyway_obs (area TEXT NOT NULL, day TEXT NOT NULL, source TEXT NOT NULL, metric TEXT NOT NULL, value REAL, note TEXT, updated INTEGER NOT NULL, PRIMARY KEY (area, day, source, metric));
+CREATE INDEX IF NOT EXISTS flyway_obs_metric ON flyway_obs(metric, day);
+-- latest per-area readings for each live feed (water, alerts, birds), served with /api/flyway
+CREATE TABLE IF NOT EXISTS flyway_feeds (feed TEXT PRIMARY KEY, json TEXT NOT NULL, updated INTEGER NOT NULL);

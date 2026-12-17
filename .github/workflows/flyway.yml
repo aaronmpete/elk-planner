@@ -1,18 +1,22 @@
-name: Flyway Forecast weather
-# Every hour, ask the site to pull fresh weather for the waterfowl forecast (site/waterfowl/).
+name: Flyway Forecast data
+# Hourly: weather (three forecast models), USGS stream gauges and NWS alerts for the waterfowl forecast.
+# Every 3 hours: eBird waterfowl sightings (needs the EBIRD_KEY secret in the Cloudflare Pages project).
 # Weather models publish new runs every 1-6 hours, so pulling more often returns the same numbers.
 # Uses the same CRON_SECRET repository secret as the reminder emails.
 on:
   schedule:
     - cron: "17 * * * *"
+    - cron: "47 */3 * * *"
   workflow_dispatch:
 jobs:
   pull:
     runs-on: ubuntu-latest
     steps:
-      - name: Pull weather
+      - name: Pull data
         env:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          SCHED: ${{ github.event.schedule }}
         run: |
           if [ -z "$CRON_SECRET" ]; then echo "CRON_SECRET isn't set yet; skipping."; exit 0; fi
-          curl -fsS -X POST https://biggameplanner.com/api/cron/flyway -H "X-Cron-Secret: $CRON_SECRET"
+          if [ "$SCHED" = "47 */3 * * *" ]; then PARTS=birds; elif [ -z "$SCHED" ]; then PARTS=weather,water,alerts,birds; else PARTS=weather,water,alerts; fi
+          curl -sS -X POST "https://biggameplanner.com/api/cron/flyway?parts=$PARTS" -H "X-Cron-Secret: $CRON_SECRET" -w "\nHTTP %{http_code}\n"
