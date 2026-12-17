@@ -67,14 +67,20 @@ nav a.on{background:rgba(255,255,255,.12);color:#fff;font-weight:600}
 .day input{flex:1;accent-color:var(--blaze);min-height:44px}
 .day .lab{min-width:9.5em;font-weight:600}
 .play{width:44px;height:44px;border-radius:50%;border:0;background:var(--blaze);color:#1b0b00;font-size:18px;flex:none}
-.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;padding-block:20px}
+.grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px;padding-block:20px}
 @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
 .mapbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;position:relative}
-#lmap{height:min(66vh,640px);background:var(--sea)}
-#lmap .mklab{background:rgba(255,255,255,.92);border:0;box-shadow:0 1px 3px rgba(0,0,0,.25);color:#14201f;font:600 13px Barlow,system-ui,sans-serif;padding:2px 6px}
-#lmap .mklab::before{display:none}#lmap .mklab.sel{background:#14201f;color:#fff;font-size:14px}
+#lmap{height:min(74vh,780px);background:#0b1a1c}
+#map:fullscreen{border-radius:0;display:flex;flex-direction:column}#map:fullscreen #lmap{height:auto;flex:1}
+#lmap .fzline{filter:drop-shadow(0 0 4px #ff6a13) drop-shadow(0 0 10px rgba(255,106,19,.6))}
+#lmap .amk{filter:drop-shadow(0 1px 3px rgba(0,0,0,.6))}
+#lmap .hydro{filter:saturate(1.6) brightness(1.15)}
+#lmap.notiles{background:var(--sea)}
+#lmap .mklab{background:rgba(8,20,22,.78);border:0;box-shadow:0 1px 4px rgba(0,0,0,.4);color:#fff;font:600 13px Barlow,system-ui,sans-serif;padding:2px 7px;backdrop-filter:blur(2px)}
+#lmap.topo .mklab{background:rgba(255,255,255,.92);color:#14201f}
+#lmap .mklab::before{display:none}#lmap .mklab.sel{background:#ff6a13;color:#1b0b00;font-size:14px}
 #lmap.few .mklab:not(.sel){display:none}
-#lmap .srcmk i{display:block;width:12px;height:12px;margin:1px;background:#fff;border:2px solid #0f3b3f;transform:rotate(45deg)}#lmap .srcmk.past i{background:#0f3b3f}
+#lmap .srcmk i{display:block;width:12px;height:12px;margin:1px;background:#fff;border:2px solid #0f3b3f;transform:rotate(45deg);box-shadow:0 1px 4px rgba(0,0,0,.6)}#lmap .srcmk.past i{background:#0f3b3f}
 #lmap .leaflet-control-layers-toggle{background-image:none;width:auto;height:36px;padding:0 10px;line-height:36px;font:600 14px Barlow,system-ui,sans-serif;color:#14201f;text-decoration:none}
 #lmap .leaflet-control-layers-toggle::after{content:'Layers'}
 #lmap .gmk{background:#fff;border:2px solid #1d5f99;border-radius:3px;width:12px!important;height:12px!important}
@@ -108,7 +114,7 @@ nav a.on{background:rgba(255,255,255,.12);color:#fff;font-weight:600}
           <span><i class="ramp"></i>Blue: cold enough to push ducks out</span>
           <span><i style="background:var(--blaze);height:4px;vertical-align:3px"></i>Freeze line (WSI <b id="thrLab">8</b>)</span>
           <span><i style="background:#0f3b3f;transform:rotate(45deg) scale(.75)"></i>Upstream (data only)</span>
-          <span class="muted">Tap a circle · zoom in for creeks and lakes</span>
+          <span class="muted">Tap a circle · zoom in on the imagery for creeks, springs and open water</span>
         </div>
       </div>
     </div>
@@ -450,7 +456,7 @@ function heatImage(i,thr){
   for(let r=0;r<ch;r++){const lat=latOfY(y0+(y1-y0)*(r+.5)/ch);
     for(let c=0;c<cw;c++){const lon=LON0+(LON1-LON0)*(c+.5)/cw,[v,km]=idw(lon,lat,i),k=(r*cw+c)*4;
       const fade=clamp((380-km)/160,0,1),x=v-thr;let a=0,R=0,G=0,B=0;
-      if(x>-3){const t=clamp((x+3)/18,0,1);R=225-t*170;G=238-t*120;B=250-t*60;a=(x<0?.18*(x+3)/3:.28+.32*t)*fade}
+      if(x>-3){const t=clamp((x+3)/18,0,1);R=200-t*150;G=228-t*110;B=255-t*40;a=(x<0?.2*(x+3)/3:.3+.3*t)*fade}
       im.data[k]=R;im.data[k+1]=G;im.data[k+2]=B;im.data[k+3]=a*255}}
   g.putImageData(im,0,0);return cv.toDataURL()}
 function freezeLine(i,thr){const S=.25,nx=Math.round((LON1-LON0)/S),ny=Math.round((LAT1-LAT0)/S),G=[];
@@ -469,28 +475,41 @@ function initMap(){
   const m=L.map('lmap',{zoomSnap:.25,minZoom:4,maxZoom:14,worldCopyJump:false,attributionControl:true});
   const home=[[41.9,-124.7],[49.6,-104.2]];m.fitBounds(home);
   const usgs=s=>'https://basemap.nationalmap.gov/arcgis/rest/services/'+s+'/MapServer/tile/{z}/{y}/{x}';
-  const topo=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:18,attribution:'Topo: Esri, USGS, NOAA'});
-  const sat=L.layerGroup([L.tileLayer(usgs('USGSImageryOnly'),{maxNativeZoom:16,maxZoom:18,attribution:'Imagery: USGS'}),
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Hydro_Reference_Overlay/MapServer/tile/{z}/{y}/{x}',{maxZoom:18})]);
-  const hydro=L.tileLayer(usgs('USGSHydroCached'),{maxNativeZoom:16,maxZoom:18,opacity:.85,attribution:'Water: USGS NHD'});
+  const esri=s=>'https://server.arcgisonline.com/ArcGIS/rest/services/'+s+'/MapServer/tile/{z}/{y}/{x}';
+  const places=()=>L.tileLayer(esri('Reference/World_Boundaries_and_Places'),{maxZoom:19,opacity:.9});
+  const roads=()=>L.tileLayer(esri('Reference/World_Transportation'),{maxZoom:19,opacity:.55});
+  // Satellite (default): Esri World Imagery covers the US and Canada down to about 1 m; USGS NAIP is 1 m aerial
+  // imagery for the US only. Both get place names and roads on top.
+  const satImg=L.tileLayer(esri('World_Imagery'),{maxZoom:19,attribution:'Imagery: Esri, Maxar, Earthstar Geographics, USDA, USGS'});
+  const sat=L.layerGroup([satImg,roads(),places()]);
+  const naip=L.layerGroup([L.tileLayer(usgs('USGSImageryOnly'),{maxNativeZoom:16,maxZoom:19,attribution:'Imagery: USGS The National Map (USDA NAIP)'}),roads(),places()]);
+  const topo=L.tileLayer(esri('World_Topo_Map'),{maxZoom:19,attribution:'Topo: Esri, USGS, NOAA'});
+  const hydro=L.tileLayer(usgs('USGSHydroCached'),{maxNativeZoom:16,maxZoom:19,opacity:.9,className:'hydro',attribution:'Water: USGS NHD'});
   const springs=L.layerGroup(),gauges=L.layerGroup();
-  topo.addTo(m);L.control.layers({Topo:topo,Satellite:sat},{'Streams and lakes (USGS)':hydro,'Springs and seeps (USGS)':springs,'Stream gauges (USGS)':gauges},{position:'topright'}).addTo(m);
+  sat.addTo(m);hydro.addTo(m);
+  L.control.layers({'Satellite':sat,'Satellite, USGS 1 m (US only)':naip,'Topo':topo},{'Streams and lakes (USGS)':hydro,'Springs and seeps (USGS)':springs,'Stream gauges (USGS)':gauges},{position:'topright'}).addTo(m);
+  m.on('baselayerchange',e=>$('lmap').classList.toggle('topo',e.name==='Topo'));
   m.createPane('land').style.zIndex=250;m.createPane('heat').style.zIndex=350;m.createPane('line').style.zIndex=420;m.createPane('wet').style.zIndex=440;
   const land=L.layerGroup([L.polygon(CANADA.map(([x,y])=>[y,x]),{pane:'land',stroke:false,fill:false,interactive:false}),
     ...STATES.map(r=>L.polygon(r.map(([x,y])=>[y,x]),{pane:'land',color:'#40524e',weight:1.2,opacity:.7,fill:false,interactive:false}))]).addTo(m);
-  let errs=0;topo.on('tileerror',()=>{if(++errs===4){$('lmap').classList.add('notiles');land.eachLayer(l=>l.setStyle({fill:true,fillColor:'#e6dfca',fillOpacity:1}))}});
+  let errs=0;satImg.on('tileerror',()=>{if(++errs===4){$('lmap').classList.add('notiles');land.eachLayer(l=>l.setStyle({fill:true,fillColor:'#e6dfca',fillOpacity:1}))}});
   const heat=L.imageOverlay('data:,',[[LAT0,LON0],[LAT1,LON1]],{pane:'heat',opacity:1,interactive:false}).addTo(m);
-  const halo=L.polyline([],{pane:'line',color:'#fff',weight:8,opacity:.75,interactive:false}).addTo(m);
-  const line=L.polyline([],{pane:'line',color:'#ff6a13',weight:4,interactive:false}).addTo(m);
+  const halo=L.polyline([],{pane:'line',color:'#ffd2b3',weight:9,opacity:.35,interactive:false,className:'fzhalo'}).addTo(m);
+  const line=L.polyline([],{pane:'line',color:'#ff6a13',weight:4,interactive:false,className:'fzline'}).addTo(m);
   const mk={};
   for(const a of AREAS){
     if(a.src){mk[a.id]=L.marker([a.lat,a.lon],{icon:L.divIcon({className:'srcmk',html:'<i></i>',iconSize:[14,14]}),keyboard:false}).bindTooltip(a.n+', '+a.st+' (upstream)',{direction:'top'}).addTo(m);continue}
-    const c=L.circleMarker([a.lat,a.lon],{radius:9,weight:2,color:'#0f3b3f',fillOpacity:1}).addTo(m);
+    const c=L.circleMarker([a.lat,a.lon],{radius:9,weight:2.5,color:'#fff',fillOpacity:1,className:'amk'}).addTo(m);
     c.bindTooltip(short(a.n),{permanent:true,direction:'right',offset:[10,0],className:'mklab'});
     c.on('click',()=>window.__pick&&window.__pick(a.id));mk[a.id]=c}
   const Reset=L.Control.extend({onAdd(){const b=L.DomUtil.create('button','mapbtn');b.type='button';b.textContent='Reset view';
     L.DomEvent.on(b,'click',e=>{L.DomEvent.stop(e);m.fitBounds(home)});return b}});
   new Reset({position:'topleft'}).addTo(m);
+  const box=$('map');
+  if(box.requestFullscreen){const FS=L.Control.extend({onAdd(){const b=L.DomUtil.create('button','mapbtn');b.type='button';b.textContent='Full screen';
+    L.DomEvent.on(b,'click',e=>{L.DomEvent.stop(e);(document.fullscreenElement?document.exitFullscreen():box.requestFullscreen()).catch(()=>{})});
+    document.addEventListener('fullscreenchange',()=>{b.textContent=document.fullscreenElement?'Exit full screen':'Full screen';setTimeout(()=>m.invalidateSize(),120)});return b}});
+    new FS({position:'topleft'}).addTo(m)}
   const labels=()=>$('lmap').classList.toggle('few',m.getZoom()<6.25);m.on('zoomend',labels);labels();
   const wetVis=()=>{const z=m.getZoom();for(const [g,min] of [[springs,8],[gauges,7]]){const want=z>=min;if(want&&!g._auto){g._auto=1;if(!m.hasLayer(g))m.addLayer(g)}if(!want&&g._auto){g._auto=0;m.removeLayer(g)}}};
   m.on('zoomend',wetVis);
@@ -508,7 +527,7 @@ function drawMap(){if(!LM)return;const thr=SP[sp].thr,i=day;
   for(const a of AREAS){const m=LM.mk[a.id];if(!m)continue;
     if(a.src){const el=m.getElement();if(el)el.classList.toggle('past',(W[a.id]?.[i]??0)>thr);continue}
     const p=pressure(a.id,i),on=a.id===sel;if(!p)continue;
-    m.setStyle({fillColor:{Push:'#ff6a13',Building:'#e8b04a',Quiet:'#9db3ad','Lock-up':'#6fa8dc','Moving water':'#2f97a8'}[p.st]||'#999',radius:on?12:9,weight:on?4:2,color:on?'#14201f':'#0f3b3f'});
+    m.setStyle({fillColor:{Push:'#ff6a13',Building:'#e8b04a',Quiet:'#9db3ad','Lock-up':'#6fa8dc','Moving water':'#2f97a8'}[p.st]||'#999',radius:on?13:9,weight:on?4:2.5,color:on?'#ff6a13':'#fff'});
     const t=m.getTooltip();if(t){t.setContent((on?'<b>':'')+esc(short(a.n))+' · '+(p.source?Math.round(p.wsi):p.score)+(on?'</b>':''));const el=t.getElement();if(el)el.classList.toggle('sel',on)}
     if(on)m.bringToFront()}}
 
