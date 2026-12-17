@@ -156,10 +156,10 @@ nav a.on{background:rgba(255,255,255,.12);color:#fff;font-weight:600}
 .bird div{background:var(--bg);border-radius:10px;padding:6px 8px}.bird b{display:block;font-family:"Barlow Condensed";font-size:24px;line-height:1}.bird span{font-size:13px;color:var(--mute)}
 .splist{font-size:14px;margin:4px 0 0;padding-inline-start:18px}
 #hist p{margin:6px 0;font-size:15px}
-.wk{display:grid;grid-template-columns:repeat(22,minmax(0,1fr));gap:2px;align-items:end;height:56px;margin:8px 0 2px}
+.wk{display:grid;grid-template-columns:repeat(18,minmax(0,1fr));gap:2px;align-items:end;height:56px;margin:8px 0 2px}
 .wk i{display:block;background:var(--push);border-radius:2px 2px 0 0;min-height:2px}
 .wk i.now{outline:2px solid var(--ink)}
-.wkl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));font-size:12.5px;color:var(--mute)}
+.wkl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));font-size:12.5px;color:var(--mute)}
 .hv{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px;align-items:end;height:64px;margin:8px 0 2px}
 .hv div{display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;height:100%}
 .hv i{display:block;background:#2f97a8;border-radius:2px 2px 0 0;min-height:2px}.hv span{font-size:11.5px;color:var(--mute);text-align:center}
@@ -645,14 +645,14 @@ function drawPanel(){
   drawRank();drawHist();
 }
 function drawHist(){const a=BY[sel],el=$('hist');if(!el)return;const H=HIST?.areas?.[sel];const out=[];
-  const t0=dateOf(DATA.today),y0=t0.getMonth()>=8?t0.getFullYear():t0.getFullYear()-1;
-  const sept=off=>{const d=new Date(y0,8,1);d.setDate(d.getDate()+off);return MO[d.getMonth()]+' '+d.getDate()};
+  const t0=dateOf(DATA.today),y0=t0.getMonth()>=9?t0.getFullYear():t0.getFullYear()-1;
+  const sept=off=>{const d=new Date(y0,9,1);d.setDate(d.getDate()+off);return MO[d.getMonth()]+' '+d.getDate()};
   if(H&&H.n_seasons){const M=H.median;
-    out.push(`<p>Over the last ${H.n_seasons} seasons here, ${M.marsh!=null?`ponds and marshes usually locked up around <b>${sept(M.marsh)}</b>`:'ponds rarely froze hard'}${M.first_push!=null?`, and the first big push usually came around <b>${sept(M.first_push)}</b>`:''}.${M.frozen?` Ponds stayed frozen about ${M.frozen} days a winter.`:''}</p>`);
+    out.push(`<p>Over the last ${H.n_seasons} seasons here, ${M.marsh!=null?`ponds and marshes usually locked up around <b>${sept(M.marsh)}</b>`:'ponds rarely froze hard'}${M.first_push!=null?`, and the first big push usually came around <b>${sept(M.first_push)}</b>`:''}.${M.froze_share!=null?` Ponds froze hard in ${Math.round(M.froze_share*H.n_seasons)} of ${H.n_seasons} seasons`+(M.frozen?`, for about ${M.frozen} days through January.`:'.'):''}</p>`);
     const ic=ICE[sel];if(ic){let first=null;for(let j=0;j<=DATA.today;j++)if(ic.marsh[j]>=2.5){first=j;break}
       out.push(`<p class="small">${first!=null?'This season: ponds first locked up '+rel(first)+'.':'This season: ponds haven\'t locked up yet'+(M.marsh!=null?' (normally by '+sept(M.marsh)+').':'.')}</p>`)}
-    const wk=H.push_weeks.slice(4,26),mx=Math.max(1,...wk),nowWk=Math.floor((t0-new Date(y0,8,1))/864e5/7)-4;
-    if(wk.some(v=>v>0))out.push(`<div class="wk" role="img" aria-label="Push days by week, past seasons">${wk.map((v,k)=>`<i class="${k===nowWk?'now':''}" style="height:${Math.max(3,v/mx*100)}%" title="${v} push days"></i>`).join('')}</div><div class="wkl"><span>Oct</span><span>Nov</span><span>Dec</span><span>Jan</span><span>Feb</span></div><p class="small muted">Days with a push (score 60+) in each week, all past seasons. The outlined bar is this week.</p>`)}
+    const wk=H.push_weeks,mx=Math.max(1,...wk),nowWk=Math.floor((t0-new Date(y0,9,1))/864e5/7);
+    if(wk.some(v=>v>0))out.push(`<div class="wk" role="img" aria-label="Push days by week, past seasons">${wk.map((v,k)=>`<i class="${k===nowWk?'now':''}" style="height:${Math.max(3,v/mx*100)}%" title="${v} push days"></i>`).join('')}</div><div class="wkl"><span>Oct</span><span>Nov</span><span>Dec</span><span>Jan</span></div><p class="small muted">Days with a push (score 60+) in each week, Oct through Jan, all past seasons. The outlined bar is this week.</p>`)}
   const C=a.co&&HARV?.counties?.[a.co];
   if(C?.duck){const ys=Object.keys(C.duck).sort().slice(-12),v=ys.map(y=>C.duck[y][0]||0),mx=Math.max(1,...v),ly=ys[ys.length-1],[h,hu,dd]=C.duck[ly],g=C.goose?.[ly]?.[0];
     const rank=Object.values(HARV.counties).map(c=>c.duck?.[ly]?.[0]||0).sort((x,y)=>y-x).indexOf(h)+1;
