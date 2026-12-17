@@ -9,6 +9,9 @@ How it works:
      pass 2 finds where each of those bands was put on.
   3. Writes site/data/flyway-bands.json: for each hunting area (encounters within ~1.5 degrees), banding origins
      counted by 1-degree block and region, and recoveries by month, split ducks / geese.
+  4. Writes site/data/flyway-flows.json, the flyway map layer: banding block -> shot block -> month counts, split
+     ducks / geese. "in" = shot in WA/OR/ID/MT (where those birds were banded); "out" = banded in WA/OR/ID/MT and
+     shot somewhere else in the west (where birds raised or staging here end up).
 
 Column names are matched loosely because they change between releases; the first lines of each file are
 printed so the log shows what was found. Run: python pipeline/flyway_bands.py
@@ -64,6 +67,10 @@ def areas():
     block = src[src.index("export const AREAS"):src.index("];", src.index("export const AREAS"))]
     return [{"id": m.group(1), "lat": float(m.group(2)), "lon": float(m.group(3))}
             for m in re.finditer(r"id: '(\w+)', lat: ([\d.-]+), lon: ([\d.-]+)(, up: 1)?", block) if not m.group(4)]
+
+
+def inbox(lat, lon):
+    return 41.5 <= lat <= 49.5 and -125 <= lon <= -104
 
 
 def find_item():
@@ -226,6 +233,7 @@ def main():
 
     A = areas()
     shot = {}  # band -> encounter info
+    away = {}  # band -> (lat, lon, month, is_goose) for birds shot elsewhere in the west
     first = True
     for n, u, sz, alt in data:
         path = download(u, n, alt)
@@ -261,33 +269,38 @@ def main():
             if how and how.lstrip("0") not in ("1", ""):  # 1 = shot
                 continue
             lat, lon = num(r.get(cols["lat"])), num(r.get(cols["lon"]))
-            reg = (r.get(cols["region"]) or "").strip().upper()
             if lat is None or lon is None:
-                continue
-            if reg and reg not in STATES and not (41.5 <= lat <= 49.5 and -125 <= lon <= -104):
-                continue
-            if not (41.5 <= lat <= 49.5 and -125 <= lon <= -104):
                 continue
             m = r.get(cols["month"]) or (r.get(cols["date"]) or "")[5:7]
             mi = int(m) if str(m).isdigit() and 1 <= int(m) <= 12 else None  # 92-99 are inexact-date codes
+            if not inbox(lat, lon):
+                if 14 <= lat <= 72 and -170 <= lon <= -95:
+                    away[(r.get(cols["band"]) or "").strip()] = (lat, lon, mi, bool(GEESE.search(sp)))
+                continue
             nm = re.sub(r"^(greenhead|drake|hen)\s+", "", sp.strip(), flags=re.I).title().replace("Canadian Goose", "Canada Goose")
             shot[(r.get(cols["band"]) or "").strip()] = {"lat": lat, "lon": lon, "m": mi, "g": bool(GEESE.search(sp)), "sp": nm}
-    print("shot encounters in WA/OR/ID/MT:", len(shot), flush=True)
+    print("shot encounters in WA/OR/ID/MT:", len(shot), "| elsewhere in the west:", len(away), flush=True)
     # pass 2: where those bands went on
     origin = {}
+    born = {}  # birds shot elsewhere that were banded inside the 4-state box
     for n, u, sz, alt in data:
         path = download(u, n, alt)
         for r in rows(path):
             b = (r.get(cols["band"]) or "").strip()
-            if b not in shot or b in origin:
+            here = b in shot and b not in origin
+            if not here and (b not in away or b in born):
                 continue
             t = (r.get(cols["type"]) or "").strip().upper()
             if t and not t.startswith("B"):
                 continue
             lat, lon = num(r.get(cols["lat"])), num(r.get(cols["lon"]))
-            if lat is not None and lon is not None and abs(lat) < 72 and abs(lon) < 179:  # skip placeholder coordinates
+            if lat is None or lon is None or abs(lat) >= 72 or abs(lon) >= 179:  # skip placeholder coordinates
+                continue
+            if here:
                 origin[b] = (lat, lon, (r.get(cols["region"]) or "").strip().upper())
-    print("with banding location:", len(origin), flush=True)
+            elif inbox(lat, lon):
+                born[b] = (lat, lon)
+    print("with banding location:", len(origin), "| banded here, shot elsewhere:", len(born), flush=True)
 
     def region(lat, lon, reg):
         if reg:
@@ -319,6 +332,40 @@ def main():
     with open(path, "w") as fh:
         json.dump(out, fh, separators=(",", ":"))
     print("wrote", path)
+    write_flows(shot, origin, away, born)
+
+
+def blk(v):
+    return math.floor(v) + 0.5
+
+
+def write_flows(shot, origin, away, born, cap=2500):
+    """Map layer: 1-degree banding block -> 1-degree shot block, by month, ducks and geese apart."""
+    fl = {g: {"in": Counter(), "out": Counter()} for g in ("ducks", "geese")}
+    for b, e in shot.items():
+        o = origin.get(b)
+        if o:
+            k = (blk(o[0]), blk(o[1]), blk(e["lat"]), blk(e["lon"]), e["m"] or 0)
+            if k[:2] != k[2:4]:  # banded and shot in the same block: local birds, no line to draw
+                fl["geese" if e["g"] else "ducks"]["in"][k] += 1
+    for b, (lat, lon, m, g) in away.items():
+        o = born.get(b)
+        if o:
+            fl["geese" if g else "ducks"]["out"][(blk(o[0]), blk(o[1]), blk(lat), blk(lon), m or 0)] += 1
+    out = {"source": "USGS Bird Banding Laboratory (North American Bird Banding Program)", "groups": {}}
+    for g, d in fl.items():
+        out["groups"][g] = {}
+        for k, c in d.items():
+            months = Counter()
+            for key, n in c.items():
+                months[key[4]] += n
+            top = [list(key) + [n] for key, n in c.most_common(cap)]
+            out["groups"][g][k] = {"flows": top, "months": {str(m): n for m, n in sorted(months.items())}, "n": sum(c.values())}
+            print(f"flows {g} {k}: {len(c)} block pairs, {sum(c.values())} birds, kept {len(top)}", flush=True)
+    path = os.path.join(SITE_DATA, "flyway-flows.json")
+    with open(path, "w") as fh:
+        json.dump(out, fh, separators=(",", ":"))
+    print("wrote", path, os.path.getsize(path) // 1000, "KB")
 
 
 if __name__ == "__main__":
