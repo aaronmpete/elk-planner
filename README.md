@@ -318,8 +318,9 @@ Open water: the page models when each area's still water locks up. Shallow marsh
 big reservoirs (~40 ft) cool toward the air temperature at a rate set by depth and wind, then grow ice by Stefan's
 law (square root of freezing degree-days; slower under snow). When most still water is frozen the area's status
 becomes "Moving water" (birds concentrate on creeks, rivers, springs and spring creeks); it's a true "Lock-up"
-only when creeks freeze too and there's no big river. Named creeks and rivers per area are the `riv` and `cr`
-fields in `AREAS`.
+only when creeks freeze too and there's no big river. Named waters per area are fields in `AREAS`: `riv` (big river), `cr` (creek; `crsf:1` = spring-fed, never
+locks), `spr` (spring creek, always open), `lk`/`rs` (named lake or reservoir, with depth `d` in meters).
+Example: Columbia Basin has Moses Lake (~18 ft), Crab Creek (spring-fed) and Rocky Ford Creek.
 
 Coverage: Alberta, Saskatchewan and BC areas (`src:1` in the page) are pulled only as upstream data; they show
 as diamonds on the map but can't be selected. To add a hunting area, add the same `id`, `lat` and `lon` to

@@ -307,8 +307,8 @@ const AREAS=[
  {id:'id_koot',riv:'Kootenai River',n:'Kootenai Valley',st:'ID',lat:48.7,lon:-116.4,norm:28},
  {id:'wa_skagit',riv:'Skagit River',n:'Skagit Flats',st:'WA',lat:48.4,lon:-122.4,norm:40},
  {id:'wa_spok',riv:'Spokane River',n:'Turnbull / Spokane',st:'WA',lat:47.4,lon:-117.55,norm:28},
- {id:'wa_basin',riv:'Columbia River',cr:'Crab Creek and Rocky Ford Creek (spring-fed)',n:'Columbia Basin (Moses Lake)',st:'WA',lat:47.13,lon:-119.28,norm:29},
- {id:'wa_potholes',cr:'Lower Crab Creek',n:'Potholes Reservoir',st:'WA',lat:46.98,lon:-119.35,norm:30},
+ {id:'wa_basin',riv:'Columbia River',lk:{n:'Moses Lake',d:5.5},cr:'Crab Creek',crsf:1,spr:'Rocky Ford Creek',n:'Columbia Basin (Moses Lake)',st:'WA',lat:47.13,lon:-119.28,norm:29},
+ {id:'wa_potholes',rs:{n:'Potholes Reservoir'},cr:'Lower Crab Creek',crsf:1,n:'Potholes Reservoir',st:'WA',lat:46.98,lon:-119.35,norm:30},
  {id:'wa_tri',riv:'Columbia and Snake rivers',n:'Tri-Cities / McNary',st:'WA',lat:46.2,lon:-119.0,norm:33},
  {id:'wa_ridge',riv:'Columbia River',n:'Ridgefield / Lower Columbia',st:'WA',lat:45.8,lon:-122.75,norm:41},
  {id:'or_will',riv:'Willamette River',n:'Willamette Valley',st:'OR',lat:44.9,lon:-123.1,norm:41},
@@ -384,14 +384,14 @@ const WATER=[{k:'marsh',n:'Shallow marsh and ponds',d:.5,off:2,w:.5},{k:'lake',n
 let ICE={};
 function iceAll(){ICE={};for(const a of HUNT){const r=DATA.areas[a.id];if(!r)continue;
   const ta=r.t.map(f=>(f-32)*5/9),n=ta.length,first=ta.slice(0,5).reduce((x,y)=>x+y,0)/5,out={};
-  for(const w of WATER){let tw=clamp(first+w.off,.5,10),h=0;const H=[];
-    for(let i=0;i<n;i++){const hc=15+1.2*r.ws[i],tau=w.d*4.18e6/hc/86400,a2=(r.sn[i]>2?1.4:2.2)**2;
+  for(const w of WATER){const dd=(w.k==='lake'&&a.lk?.d)||(w.k==='res'&&a.rs?.d)||w.d;let tw=clamp(first+w.off,.5,10),h=0;const H=[];
+    for(let i=0;i<n;i++){const hc=15+1.2*r.ws[i],tau=dd*4.18e6/hc/86400,a2=(r.sn[i]>2?1.4:2.2)**2;
       if(h<=0){tw+=(ta[i]-tw)*(1-Math.exp(-1/tau));if(tw<=.3&&ta[i]<0&&!(w.calm&&r.ws[i]>=15)){h=Math.sqrt(a2*-ta[i]);tw=0}else tw=Math.max(tw,0)}
       else if(ta[i]<0)h=Math.sqrt(h*h+a2*-ta[i]);else{h-=.6*ta[i];if(h<=0){h=0;tw=.5}}
       H.push(+h.toFixed(1))}
     out[w.k]=H}
   const avg=(i,k)=>{let s=0,c=0;for(let j=Math.max(0,i-k+1);j<=i;j++){s+=ta[j];c++}return s/c};
-  out.creek=ta.map((_,i)=>avg(i,5)<-18?'Frozen':avg(i,3)<-12?'Icing':'Open');
+  out.creek=ta.map((_,i)=>avg(i,5)<-18&&!a.crsf?'Frozen':avg(i,3)<-12?'Icing':'Open'); // spring-fed creeks never lock
   out.river=ta.map((_,i)=>a.riv?(avg(i,7)<-15?'Shelf ice':'Open'):null);
   out.still=ta.map((_,i)=>WATER.reduce((s,w)=>{const h=out[w.k][i];return s+w.w*(h<=0?1:h<2.5?.6:0)},0));
   out.moving=ta.map((_,i)=>out.creek[i]!=='Frozen'||!!a.riv);
@@ -492,11 +492,12 @@ function drawPanel(){
     const rows=WATER.map(w=>{const h=ic[w.k][i],st=iceSt(h);let note;
       if(st==='Frozen'){const o=nxt(j=>ic[w.k][j]<=0);note=o!==null?'Opens about '+rel(o):'Stays frozen through the forecast'}
       else{const f=nxt(j=>ic[w.k][j]>=2.5);note=f!==null?'Locks up about '+rel(f):'Stays open through the forecast'}
-      return `<div><b>${w.n}</b>${chip(st)}<span>${note} · about ${w.d<1?'1–2 ft':w.d<5?'10 ft':'40 ft'} deep</span></div>`});
-    rows.push(`<div><b>Creeks${a.cr?': '+esc(a.cr):''}</b>${chip(ic.creek[i])}<span>${ic.creek[i]==='Open'?'Current keeps them open until a hard cold snap':'Edges freezing; riffles and spring-fed stretches stay open longest'}</span></div>`);
+      const nm=w.k==='lake'&&a.lk?a.lk.n:w.k==='res'&&a.rs?a.rs.n:w.n,dd=(w.k==='lake'&&a.lk?.d)||(w.k==='res'&&a.rs?.d)||w.d;
+      return `<div><b>${esc(nm)}</b>${chip(st)}<span>${note} · ${nm===w.n?'typically ':''}about ${Math.round(dd*3.28/5)*5||'1–2'} ft deep</span></div>`});
+    rows.push(`<div><b>${a.cr?esc(a.cr):'Creeks'}</b>${chip(ic.creek[i])}<span>${a.crsf?'Moving and spring-fed: stays open after the big water freezes':ic.creek[i]==='Open'?'Current keeps them open until a hard cold snap':'Edges freezing; riffles and spring-fed stretches stay open longest'}</span></div>`);
     if(a.riv)rows.push(`<div><b>${esc(a.riv)}</b>${chip(ic.river[i])}<span>Big moving water: open backwaters and eddies hold birds when everything else is frozen</span></div>`);
-    rows.push(`<div><b>Springs and spring creeks</b>${chip('Open')}<span>Groundwater stays above freezing all winter</span></div>`);
-    $('water').innerHTML=rows.join('')+(p.still<.35?`<p><b>Hunt moving water.</b> With ponds frozen, birds pile into ${a.cr?esc(a.cr)+', ':''}${a.riv?esc(a.riv)+' backwaters, ':''}springs and spring creeks pooled behind beaver dams or culverts.</p>`:'')+'<p class="small muted">Estimated from the weather. Never use this to judge whether ice is safe to walk on.</p>'}
+    rows.push(`<div><b>${a.spr?esc(a.spr):'Springs and spring creeks'}</b>${chip('Open')}<span>${a.spr?'Spring creek: ':''}groundwater stays above freezing all winter</span></div>`);
+    $('water').innerHTML=rows.join('')+(p.still<.35?`<p><b>Hunt moving water.</b> With ${a.lk?esc(a.lk.n)+' and the ponds':'ponds'} frozen, birds pile into ${a.spr?esc(a.spr)+', ':''}${a.cr?esc(a.cr)+', ':''}${a.riv?esc(a.riv)+' backwaters, ':''}${a.spr?'and other ':''}springs and spring creeks pooled behind beaver dams or culverts.</p>`:'')+'<p class="small muted">Estimated from the weather. Never use this to judge whether ice is safe to walk on.</p>'}
   const dir=['N','NE','E','SE','S','SW','W','NW'][Math.round(r.wd[i]/45)%8];
   $('facts').innerHTML=[[Math.round(r.t[i])+'°','Mean temp'],[r.sn[i].toFixed(1)+'″','Snow depth'],[fr,'Days frozen'],[dir+' '+r.ws[i],'Wind mph']].map(([b,t])=>`<div><b>${b}</b><span>${t}</span></div>`).join('');
   const why=[];
