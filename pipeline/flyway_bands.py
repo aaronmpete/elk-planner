@@ -59,11 +59,13 @@ def files_of(item_id, depth=0):
     out = []
     for f in it.get("files", []):
         n = f.get("name")
-        # big files are only reachable through ScienceBase's public S3 copy; the other links open a web app
-        s3 = f.get("publishedS3Uri") or (f"https://prod-is-usgs-sb-prod-publish.s3.amazonaws.com/{item_id}/{urllib.parse.quote(n)}" if n else None)
-        out.append((n, s3, f.get("size"), f.get("downloadUri") or f.get("url")))
-        if n and n.lower().endswith(".zip") and (f.get("size") or 0) > 1e8 and not out[-1][0].startswith("_"):
-            print("  file keys:", sorted(k for k in f.keys()), flush=True)
+        # big files open a web app at their ScienceBase link; their S3 bucket and key give a direct download
+        b, k = f.get("bucket"), f.get("key")
+        s3 = f"https://{b}.s3.amazonaws.com/{urllib.parse.quote(k)}" if b and k else None
+        plain = f.get("url") or f.get("downloadUri")
+        out.append((n, s3 or plain, f.get("size"), plain))
+        if n and n.endswith(".zip"):
+            print("  s3:", n, b, k, (f.get("s3Object") or "")[:120] if isinstance(f.get("s3Object"), str) else f.get("s3Object"), flush=True)
     if depth < 2:
         kids = get_json(f"{SB}/items", {"parentId": item_id, "format": "json", "max": 100, "fields": "title"})
         for k in kids.get("items", []):

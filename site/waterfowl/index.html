@@ -165,6 +165,11 @@ nav a.on{background:rgba(255,255,255,.12);color:#fff;font-weight:600}
 .bird div{background:var(--bg);border-radius:10px;padding:6px 8px}.bird b{display:block;font-family:"Barlow Condensed";font-size:24px;line-height:1}.bird span{font-size:13px;color:var(--mute)}
 .splist{font-size:14px;margin:4px 0 0;padding-inline-start:18px}
 #hist p{margin:6px 0;font-size:15px}
+#bands p{margin:6px 0;font-size:15px}.bcols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.brow{display:grid;grid-template-columns:minmax(0,1fr) 3em;gap:6px;align-items:center;font-size:14px;margin:3px 0}
+.brow i{display:block;height:8px;border-radius:99px;background:var(--blaze);margin-top:2px}.brow.g i{background:#6fc3e0}
+.mo{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;align-items:end;height:44px;margin-top:6px}.mo div{display:flex;flex-direction:column;justify-content:flex-end;height:100%}
+.mo i{display:block;background:var(--blaze);border-radius:2px 2px 0 0;min-height:2px}.mo.g i{background:#6fc3e0}.mo span{font-size:11.5px;color:var(--mute);text-align:center}
 .wk{display:grid;grid-template-columns:repeat(18,minmax(0,1fr));gap:2px;align-items:end;height:56px;margin:8px 0 2px}
 .wk i{display:block;background:var(--push);border-radius:2px 2px 0 0;min-height:2px}
 .wk i.now{outline:2px solid var(--ink)}
@@ -207,6 +212,8 @@ nav a.on{background:rgba(255,255,255,.12);color:#fff;font-weight:600}
         <div class="water" id="water"></div>
         <h3 style="margin-top:14px">Birds reported</h3>
         <div id="birds"></div>
+        <h3 style="margin-top:14px">Where the birds come from</h3>
+        <div id="bands"></div>
         <h3 style="margin-top:14px">Past seasons</h3>
         <div id="hist"></div>
         <h3 style="margin-top:14px">Why</h3>
@@ -541,9 +548,9 @@ function initMap(){
   const naip=L.layerGroup([L.tileLayer(usgs('USGSImageryOnly'),{maxNativeZoom:16,maxZoom:19,attribution:'Imagery: USGS The National Map (USDA NAIP)'}),roads(),places()]);
   const topo=L.tileLayer(esri('World_Topo_Map'),{maxZoom:19,attribution:'Topo: Esri, USGS, NOAA'});
   const hydro=L.tileLayer(usgs('USGSHydroCached'),{maxNativeZoom:16,maxZoom:19,opacity:.9,className:'hydro',attribution:'Water: USGS NHD'});
-  const springs=L.layerGroup(),gauges=L.layerGroup(),radar=L.layerGroup();
+  const springs=L.layerGroup(),gauges=L.layerGroup(),radar=L.layerGroup(),origins=L.layerGroup();
   sat.addTo(m);hydro.addTo(m);
-  L.control.layers({'Satellite':sat,'Satellite, USGS 1 m (US only)':naip,'Topo':topo},{'Doppler radar, last 24 h (NEXRAD)':radar,'Streams and lakes (USGS)':hydro,'Springs and seeps (USGS)':springs,'Stream gauges (USGS)':gauges},{position:'topright'}).addTo(m);
+  L.control.layers({'Satellite':sat,'Satellite, USGS 1 m (US only)':naip,'Topo':topo},{'Band origins for this spot (USGS)':origins,'Doppler radar, last 24 h (NEXRAD)':radar,'Streams and lakes (USGS)':hydro,'Springs and seeps (USGS)':springs,'Stream gauges (USGS)':gauges},{position:'topright'}).addTo(m);
   m.on('baselayerchange',e=>$('lmap').classList.toggle('topo',e.name==='Topo'));
   m.createPane('radar').style.zIndex=380;m.createPane('land').style.zIndex=250;m.createPane('heat').style.zIndex=350;m.createPane('line').style.zIndex=420;m.createPane('wet').style.zIndex=440;
   const land=L.layerGroup([L.polygon(CANADA.map(([x,y])=>[y,x]),{pane:'land',stroke:false,fill:false,interactive:false}),
@@ -581,7 +588,8 @@ function initMap(){
   $('rsl').oninput=e=>{stopR();showR(+e.target.value)};
   $('rplay').onclick=()=>{if(rtimer){stopR();return}$('rplay').textContent='❚❚';if(rk>=24)rk=-1;rtimer=setInterval(()=>{const n=rk+1>24?0:rk+1;showR(n)},700)};
   const wetVis=()=>{}; // springs and gauges show only when turned on under Layers
-  LM={m,heat,halo,line,mk,springs,gauges,wetVis};drawWet();
+  LM={m,heat,halo,line,mk,springs,gauges,wetVis,origins};
+  m.on('overlayadd',e=>{if(e.layer===origins){drawOrigins();const B=BANDS?.areas?.[sel];if(B){const pts=['ducks','geese'].flatMap(k=>(B[k]?.blocks||[]).map(b=>[b[0],b[1]]));if(pts.length)m.fitBounds(L.latLngBounds(pts).extend([BY[sel].lat,BY[sel].lon]),{padding:[20,20]})}}});drawWet();
 }
 function drawWet(){if(!LM)return;LM.springs.clearLayers();LM.gauges.clearLayers();
   const W2=WETDATA?.areas||{};
@@ -665,7 +673,7 @@ function drawPanel(){
   $('upT').innerHTML=ups.length?ups.map(x=>{const st=x.wsi>thr?(x.left>.3?'Pushing':'Emptied'):'Holding';const c=st==='Pushing'?'var(--push)':st==='Emptied'?'var(--lock)':'var(--quiet)';
     const tr=x.d3>3?'getting colder':x.d3<-3?'warming':'steady';
     return `<div><div><b>${esc(x.u.n)}</b><span>${st==='Holding'?'Open water, birds staying':st==='Pushing'?Math.round(x.left*100)+'% of birds still there · '+tr:'Mostly emptied'}</span></div><div class="bar"><i style="width:${clamp(x.wsi/(thr*3),0.02,1)*100}%;background:${c}"></i><u></u></div><span class="chip" style="background:${c}">${st}</span></div>`}).join(''):`<div><div>Nothing in this tool sits north of here yet. Its birds come from the boreal forest and arctic.</div></div>`;
-  drawRank();drawHist();drawCall();
+  drawRank();drawHist();drawCall();drawBands();
 }
 function drawHist(){const a=BY[sel],el=$('hist');if(!el)return;const H=HIST?.areas?.[sel];const out=[];
   const t0=dateOf(DATA.today),y0=t0.getMonth()>=9?t0.getFullYear():t0.getFullYear()-1;
@@ -682,6 +690,21 @@ function drawHist(){const a=BY[sel],el=$('hist');if(!el)return;const H=HIST?.are
     out.push(`<p><b>${esc(a.co)} County harvest, ${ly}:</b> ${h.toLocaleString()} ducks${g!=null?' and '+g.toLocaleString()+' geese':''}${hu?' by '+hu.toLocaleString()+' hunters':''}${dd?' · '+(h/dd).toFixed(1)+' ducks per hunter-day':''}${rank?' · #'+rank+' in Washington for ducks':''}.</p>
     <div class="hv">${ys.map((y,k)=>`<div><i style="height:${Math.max(3,v[k]/mx*100)}%" title="${y}: ${v[k].toLocaleString()} ducks"></i><span>'${y.slice(2)}</span></div>`).join('')}</div><p class="small muted">Ducks taken in ${esc(a.co)} County each season. Source: WDFW harvest reports.</p>`)}
   el.innerHTML=out.length?out.join(''):`<p class="small muted">${DATA.live?'Past-season data is still being built.':'Past seasons and county harvest show on the live site.'}</p>`}
+const REG={AB:'Alberta',BC:'British Columbia',SK:'Saskatchewan',MB:'Manitoba',NT:'Northwest Territories',YT:'Yukon',NU:'Nunavut',ON:'Ontario',AK:'Alaska',WA:'Washington',OR:'Oregon',ID:'Idaho',MT:'Montana',CA:'California',NV:'Nevada',UT:'Utah',WY:'Wyoming',ND:'North Dakota',SD:'South Dakota',CO:'Colorado',RU:'Russia'};
+function drawBands(){const el=$('bands');if(!el)return;const B=BANDS?.areas?.[sel];
+  if(!B){el.innerHTML=`<p class="small muted">${DATA.live?'Band-return data is still being built.':'Band returns show on the live site.'}</p>`;return}
+  const col=(k,g)=>{const x=B[k];if(!x||!x.n)return`<div><b>${g?'Geese':'Ducks'}</b><p class="small muted">No banded ${g?'geese':'ducks'} reported here yet.</p></div>`;
+    const tot=x.regions.reduce((a,r)=>a+r[1],0)||1,MO=[10,11,12,1,2],mm=MO.map(m=>x.months[m]||0),mx=Math.max(1,...mm);
+    return `<div><b>${g?'Geese':'Ducks'}</b><span class="small muted"> · ${x.n.toLocaleString()} bands</span>
+      ${x.regions.slice(0,5).map(([r,c])=>`<div class="brow ${g?'g':''}"><span>${esc(REG[r]||r)}<i style="width:${c/tot*100}%"></i></span><span>${Math.round(c/tot*100)}%</span></div>`).join('')}
+      <div class="mo ${g?'g':''}">${mm.map((v,k)=>`<div><i style="height:${Math.max(3,v/mx*100)}%"></i><span>${['Oct','Nov','Dec','Jan','Feb'][k]}</span></div>`).join('')}</div>
+      ${x.median_km?`<p class="small muted">Half were banded within ${Math.round(x.median_km*.621).toLocaleString()} miles.</p>`:''}</div>`};
+  el.innerHTML=`<p class="small">Where ducks and geese shot near here were banded, and the months they were taken. Turn on Band origins under Layers to see them on the map.</p><div class="bcols">${col('ducks',false)}${col('geese',true)}</div><p class="small muted">Source: USGS Bird Banding Laboratory, 1960 to present; banding spots are rounded to 1-degree blocks.</p>`;
+  if(LM?.origins&&LM.m.hasLayer(LM.origins))drawOrigins()}
+function drawOrigins(){if(!LM)return;LM.origins.clearLayers();const B=BANDS?.areas?.[sel],a=BY[sel];if(!B)return;
+  for(const [k,c] of [['ducks','#ff6a13'],['geese','#6fc3e0']]){const bl=B[k]?.blocks||[],mx=Math.max(1,...bl.map(b=>b[2]));
+    for(const [lat,lon,n] of bl){const w=n/mx;L.polyline([[lat,lon],[a.lat,a.lon]],{pane:'line',color:c,weight:1+3*w,opacity:.15+.5*w,interactive:false}).addTo(LM.origins);
+      L.circleMarker([lat,lon],{pane:'wet',radius:3+9*Math.sqrt(w),color:'#fff',weight:1,fillColor:c,fillOpacity:.85}).bindTooltip(`${n} ${k} banded here`).addTo(LM.origins)}}}
 function drawRank(){
   const stF=$('stF').value,i=day,home=BY[store.get('gp_fly_home','wa_basin')]||BY.wa_basin;
   const L=HUNT.filter(a=>!stF||a.st===stF).map(a=>{const b=both(a.id,i);return {a,p:pressure(a.id,i),b,v:top2(b)}}).filter(x=>x.p&&x.v).sort((x,y)=>y.v.score-x.v.score);
@@ -783,7 +806,7 @@ function route(){const h=location.hash.slice(1);
   if(v==='areas')drawFavs();if(v==='reports')drawReports();}
 
 /* ---------- boot ---------- */
-let WETDATA=null,HIST=null,HARV=null;
+let WETDATA=null,HIST=null,HARV=null,BANDS=null;
 const getJ=async u=>{try{const r=await fetch(u,{cache:'no-store'});return r.ok?await r.json():null}catch(e){return null}};
 // NWS on top of the model blend: real station readings replace modeled past days; the official forecast is
 // blended into the next 7 days (40% NWS, 60% models).
@@ -794,7 +817,7 @@ function mergeNws(j){const N=j.feeds?.nws?.areas;if(!N)return;
       if(i<j.today&&o){r.t[i]=o.mean;if(r.tmin)r.tmin[i]=o.lo;if(r.tmax)r.tmax[i]=o.hi;r.obs[i]=1}
       else if(i>=j.today&&i<=j.today+7&&f&&f.lo!=null&&f.hi!=null){const nm=(f.lo+f.hi)/2;r.t[i]=+(.6*r.t[i]+.4*nm).toFixed(1);if(r.tmin)r.tmin[i]=+(.6*r.tmin[i]+.4*f.lo).toFixed(1);if(r.tmax)r.tmax[i]=+(.6*r.tmax[i]+.4*f.hi).toFixed(1);r.nws=1}}
     r.station=nw.station}}
-async function loadWet(){[WETDATA,HIST,HARV]=await Promise.all([getJ('/data/flyway-water.json'),getJ('/data/flyway-history.json'),getJ('/data/flyway-harvest.json')])}
+async function loadWet(){[WETDATA,HIST,HARV,BANDS]=await Promise.all([getJ('/data/flyway-water.json'),getJ('/data/flyway-history.json'),getJ('/data/flyway-harvest.json'),getJ('/data/flyway-bands.json')])}
 async function load(){
   const own=/(^|\.)(big)?gameplanner\.com$|(^|\.)elk-planner\.pages\.dev$/.test(location.hostname)||/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   try{const r=await fetch('/api/flyway',{cache:'no-store'});if(r.ok){const j=await r.json();if(j&&j.areas&&j.start){j.live=true;mergeNws(j);const t=new Date();t.setHours(0,0,0,0);j.today=clamp(Math.round((t-parseD(j.start))/864e5),0,j.n-1);return j}}}catch(e){}
