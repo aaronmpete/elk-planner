@@ -72,8 +72,7 @@ def find_item():
     items.sort(key=lambda i: re.search(r"1960-(\d{4})", i["title"]).group(1), reverse=True)
     if not items:
         raise SystemExit("no banding dataset found on ScienceBase")
-    print("dataset:", items[0]["title"], items[0]["id"], flush=True)
-    return items[0]["id"]
+    return items
 
 
 def files_of(item_id, depth=0):
@@ -178,8 +177,19 @@ def num(v):
 
 
 def main():
-    item = find_item()
-    files = files_of(item)
+    # newest release whose duck and goose file downloads directly (the newest ones sit in ScienceBase's cloud
+    # store, which needs a login); a release or two older only lacks the latest seasons
+    files = None
+    for it in find_item()[:5]:
+        fl = files_of(it["id"])
+        wf = [f for f in fl if f[0] and re.search(r"grp_0?1-10|grp_01|waterfowl", f[0], re.I) and f[0].lower().endswith(".zip")]
+        direct = [f for f in wf if f[0] not in ROW_OF and f[1] and "/catalog/file/get/" in f[1]]
+        print("dataset:", it["title"], "| waterfowl file direct:", bool(direct), [f[0] for f in wf][:3], flush=True)
+        if direct:
+            files = fl
+            break
+    if files is None:
+        raise SystemExit("no release with a directly downloadable waterfowl file")
     ITEM_OF.update({f[0]: f[4] for f in files})
     files = [(n, u, sz, alt) for n, u, sz, alt, _ in files]
     for n, u, sz, alt in files:
