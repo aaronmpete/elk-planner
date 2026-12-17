@@ -470,3 +470,10 @@ td.nowrap, span.nowrap { white-space: nowrap; }
 .ep-linkbtn { background: none; border: 0; padding: 0; font: inherit; color: var(--blaze); text-decoration: underline; cursor: pointer; }
 .ep .ep-rtable th[tabindex] { cursor: pointer; }
 .ep .ep-hunit { text-align: right; white-space: nowrap; }
+/* draw list: the Hunt column stays put while the table scrolls sideways */
+.ep .ep-freeze th:first-child, .ep .ep-freeze td:first-child { position: sticky; left: 0; z-index: 2; background: var(--color-panel); box-shadow: 1px 0 0 var(--color-border-line); }
+.ep .ep-freeze tbody tr:hover td:first-child { background: color-mix(in srgb, var(--series-1) 7%, var(--color-panel)); }
+@media (max-width: 640px) {
+  .ep .ep-freeze .ep-starw { display: none; }
+  .ep .ep-freeze .ep-star.sm { padding: 4px 9px; min-width: 34px; }
+}
