@@ -9,10 +9,14 @@ on:
   schedule:
     - cron: "23 14 3 * *"
   push:
+    branches: [main]
     paths:
       - "pipeline/flyway_*.py"
-      - "functions/api/_flyway.js"
       - ".github/workflows/flyway-history.yml"
+# one build at a time: the weather archive rate-limits parallel pulls
+concurrency:
+  group: flyway-history
+  cancel-in-progress: true
 permissions:
   contents: write
 jobs:
