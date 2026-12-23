@@ -230,7 +230,7 @@ nav a.on{background:rgba(255,255,255,.12);color:#fff;font-weight:600}
         <p class="small muted" id="conf" style="margin:-6px 0 8px"></p>
         <h3>Open water</h3>
         <div class="water" id="water"></div>
-        <h3 style="margin-top:14px">Birds reported</h3>
+        <h3 id="birdsH" style="margin-top:14px" hidden>Birds reported</h3>
         <div id="birds"></div>
         <h3 style="margin-top:14px">When they're here</h3>
         <div id="season"></div>
@@ -352,7 +352,7 @@ form.rep .full{grid-column:1/-1}
     <tr><td><span class="chip" style="background:var(--lock)">Lock-up</span></td><td>Even the creeks are freezing. Most birds leave; follow them south.</td></tr>
   </tbody></table>
   <h3>5. The hunt rating (1–10)</h3>
-  <p>Each morning gets one rating for ducks and one for geese. Migration pressure is three quarters of it. The rest is the morning itself: wind (8 to 20 mph is best; dead calm or a gale costs points), clouds, snow or light rain at shooting light, fog, a falling barometer, a full moon (birds feed at night), open moving water once the ponds freeze, and big eBird counts nearby. That adds up on a 100-point scale, divided by 10. A lock-up caps it at 3.</p>
+  <p>Each morning gets one rating for ducks and one for geese. Migration pressure is three quarters of it. The rest is the morning itself: wind (8 to 20 mph is best; dead calm or a gale costs points), clouds, snow or light rain at shooting light, fog, a falling barometer, a full moon (birds feed at night), and open moving water once the ponds freeze. That adds up on a 100-point scale, divided by 10. A lock-up caps it at 3.</p>
   <p>Rough guide: 1–3 slow, 4–5 fair, 6–7 good, 8–10 excellent. Each dot on the map shows the better of the two for the day on the slider. Tap a dot to see what's driving it.</p>
   <h3>6. The flyway layer</h3>
   <p>Tap Flyway on the map to see where your birds come from. Each line is a corridor from USGS band returns since 1960: the dot is where the birds were banded and the line ends where hunters in Washington, Oregon, Idaho or Montana shot them, in the month of the day on the slider. Only the biggest corridors are drawn, and thicker lines carry more birds. The Bird Banding Lab rounds locations to 1-degree blocks.</p>
@@ -364,7 +364,7 @@ form.rep .full{grid-column:1/-1}
   <p>Tap Radar on the map and the slider becomes a radar loop: the last 6 hours of NOAA NEXRAD radar, then forecast radar from NOAA's HRRR model for about the next 12 hours. That's as far ahead as forecast radar goes. For the days after that, use the day slider and the freeze line.</p>
   <p>Radar can see birds too, but only close to a radar site. Wintering ducks lift off to feed about 20–30 minutes after sunset, flying a few hundred feet up, and research using these radars picked those flights up out to about 50 miles. Farther out, the beam passes over them: at Moses Lake and Potholes, about 85 miles from the Spokane radar, it's more than a mile up. Spots close enough to a radar include Skagit, Ridgefield, Turnbull, the Treasure Valley, Freezout Lake, Walla Walla, Sprague Lake and the Tri-Cities. On radar a dusk flight looks like faint blue-green echoes blooming out of lakes and refuges on a clear evening, which is easy to confuse with ground clutter and light snow, so we don't flag birds on the map yet.</p>
   <h3>Data</h3>
-  <p>Forecasts blend up to seven weather models (NOAA's calibrated National Blend counts double, plus GFS, ECMWF, Canada's GEM and 2.5 km HRDPS, Germany's ICON and the UK Met Office) through Open-Meteo, then mix in the National Weather Service's official forecast for the next 7 days. Past days use real thermometer readings from the nearest weather station where there is one. Stream gauges, Weather Service alerts and eBird sightings come in separately. Everything is pulled every hour on the live site (about as often as the weather models themselves update), with open pages checking for new data every 5 minutes. Each model's numbers are stored separately, so over the season we can score which one is most accurate for each area. It's a model, not a bird count: check it against your own field reports, and against eBird and state survey counts as those get added.</p>
+  <p>Forecasts blend up to seven weather models (NOAA's calibrated National Blend counts double, plus GFS, ECMWF, Canada's GEM and 2.5 km HRDPS, Germany's ICON and the UK Met Office) through Open-Meteo, then mix in the National Weather Service's official forecast for the next 7 days. Past days use real thermometer readings from the nearest weather station where there is one. Stream gauges and Weather Service alerts come in separately. Everything is pulled every hour on the live site (about as often as the weather models themselves update), with open pages checking for new data every 5 minutes. Each model's numbers are stored separately, so over the season we can score which one is most accurate for each area. It's a model, not a bird count: check it against your own field reports, and against eBird and state survey counts as those get added.</p>
   <h3>Sources</h3>
   <ul class="small">
     <li><a href="https://bioone.org/journals/Journal-of-Wildlife-Management/volume-74/issue-1/2008-524/Weather-Related-Indices-of-AutumnWinter-Dabbling-Duck-Abundance-in-Middle/10.2193/2008-524.full">Schummer et al. 2010, Weather-related indices of autumn–winter dabbling duck abundance</a></li>
@@ -708,7 +708,7 @@ function drawPanel(){
   const AL=DATA.feeds?.alerts?.areas?.[sel]||[];$('alerts').innerHTML=AL.slice(0,3).map(x=>`<div class="alert"><b>${esc(x.ev)}</b>${x.end?' until '+esc(new Date(x.end).toLocaleString([], {weekday:'short',hour:'numeric'})):''}</div>`).join('');
   const BD=DATA.feeds?.birds?.areas?.[sel];
   $('birds').innerHTML=BD?`<div class="bird"><div><b>${(BD.dabblers+BD.divers).toLocaleString()}</b><span>Ducks</span></div><div><b>${BD.geese.toLocaleString()}</b><span>Geese and swans</span></div><div><b>${BD.species.length}</b><span>Species</span></div></div><ul class="splist">${BD.species.slice(0,6).map(x=>`<li>${esc(x.n)}${x.c?': '+x.c.toLocaleString():''}${x.loc?' <span class="muted">· '+esc(x.loc)+'</span>':''}</li>`).join('')}</ul><p class="small muted">Latest count of each species within about 30 miles, past 7 days. Source: eBird.</p>`
-    :`<p class="small muted">${DATA.live?'eBird sightings switch on once the eBird key is added.':'Live eBird sightings show here on the site.'}</p>`;
+    :'';$('birdsH').hidden=!BD;   // no sightings feed: no section
   const why=[];
   if(p.source)why.push(p.wsi>thr?`Severity ${p.wsi.toFixed(0)} is past the ${thr} threshold, so birds here are being pushed south.`:`Severity ${p.wsi.toFixed(0)} is under ${thr}: open water and feed are holding birds.`);
   else{
@@ -810,7 +810,7 @@ function drawRank(){
 }
 /* ---------- the hunt rating, 1-10 ----------
    Each morning's score = 75% migration pressure + shooting-hours conditions (wind, clouds, snow or rain, fog,
-   pressure trend, moon) + open water + birds reported nearby, on a 100-point scale; the rating is that / 10. */
+   pressure trend, moon) + open water, on a 100-point scale; the rating is that / 10. */
 const avg=xs=>{const v=xs.filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null},sum=xs=>xs.reduce((a,b)=>a+(b||0),0);
 const DIR=d=>['N','NE','E','SE','S','SW','W','NW'][Math.round(d/45)%8];
 const SKY=c=>c==null?'':c>=95?'Thunderstorms':c>=85?'Snow showers':c>=80?'Rain showers':c>=71&&c<=77?'Snow':c>=61&&c<=67?'Rain':c>=51&&c<=57?'Drizzle':c===45||c===48?'Fog':c===3?'Overcast':c===2?'Partly cloudy':c===1?'Mostly clear':'Clear';
@@ -838,7 +838,6 @@ function verdict(id,i){const p=pressure(id,i);if(!p||p.source)return null;const 
   else if(r.pr&&i>0&&r.pr[i]-r.pr[i-1]<=-4)add(4,'Pressure dropping: weather moving in');
   if(moon(dateOf(i).getTime()+12*36e5).ill>=90)add(-3,'Full moon: birds feed at night');
   if(p.st==='Moving water')add(10,'Ponds frozen: birds stacked on open, moving water');
-  const BD=DATA.feeds?.birds?.areas?.[id];if(BD&&i<=DATA.today+2){const c=sp==='goose'?BD.geese:BD.dabblers+BD.divers;if(c>=1000)add(6,`${c.toLocaleString()} ${sp==='goose'?'geese':'ducks'} reported nearby this week (eBird)`)}
   let score=Math.round(clamp(p.score*.75+adj+12,0,100));
   if(p.st==='Lock-up'){score=Math.min(score,25);why.push([-40,'Everything is freezing: birds are leaving'])}
   const rt=clamp(Math.round(score/10),1,10);
