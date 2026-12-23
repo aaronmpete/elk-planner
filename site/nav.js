@@ -15,14 +15,15 @@
   const wfLink = (code) => { const a = mk('a', { href: '/waterfowl/?st=' + code, text: 'Waterfowl' }); if (here.startsWith('/waterfowl/') && new URLSearchParams(location.search).get('st') === code) a.className = 'on'; return a; };
   const planners = mk('div', { class: 'bgn-planners' }, ...STATES.map(([name, slug, code]) => mk('div', { class: 'bgn-state' },
     mk('span', { class: 'bgn-sname', text: name }), link(`/${slug}/elk/`, 'Elk'), link(`/${slug}/deer/`, 'Deer'), code ? wfLink(code) : mk('span', { class: 'bgn-none' }))));
-  const drop = mk('details', { class: 'bgn-drop' }, mk('summary', { text: 'Planners' }), planners);
-  const sl = link('/compare/', '★ Shortlist'); sl.append(mk('span', { class: 'bgn-count', text: ' (' + count() + ')' }));
-  const acct = link('/account/', '👤 Sign in', 'ep-acct');
-  const links = mk('div', { class: 'bgn-links' }, drop, sl, link('/plan/', '🗓 Plan'), link('/deadlines/', '📅 Deadlines'), acct);
+  const drop = mk('details', { class: 'bgn-drop' }, mk('summary', { text: 'States' }), planners);
+  const sl = link('/compare/', 'Saved'); sl.append(mk('span', { class: 'bgn-count', text: ' (' + count() + ')' }));
+  const acct = link('/account/', 'Sign in', 'ep-acct');
+  const links = mk('div', { class: 'bgn-links' }, link('/', 'Find a hunt'), drop, link('/waterfowl/', 'Waterfowl'), link('/deadlines/', 'Deadlines'), link('/plan/', 'Draw plan'), sl, acct);
   const btn = mk('button', { type: 'button', class: 'bgn-btn', 'aria-expanded': 'false', 'aria-controls': 'bgn-panel', 'aria-label': 'Menu' }, mk('span'), mk('span'), mk('span'));
   const panel = mk('div', { class: 'bgn-panel', id: 'bgn-panel', hidden: '' },
-    mk('p', { class: 'bgn-h', text: 'Planners' }), planners.cloneNode(true),
-    mk('div', { class: 'bgn-plinks' }, link('/', 'Home'), link('/compare/', '★ Shortlist (' + count() + ')'), link('/plan/', '🗓 Plan'), link('/deadlines/', '📅 Deadlines'), link('/account/', '👤 Sign in', 'ep-acct')));
+    mk('div', { class: 'bgn-plinks' }, link('/', 'Find a hunt'), link('/waterfowl/', 'Waterfowl'), link('/deadlines/', 'Deadlines'), link('/plan/', 'Draw plan'), link('/compare/', 'Saved (' + count() + ')'), link('/account/', 'Sign in', 'ep-acct')),
+    mk('p', { class: 'bgn-h', text: 'States' }), planners.cloneNode(true),
+    null);
   const bar = mk('nav', { class: 'bgn', 'aria-label': 'Site' }, mk('div', { class: 'bgn-in' }, mk('a', { href: '/', class: 'bgn-brand', text: 'Big Game Planner' }), links, btn), panel);
 
   const close = () => { panel.hidden = true; btn.setAttribute('aria-expanded', 'false'); bar.classList.remove('open'); };

@@ -105,6 +105,7 @@ Promise.all([load(), loadMig(), loadLand(), loadRec(), loadFire(), loadFees(), l
 
 function start(S) {
   const C = S.config;
+  const BG = window.BGP || null;   // ratings and plain words (rate.js)
   const U = C.unitWord, Us = C.unitsWord, Z = C.zoneWord, Zs = C.zonesWord;
   const DRAW = C.tagMode === 'draw';
   const NOTAG = C.tagMode === 'none';   // no tag picker (e.g. statewide deer tags)
@@ -294,6 +295,8 @@ function start(S) {
     // On the planner the selected unit follows the #1 ranked unit until someone taps a unit (pk=1 in the link).
     // Unit pages always take u. Older links carry u without pk: those start on the #1 unit too.
     PICKED = root.getAttribute('data-view') === 'unit' || (h.get('pk') === '1' && h.has('u'));
+    if (BG && !h.has('w') && MNAME[BG.KEYW[BG.me.w][code.slice(0, 2)]]) EP.method = BG.KEYW[BG.me.w][code.slice(0, 2)];
+    if (BG && !h.has('r') && BG.me.home) EP.res = BG.me.home === code.slice(0, 2) ? 'r' : 'nr';
     if (!MNAME[EP.method]) EP.method = C.weapons[0].key;
     if (!W_YEARS[EP.win]) EP.win = '5';
     if (EP.zone && !zoneInfo.has(EP.zone)) EP.zone = '';
@@ -421,7 +424,7 @@ function start(S) {
   const SLABEL = { fit: 'Best match for my priorities', combo: 'Best chance to fill a tag (draw × success)', draw: 'Easiest draw',
     success: 'Most ' + SP.plural + ' taken per hunter', bullSucc: 'Most ' + SP.males + ' taken per hunter', sixSucc: 'Trophy odds (' + TROPHY_LC + ' per hunter)',
     quiet: 'Least crowded public land', publicShare: 'Most public land', trophy10: 'Trophy units (' + SP.trophy + ' share of ' + SP.males + ', 10 years)' };
-  // "My priorities": each picked factor becomes a 0–100 percentile among units with 25+ hunters a year, and the score is their average.
+  // "My priorities": each picked factor becomes a 0–100 percentile among units with 50+ hunters a year, and the score is their average.
   const PRI = [
     { k: 'd', t: 'Easy draw', ok: () => ODDS(), v: (r) => r['draw_' + EP.tag] },
     { k: 's', t: 'High success', ok: () => true, v: (r) => r.success },
@@ -433,7 +436,7 @@ function start(S) {
   ];
   const priDefault = () => HAS6 ? (ODDS() ? 'dst' : 'stq') : (ODDS() ? 'dsq' : 'sqp');
   const priOn = () => { const p = PRI.filter((x) => x.ok() && (EP.pri || priDefault()).includes(x.k)); return p.length ? p : PRI.filter((x) => x.ok() && priDefault().includes(x.k)); };
-  const RELIABLE = 25;   // hunters a year; below this a few lucky hunters can top any rate
+  const RELIABLE = 50;   // hunters a year; below this a few lucky hunters can top any rate
   function scoreRows(rows) {
     const solid = rows.filter((r) => r.hunters >= RELIABLE);
     const rank = (vals) => { const s = vals.filter((v) => v != null).sort((a, b) => a - b); return (v) => v == null || !s.length ? null : (d3.bisectLeft(s, v) + d3.bisectRight(s, v)) / 2 / s.length; };
@@ -460,6 +463,7 @@ function start(S) {
     if (r.publicShare != null && r.publicShare < TROPHY_PRIVATE) out.push('Mostly private: only ' + pct(r.publicShare) + ' public land, so big ' + SP.males + ' here may come largely from private ground (outfitters, landowner tags).');
     return out;
   };
+  const AREA_ONLY = (r) => hasLegal && /^not set/i.test(r.legal || '');   // Washington: no GMU-wide season, only inside a small elk area
   const sortRows = (rows, k, dir) => rows.sort((a, b) => {
     const x = a[k], y = b[k];
     if (x == null && y == null) return 0;
@@ -477,12 +481,13 @@ function start(S) {
     scoreRows(rows);
     const k = key(EP.sort), out = sortRows(rows, k, EP.dir);
     // Rates from a handful of hunters swing wildly, so tiny units go below the rest when ranking best-first.
-    return RATES.test(k) && EP.dir !== 'asc' ? [...out.filter((r) => r.hunters >= RELIABLE), ...out.filter((r) => r.hunters < RELIABLE)] : out;
+    const lead = (r) => r.hunters >= RELIABLE && !AREA_ONLY(r);
+    return RATES.test(k) && EP.dir !== 'asc' ? [...out.filter(lead), ...out.filter((r) => !lead(r))] : out;
   };
   const selRow = () => unitStats.find((r) => r.unit === EP.sel && r.win === EP.win && r.method === EP.method) || null;
   const topRows = () => {
     const k = mapKey(), dir = (MLABEL[EP.sort] ? EP.dir : 'desc') === 'asc' ? 1 : -1;
-    return shown().filter((r) => r[k] != null && r.hunters >= RELIABLE && !pubFlag(r.publicShare)).sort((a, b) => dir * (a[k] - b[k]));
+    return shown().filter((r) => r[k] != null && r.hunters >= RELIABLE && !AREA_ONLY(r) && !pubFlag(r.publicShare)).sort((a, b) => dir * (a[k] - b[k]));
   };
 
   // ---------- page skeleton ----------
@@ -491,8 +496,10 @@ function start(S) {
   const take = el('p', { class: 'ep-take', 'aria-live': 'polite' });
   const spTabs = el('nav', { class: 'ep-sptabs', 'aria-label': C.name + ' species' });
   const modeBar = el('div', { class: 'ep-modebar' });
-  root.append(el('header', { class: 'band' }, el('p', { class: 'ep-crumb' }, el('a', { href: '/', text: 'Big Game Planner' }), ' / ', el('a', { href: '/#species=' + SP.key, text: C.name }), ' / ' + SPNAME, slLink()), el('h1', { text: C.title }), spTabs, modeBar, take));
+  root.append(el('header', { class: 'band' }, el('p', { class: 'ep-crumb' }, el('a', { href: '/', text: 'Big Game Planner' }), ' / ', el('a', { href: '/#species=' + SP.key, text: C.name }), ' / ' + SPNAME), el('h1', { text: C.title }), spTabs, modeBar, BG ? null : take));
   take.classList.add('ep-gen');
+  const picks = el('section', { class: 'pickbox' });
+  if (BG) root.append(picks);
   fetch('/data/nav.json?v=' + (document.currentScript ? '' : '') + Date.now().toString(36).slice(0, -3)).then((r) => r.json()).then((nav) => {
     const st = nav.find((n) => n.slug === C.state);
     if (!st || st.species.length < 2) return;
@@ -507,6 +514,7 @@ function start(S) {
       const b = el('button', { type: 'button', class: String(v) === String(cur) ? 'on' : null, 'aria-pressed': String(String(v) === String(cur)), text: t });
       b.addEventListener('click', () => {
         EP[name] = v;
+        if (BG && name === 'method' && BG.wOf(v) !== 'x') BG.saveMe({ w: BG.wOf(v) });
         s.querySelectorAll('button').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
         if (name === 'tag') { if (!DRAW && EP.zone && EP.tag && zoneInfo.get(EP.zone).area !== EP.tag) EP.zone = ''; buildHeads(); }
         redraw();
@@ -542,9 +550,10 @@ function start(S) {
   function resSwitch() {
     const b = el('button', { type: 'button', role: 'switch', class: 'ep-switch', 'aria-checked': String(EP.res === 'r') },
       el('span', { class: 'ep-sw-off', text: 'Nonresident' }), el('span', { class: 'ep-sw-track', 'aria-hidden': 'true' }, el('span', { class: 'ep-sw-knob' })), el('span', { class: 'ep-sw-on', text: 'Resident' }));
-    b.setAttribute('aria-label', 'Idaho resident');
+    b.setAttribute('aria-label', C.name + ' resident');
     b.addEventListener('click', () => {
       EP.res = EP.res === 'r' ? 'nr' : 'r';
+      if (BG) BG.saveMe({ home: EP.res === 'r' ? code.slice(0, 2) : BG.me.home === code.slice(0, 2) ? '' : BG.me.home });
       b.setAttribute('aria-checked', String(EP.res === 'r'));
       if (EP.res === 'r' && (EP.sort === 'combo' || EP.sort === 'draw')) { EP.sort = 'fit'; EP.dir = 'desc'; }
       redraw();
@@ -555,17 +564,16 @@ function start(S) {
   // Zone and crowding filters sit in a collapsed "More filters" box; it opens on its own when one is in use.
   const moreSum = el('summary', {});
   const moreBox = el('details', { class: 'ep-more', open: !!(EP.zone || EP.max) }, moreSum,
-    el('div', { class: 'ep-more-body' }, ZONES ? ctl(cap(Z), zoneSel) : null, ctl('Max. hunters per year', maxSel), ctl('Drive time from your ZIP', driveCtl(() => { moreCount(); redraw(); }))));
+    el('div', { class: 'ep-more-body' }, ctl('Years to average', seg('win', WINOPTS, EP.win, 'Years to average')),
+      NOTAG || C.residency ? null : ctl(C.tagLabel, seg('tag', tagOpts, EP.tag, C.tagLabel)), ZONES ? ctl(cap(Z), zoneSel) : null, pubLbl, ctl('Max. hunters per year', maxSel), ctl('Drive time from your ZIP', driveCtl(() => { moreCount(); redraw(); }))));
   const moreCount = () => { const n = [EP.zone, EP.max, DRIVE.ll && DRIVE.hrs && DRIVE.hrs < DRIVE_MAX].filter(Boolean).length; moreSum.textContent = 'More filters' + (n ? ' (' + n + ' on)' : ''); };
   moreCount();
   [zoneSel, maxSel].forEach((x) => x.addEventListener('change', moreCount));
   root.append(el('div', { class: 'ep-controls' },
     ctl(C.methodWord || 'Weapon', seg('method', C.weapons.map((w) => [w.key, w.label]), EP.method, C.methodWord || 'Weapon')),
-    ctl('Averaging window', seg('win', WINOPTS, EP.win, 'Averaging window')),
-    NOTAG ? null : C.residency ? el('div', { class: 'ep-stack' }, tagLbl = ctl(C.tagLabel, seg('tag', tagOpts, EP.tag, C.tagLabel)), resSwitch()) : ctl(C.tagLabel, seg('tag', tagOpts, EP.tag, C.tagLabel)),
-    el('div', { class: 'ep-rankby' }, ctl('Rank ' + Us + ' by', sortSel), priBox), pubLbl, moreBox));
+    C.residency && !NOTAG ? el('div', { class: 'ep-stack' }, tagLbl = ctl(C.tagLabel, seg('tag', tagOpts, EP.tag, C.tagLabel)), resSwitch()) : null,
+    el('div', { class: 'ep-rankby' }, ctl('Rank ' + Us + ' by', sortSel), priBox), moreBox));
   const intro = el('p', { class: 'ep-note', text: C.intro });
-  root.append(intro);
 
   const kState = el('div', { class: 'ep-big' }), kStateL = el('p', { class: 'ep-kl' }), kStateS = el('div', { class: 'ep-sub' });
   const kTop = el('div', { class: 'ep-big' }), kTopL = el('p', { class: 'ep-kl' }), kTopS = el('div', { class: 'ep-sub' });
@@ -577,7 +585,7 @@ function start(S) {
   const kTopD = el('details', { class: 'ep-kdet' }, kTopSum, kTopB);
   const kSelL = el('p', { class: 'ep-kl' });
   const kSel = el('div', { class: 'ep-big' }), kSelS = el('div', { class: 'ep-sub' }), kSelA = el('a', { class: 'ep-open' });
-  root.append(el('div', { class: 'ep-kpis' },
+  const kpis = (el('div', { class: 'ep-kpis' },
     el('div', { class: 'ep-card' }, kStateL, kState, kStateS, kStateD),
     el('div', { class: 'ep-card' }, kTopL, kTop, kTopS, kTopD),
     el('div', { class: 'ep-card' }, kSelL, kSel, kSelS, kSelA)));
@@ -586,7 +594,7 @@ function start(S) {
   const FEESP = FEES && FEES[SP.key];
   const costBox = el('div', { class: 'ep-costs' });
   const costCap = el('p', { class: 'ep-cap' });
-  if (FEESP) root.append(el('section', { class: 'ep-card ep-costcard' }, el('h2', { text: 'What it costs' }), costCap, costBox));
+  if (FEESP) root.append(el('section', { class: 'ep-card ep-costcard', 'data-shut': '1' }, el('h2', { text: 'What it costs' }), costCap, costBox));
   const usd = (v) => '$' + d3.format(',')(Math.round(v * 100) / 100).replace(/(\.\d)$/, '$10');
   const costWho = () => {
     const keys = C.weapons.map((w) => w.key);
@@ -624,13 +632,15 @@ function start(S) {
 
   const card = (title, cap, body) => el('section', { class: 'ep-card' }, title, el('p', { class: 'ep-cap', text: cap }), body);
   const mapTitle = el('h2'), mapBox = el('div', { class: 'ep-map' });
-  root.append(card(mapTitle, 'Each ' + lu + ' is shaded by the score you\'re ranking by: ' + SHADE + ' green is better. ' + (SHADE === 'lighter' ? 'Unshaded' : 'Gray') + ' ' + Us + ' are filtered out or have no data for this weapon. The color scale is set by ' + Us + ' with 25+ hunters a year, so tiny ' + Us + ' with a lucky year don\'t wash out the rest. Orange outlines mark the top 5 (among ' + Us + ' with 25+ hunters a year). Red stripes mark ' + Us + ' under your public-land flag.' + (S.split ? ' The thin dark line marks the ' + C.tagOptions.join(' / ') + (C.areaColumn ? ' split.' : ' tag split.') : '') + ' ' + cap(U) + ' numbers are labeled where they fit; the smallest ' + Us + ' may go unlabeled. Point at a ' + lu + ' for its numbers; tap one to open its page.' + (MIG ? ' Blue dots mark ' + Us + ' with ' + MIGBY() + '-mapped ' + MIG.species + ' winter range or migration corridors. Open a ' + lu + ' page to see the herds and the migration layer.' : ''), mapBox));
+  root.append(card(mapTitle, 'Each ' + lu + ' is shaded by the score you\'re ranking by: ' + SHADE + ' green is better. ' + (SHADE === 'lighter' ? 'Unshaded' : 'Gray') + ' ' + Us + ' are filtered out or have no data for this weapon. The color scale is set by ' + Us + ' with 50+ hunters a year, so tiny ' + Us + ' with a lucky year don\'t wash out the rest. Orange outlines mark the top 5 (among ' + Us + ' with 50+ hunters a year). Red stripes mark ' + Us + ' under your public-land flag.' + (S.split ? ' The thin dark line marks the ' + C.tagOptions.join(' / ') + (C.areaColumn ? ' split.' : ' tag split.') : '') + ' ' + cap(U) + ' numbers are labeled where they fit; the smallest ' + Us + ' may go unlabeled. Point at a ' + lu + ' for its numbers; tap one to open its page.' + (MIG ? ' Blue dots mark ' + Us + ' with ' + MIGBY() + '-mapped ' + MIG.species + ' winter range or migration corridors. Open a ' + lu + ' page to see the herds and the migration layer.' : ''), mapBox));
   const scatBox = el('div', { class: 'ep-chart' });
   const scatTitle = el('h2');
   const scatCap = el('p', { class: 'ep-cap' });
-  root.append(el('section', { class: 'ep-card' }, scatTitle, scatCap, scatBox));
+  root.append(el('section', { class: 'ep-card', 'data-shut': '1' }, scatTitle, scatCap, scatBox));
   const trendTitle = el('h2'), trendBox = el('div', { class: 'ep-trend' });
-  root.append(card(trendTitle, 'Single-season figures for one ' + lu + ' are built from a handful of hunters and animals, so they jump around. The bold line pools three seasons; the faint dots are single seasons. The ' + SP.trophy + ' point share is only shown for seasons with at least 10 ' + SP.males + ' (hollow marks along the bottom are seasons with fewer). Point anywhere on the chart for that year\'s counts.', trendBox));
+  const trendCard = card(trendTitle, 'Single-season figures for one ' + lu + ' are built from a handful of hunters and animals, so they jump around. The bold line pools three seasons; the faint dots are single seasons. The ' + SP.trophy + ' point share is only shown for seasons with at least 10 ' + SP.males + ' (hollow marks along the bottom are seasons with fewer). Point anywhere on the chart for that year\'s counts.', trendBox);
+  trendCard.setAttribute('data-shut', '1');
+  root.append(trendCard);
 
   const unitCount = el('span');
   const uHead = el('tr'), uBody = el('tbody');
@@ -665,7 +675,7 @@ function start(S) {
   const notes = el('ul');
   C.notes.forEach(([b, t]) => notes.append(el('li', {}, el('b', { text: b }), ' ' + t)));
   notes.append(el('li', {}, el('b', { text: 'Sources:' }), ' ' + C.sources));
-  root.append(el('details', {}, el('summary', { text: 'How these numbers are worked out, and what to watch for' }), notes));
+  root.append(el('details', {}, el('summary', { text: 'How these numbers are worked out, and what to watch for' }), intro, notes));
   root.append(el('p', { class: 'ep-foot', text: 'Data built ' + S.built + '. ' + C.foot }));
 
   // ---------- table columns ----------
@@ -907,7 +917,7 @@ function start(S) {
           el('div', { class: 'ep-sub', text: [x.zone && DRAW ? x.zone : x.name, pct(x.success, '.1%') + ' success', comma(x.hunters) + ' hunters/yr', pct(x.publicShare) + ' public'].filter(Boolean).join(' · ') }));
         return li;
       })) : el('p', { class: 'ep-sub', text: 'No ' + lu + ' matches these filters.' }), more,
-      el('p', { class: 'ep-sub', text: 'Ranked by ' + label(k).toLowerCase() + ' among ' + Us + ' with 25+ hunters a year. Tap a name for its page.' }));
+      el('p', { class: 'ep-sub', text: 'Ranked by ' + label(k).toLowerCase() + ' among ' + Us + ' with 50+ hunters a year. Tap a name for its page.' }));
     }
     kTopL.textContent = 'Top ' + U + ': ' + label(k);
     if (t) {
@@ -971,14 +981,14 @@ function start(S) {
     const by = new Map(rows.map((r) => [r.unit, r]));
     const all = new Map(unitStats.filter((r) => r.win === EP.win && r.method === EP.method).map((r) => [r.unit, r]));
     const feats0 = S.geo.features;
-    const vals = rows.filter((r) => r.hunters >= 25).map((r) => r[k]).filter((v) => v != null);
+    const vals = rows.filter((r) => r.hunters >= RELIABLE).map((r) => r[k]).filter((v) => v != null);
     const max = d3.max(vals) || d3.max(rows, (r) => r[k]) || 1;
     const css = getComputedStyle(document.documentElement);
     const stops = [1, 2, 3, 4, 5].map((i, n) => css.getPropertyValue('--map-' + i).trim() || ['#EEF3E0', '#BCD8A4', '#6FA77E', '#2C6B52', '#0F3A2C'][n]);
     const ramp = d3.interpolateRgbBasis(stops);
     const color = d3.scaleSequential(ramp).domain([0, max]).clamp(true);
     const darkFill = (v) => v != null && d3.lab(color(v)).l < 55;
-    const top = rows.filter((r) => r[k] != null && r.hunters >= 25).sort((a, b) => b[k] - a[k]).slice(0, 5).map((r) => r.unit);
+    const top = rows.filter((r) => r[k] != null && r.hunters >= RELIABLE && !AREA_ONLY(r)).sort((a, b) => b[k] - a[k]).slice(0, 5).map((r) => r.unit);
     const W = Math.max(280, mapBox.clientWidth);
     const [[x0, y0], [x1, y1]] = d3.geoBounds(S.geo);
     const proj = d3.geoConicConformal().parallels([y0 + (y1 - y0) / 6, y1 - (y1 - y0) / 6]).rotate([-(x0 + x1) / 2, 0]);
@@ -1097,8 +1107,8 @@ function start(S) {
     const W = Math.max(280, scatBox.clientWidth), H = 350, m = { t: 26, r: 18, b: 42, l: 48 };
     const x = ODDS() ? d3.scaleLinear().domain([0, 1.05]).nice().range([m.l, W - m.r])
       : d3.scaleLog().domain([Math.max(1, d3.min(pts, (d) => d.hunters) || 1), Math.max(10, d3.max(pts, (d) => d.hunters) || 10) * 1.15]).range([m.l, W - m.r]).clamp(true);
-    // Top of the chart: 10% above the highest unit with 25+ hunters a year. Tiny units above that are pinned to the top edge.
-    const solid = pts.filter((d) => d.hunters >= 25);
+    // Top of the chart: 10% above the highest unit with 50+ hunters a year. Tiny units above that are pinned to the top edge.
+    const solid = pts.filter((d) => d.hunters >= RELIABLE);
     const yTop = (d3.max(solid.length ? solid : pts, (d) => d.success) || 0.1) * 1.1;
     const y = d3.scaleLinear().domain([0, yTop]).range([H - m.b, m.t]);
     const yc = (v) => y(Math.min(v, yTop));
@@ -1122,7 +1132,7 @@ function start(S) {
       .style('stroke', (d) => over(d) ? 'var(--series-1)' : d.unit === EP.sel ? 'var(--color-fg)' : 'var(--color-bg)').style('stroke-width', (d) => over(d) || d.unit === EP.sel ? 2 : 1).style('cursor', 'pointer')
       .on('pointerenter pointermove', (ev, d) => { tip.style('display', null).html(''); rowTip(tip, d); tipAt(tip, ev, scatBox, 60); })
       .on('pointerleave', () => tip.style('display', 'none')).on('click', (ev, d) => select(d.unit));
-    const big = pts.filter((d) => d.hunters >= 25);
+    const big = pts.filter((d) => d.hunters >= RELIABLE);
     const lab = big.slice().sort((a, b) => (b[ODDS() ? 'combo_' + EP.tag : 'sixSucc'] || 0) - (a[ODDS() ? 'combo_' + EP.tag : 'sixSucc'] || 0)).slice(0, 5).map((d) => d.unit);
     big.slice().sort((a, b) => b.success - a.success).slice(0, 3).forEach((d) => { if (!lab.includes(d.unit)) lab.push(d.unit); });
     if (!lab.includes(EP.sel)) lab.push(EP.sel);
@@ -1157,7 +1167,7 @@ function start(S) {
     const H = m.t + PH + gap + P2 + BH + m.b;
     const x = d3.scalePoint().domain(years).range([m.l, W - m.r]).padding(0.3);
     const svg = d3.select(trendBox).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H).attr('role', 'img')
-      .attr('aria-label', `${uname(EP.sel)}: ${MNAME[EP.method]} success, share of ' + SP.males + ' with ' + SP.trophyPts + ' and hunters each year, ${FIRST} to ${LAST}, with three-season averages.`);
+      .attr('aria-label', `${uname(EP.sel)}: ${MNAME[EP.method]} success, share of ${SP.males} with ${SP.trophyPts} and hunters each year, ${FIRST} to ${LAST}, with three-season averages.`);
     const tip = d3.select(trendBox).append('div').attr('class', 'ep-tip').style('display', 'none');
     const xAxis = (top) => svg.append('g').attr('transform', `translate(0,${top})`).call(d3.axisBottom(x).tickValues(W < 760 ? years.filter((v) => v % 2 === 0) : years).tickFormat((v) => W < 1000 ? "'" + String(v).slice(2) : v))
       .call((g) => g.selectAll('line,path').style('stroke', 'var(--cds-chart-axis)'));
@@ -1222,8 +1232,8 @@ function start(S) {
   const openUnit = (u) => { location.href = unitHref(u); };
   const U_ = {};
   const rankOf = (r, k) => {
-    if (!r || r[k] == null || r.hunters < 25) return null;
-    const pool_ = unitStats.filter((x) => x.method === r.method && x.win === r.win && x.hunters >= 25 && x[k] != null);
+    if (!r || r[k] == null || r.hunters < 50) return null;
+    const pool_ = unitStats.filter((x) => x.method === r.method && x.win === r.win && x.hunters >= 50 && x[k] != null);
     return { rank: 1 + pool_.filter((x) => x[k] > r[k]).length, of: pool_.length };
   };
   const rankText = (rk) => rk ? '#' + rk.rank + ' of ' + rk.of + ' ' + Us : 'Too few hunters to rank';
@@ -1233,29 +1243,30 @@ function start(S) {
     U_.tabs = el('nav', { class: 'ep-sptabs', 'aria-label': 'This ' + lu + ' for other species' });
     U_.back = el('a', { href: BASE });
     root.replaceChildren(...[
-      el('header', { class: 'band' }, el('p', { class: 'ep-crumb' }, el('a', { href: '/', text: 'Big Game Planner' }), ' / ', el('a', { href: '/#species=' + SP.key, text: C.name }), ' / ', U_.back, U_.crumbUnit = el('span'), slLink()), U_.title, U_.star = el('div', { class: 'ep-starrow' }), U_.tabs, U_.sub, U_.flags = el('div', { class: 'ep-flags' })),
+      el('header', { class: 'band' }, el('p', { class: 'ep-crumb' }, el('a', { href: '/', text: 'Big Game Planner' }), ' / ', el('a', { href: '/#species=' + SP.key, text: C.name }), ' / ', U_.back, U_.crumbUnit = el('span')), U_.title, U_.star = el('div', { class: 'ep-starrow' }), U_.tabs, U_.sub, U_.flags = el('div', { class: 'ep-flags' })),
+      BG ? (U_.short = el('section', { class: 'ep-card short' })) : null,
       el('div', { class: 'ep-controls' },
         ctl(C.methodWord || 'Weapon', seg('method', C.weapons.map((w) => [w.key, w.label]), EP.method, C.methodWord || 'Weapon')),
-        ctl('Averaging window', seg('win', WINOPTS, EP.win, 'Averaging window')),
+        ctl('Years to average', seg('win', WINOPTS, EP.win, 'Years to average')),
         DRAW && !NOTAG ? ctl('Draw odds for', seg('tag', tagOpts, EP.tag, 'Draw odds for')) : null,
         DRAW && C.residency ? resSwitch() : null),
       U_.kpis = el('div', { class: 'ep-kpis' }),
       el('section', { class: 'ep-card' }, U_.mapTitle = el('h2'), el('p', { class: 'ep-cap', text: window.L ? 'The ' + lu + ' is outlined in orange; neighboring ' + Us + ' in white. Drag to pan, pinch or use + and − to zoom, and click a neighbor to open its page. Use the layer button at the top right to switch to topo or turn on public land by agency (BLM data; state and private land show uncolored). Satellite photos are USGS aerial imagery.' + (MIG ? ' The migration layer (same button) shows ' + MIGBY() + '-mapped ' + MIG.species + ' winter range, migration corridors and stopovers.' : '') + (FIRE ? ' The wildfire layer shows fires since ' + FIRE.first + ', colored by age.' : '') + (SNOW ? ' The snow layer shows typical snow depth for a given week; slide to change the week.' : '') + (WATER ? ' The springs layer shows every spring and seep on USGS maps and places named a wallow: mapped water only, some dry up by late summer, and how thoroughly springs were mapped varies from one area to the next.' : '') + ' ' + cap(U) + ' lines are simplified, so check exact boundaries in the regulations.' : 'The ' + lu + ' is outlined in orange. Neighboring ' + Us + ' are shaded by success for the same weapon and window, ' + SHADE + ' green being better. Tap a neighbor to open its page.' }), U_.map = el('div', { class: 'ep-map ep-umap' }), U_.dl = el('p', { class: 'ep-dlrow' })),
-      MIG ? (U_.mig = el('section', { class: 'ep-card ep-migcard' })) : null,
-      FIRE ? (U_.fire = el('section', { class: 'ep-card' })) : null,
-      RANGE ? (U_.range = el('section', { class: 'ep-card' })) : null,
-      SNOW ? (U_.snow = el('section', { class: 'ep-card' })) : null,
-      LAND && LAND.accessYes ? (U_.access = el('section', { class: 'ep-card' })) : null,
-      el('section', { class: 'ep-card' }, el('h2', { text: C.methodWord ? 'Residents and nonresidents' : 'Every weapon' }), U_.wcap = el('p', { class: 'ep-cap' }), el('div', { class: 'ep-tablewrap' }, U_.wtable = el('table', { 'aria-label': 'This ' + lu + ' by weapon' }))),
-      el('section', { class: 'ep-card' }, trendTitle, el('p', { class: 'ep-cap', text: 'Single seasons for one ' + lu + ' are built from a handful of hunters and animals, so they jump around. The bold line pools three seasons; the faint dots are single seasons. Point anywhere on the chart for that year\'s counts.' }), trendBox),
       U_.rules = el('section', { class: 'ep-card' }),
+      MIG ? (U_.mig = el('section', { class: 'ep-card ep-migcard', 'data-shut': '1' })) : null,
+      FIRE ? (U_.fire = el('section', { class: 'ep-card', 'data-shut': '1' })) : null,
+      RANGE ? (U_.range = el('section', { class: 'ep-card', 'data-shut': '1' })) : null,
+      SNOW ? (U_.snow = el('section', { class: 'ep-card', 'data-shut': '1' })) : null,
+      LAND && LAND.accessYes ? (U_.access = el('section', { class: 'ep-card', 'data-shut': '1' })) : null,
+      el('section', { class: 'ep-card', 'data-shut': '1' }, el('h2', { text: C.methodWord ? 'Residents and nonresidents' : 'Every weapon' }), U_.wcap = el('p', { class: 'ep-cap' }), el('div', { class: 'ep-tablewrap' }, U_.wtable = el('table', { 'aria-label': 'This ' + lu + ' by weapon' }))),
+      el('section', { class: 'ep-card', 'data-shut': '1' }, trendTitle, el('p', { class: 'ep-cap', text: 'Single seasons for one ' + lu + ' are built from a handful of hunters and animals, so they jump around. The bold line pools three seasons; the faint dots are single seasons. Point anywhere on the chart for that year\'s counts.' }), trendBox),
       el('p', { class: 'ep-foot', text: 'Data built ' + S.built + '. ' + C.foot })].filter(Boolean));
     fetch('/data/nav.json?v=' + Date.now().toString(36).slice(0, -3)).then((r) => r.json()).then((nav) => {
       const st = nav.find((n) => n.slug === C.state);
       if (!st || st.species.length < 2) return;
       U_.tabs.replaceChildren(...st.species.map((x) => x.key === SP.key
         ? el('span', { class: 'on', 'aria-current': 'page', text: x.name })
-        : el('a', { href: AREAKEY === code ? x.path : x.path + 'unit/#u=' + encodeURIComponent(EP.sel), text: x.name })));   // Wyoming: elk and deer areas differ, so go to the planner
+        : el('a', { href: AREAKEY === code || x.key === 'waterfowl' ? x.path : x.path + 'unit/' + unitSlug(EP.sel) + '/', text: x.name })));   // Wyoming: elk and deer areas differ, so go to the planner
     }).catch(() => {});
     window.addEventListener('hashchange', () => {
       try { const h = new URLSearchParams(location.hash.slice(1)); if (h.get('u') && h.get('u') !== EP.sel) { EP.sel = h.get('u'); redraw(); } } catch (e) { /* ignore */ }
@@ -1289,8 +1300,10 @@ function start(S) {
       dlBtn('KML (onX, Google Earth)', () => saveFile(fname + '.kml', kmlOf(uname(EP.sel), feat0.geometry), 'application/vnd.google-earth.kml+xml')), ' ',
       dlBtn('GPX (GPS units)', () => saveFile(fname + '.gpx', gpxOf(uname(EP.sel), feat0.geometry), 'application/gpx+xml')),
       el('span', { class: 'ep-sub', text: ' Simplified outline: check the agency map for exact boundaries.' })] : []));
-    if (AREAKEY !== code && U_.tabs.querySelector('a')) U_.tabs.querySelectorAll('a').forEach((a) => { a.href = a.href.split('#')[0] + '#u=' + encodeURIComponent(EP.sel); });
+    if (AREAKEY !== code && U_.tabs.querySelector('a')) U_.tabs.querySelectorAll('a').forEach((a) => { if (!a.href.includes('/waterfowl/')) a.href = a.href.replace(/unit\/.*$/, 'unit/' + unitSlug(EP.sel) + '/'); });
 
+    trendTitle.textContent = 'Year by year, ' + FIRST + '–' + LAST;
+    if (U_.short) safe(drawShort);
     // KPI cards
     const card = (lbl, big, sub, hot) => el('div', { class: 'ep-card' }, el('p', { class: 'ep-kl', text: lbl }), el('div', { class: 'ep-big', text: big }), el('div', { class: 'ep-sub', text: sub }));
     const st = statewide(EP.method, EP.win);
@@ -1315,7 +1328,7 @@ function start(S) {
     if (SNOW) safe(drawSnow);
 
     // every weapon, this window
-    U_.wcap.textContent = 'Each weapon\'s general season in this ' + lu + ', ' + (EP.win === '1' ? LAST : W_SHORT[EP.win] + ' average') + '. Rank is among ' + Us + ' with 25+ hunters a year for that weapon.';
+    U_.wcap.textContent = 'Each weapon\'s general season in this ' + lu + ', ' + (EP.win === '1' ? LAST : W_SHORT[EP.win] + ' average') + '. Rank is among ' + Us + ' with 50+ hunters a year for that weapon.';
     const cols = [['Weapon', null], ['Success', 'success', '.1%'], ['Rank', null], [MALES + ' per hunter', 'bullSucc', '.1%'], ...(HAS6 ? [[TROPHY_M + ' per hunter', 'sixSucc', '.1%']] : []),
       [FEMALES + ' in harvest', 'cowShare'], ...(hasDays ? [['Days per ' + SP.singular, 'daysPer']] : []), ['Hunters/yr', 'hunters'], [cap(SP.plural) + '/yr', 'elk']];
     const head = el('tr', {}, ...cols.map((c, i) => el('th', { class: i === 0 ? 'l' : null, text: c[0] })));
@@ -1348,6 +1361,50 @@ function start(S) {
     drawRules();
   }
 
+  // ---------- the simple layer (rate.js): top picks on the planner, the short version on a unit page ----------
+  const st2 = code.slice(0, 2), simpleW = () => BG.wOf(EP.method) === 'x' ? BG.me.w : BG.wOf(EP.method);
+  // Idaho's page has its own resident switch; everywhere else it's whatever they told the Hunt Finder.
+  const simpleHome = () => C.residency ? (EP.res === 'r' ? st2 : BG.me.home === st2 ? '' : BG.me.home) : BG.me.home;
+  let pickN = 5;
+  const homeSel = () => { const x = el('select', { 'aria-label': 'Where you live' }, ...[['', 'Where do you live?'], ...Object.entries(BG.STATES).map(([k, t]) => [k, 'I live in ' + t]), ['xx', 'I live somewhere else']].map(([k, t]) => el('option', { value: k, text: t })));
+    x.value = simpleHome(); x.addEventListener('change', () => { BG.saveMe({ home: x.value }); if (C.residency) EP.res = x.value === st2 ? 'r' : 'nr'; const sw = root.querySelector('.ep-switch'); if (sw) sw.setAttribute('aria-checked', String(EP.res === 'r')); redraw(); }); return x; };
+  function drawPicks() {
+    BG.load().then(() => {
+      const w = simpleW(), home = simpleHome(), goal = BG.me.goal;
+      const all = BG.list({ sp: SP.key, w, goal, home, st: st2 });
+      const goals = BG.GOALS.map(([k, t]) => [k, k === 'big' ? 'A big ' + SP.male : t]).filter(([k]) => k !== 'big' || HAS6);
+      picks.replaceChildren(...[el('h2', { text: 'Top picks' + (BG.wOf(EP.method) === 'x' ? '' : ', ' + MNAME[EP.method]) }),
+        BG.chips('What matters most', goals, goal, (k) => { BG.saveMe({ goal: k }); pickN = 5; drawPicks(); }),
+        all.length ? el('ol', { class: 'pks' }, ...all.slice(0, pickN).map((h, i) => BG.card(h, i + 1, { home, w, goal, state: false })))
+          : el('p', { class: 'nudge', text: goal === 'big' && !HAS6 ? C.name + ' doesn’t count antler points, so its units can’t be rated for big ' + SP.males + '. Pick another goal.' : 'No general season to rate for ' + MNAME[EP.method] + ' here.' }),
+        all.length > pickN ? el('button', { type: 'button', class: 'more', text: 'Show more' }) : null,
+        el('p', { class: 'fine', text: 'Rated 1–10 against every general-season ' + SP.singular + ' hunt in Idaho, Montana, Oregon, Washington and Wyoming, on the last five seasons. ' + (st2 === 'mt' ? 'Districts that need a special ' + SP.male + ' permit are left out. ' : '') + 'The map and tables below rank ' + C.name + ' on its own.' })].filter(Boolean));
+      const m = picks.querySelector('.more'); if (m) m.addEventListener('click', () => { pickN += 5; drawPicks(); });
+    }).catch(() => picks.replaceChildren());
+  }
+  function drawShort() {
+    BG.load().then(() => {
+      const w = simpleW(), home = simpleHome(), h = BG.find(st2, SP.key, EP.sel, w), box = U_.short;
+      const who = el('p', { class: 'who' }, 'Prices and tag rules shown for:', homeSel());
+      if (!h) {
+        const r = selRow(), only = drawOnly(EP.sel);
+        box.replaceChildren(el('div', { class: 'facts', style: 'border:0;margin:0;padding:0' }, el('h2', { text: only ? 'Draw only' : 'Not rated' }),
+          el('p', { text: only ? 'There’s no tag you can just buy here. You have to win one of the ' + (REGS.drawWord || 'draw hunt').toLowerCase() + 's listed under Seasons and rules.'
+            : r && AREA_ONLY(r) ? 'There’s no ' + MNAME[EP.method] + ' season for the whole ' + lu + ' in ' + C.regYear + '. Any season here is limited to small special areas, so read the seasons below before you plan on it.'
+            : st2 === 'mt' && r ? 'Montana issues special ' + SP.male + ' permits here, or too few hunters go to rate it fairly. Check the FWP rules for this district.'
+            : 'Too few ' + MNAME[EP.method] + ' hunters go here to rate it fairly' + (r ? ' (' + comma(r.hunters) + ' a year)' : '') + ', or there’s no general season for it.' })));
+        return;
+      }
+      const goal = BG.score(h, BG.me.goal) == null ? 'all' : BG.me.goal, t = BG.how(h, home), c = BG.cost(h, home), s = BG.season(h), hr = BG.hoursText(BG.hours(h));
+      const gname = goal === 'all' ? 'overall' : goal === 'meat' ? 'for filling the freezer' : goal === 'big' ? 'for a big ' + SP.male : 'for getting away from people';
+      box.replaceChildren(BG.badge(BG.rating(h, goal)),
+        el('div', {}, el('h2', { text: BG.word(BG.rating(h, goal)) + ' ' + gname + (h.w === 'x' ? '' : ', ' + MNAME[EP.method]) }), el('ul', {}, ...BG.why(h, home, w).map(([k, x]) => el('li', { class: k === '+' ? null : 'w', text: x })))),
+        el('dl', { class: 'facts' }, ...[['Your tag', t.head, t.text], t.when ? ['When to apply', t.when, null] : null, c ? ['What it costs', BG.usd(c), 'License and tag' + (home ? home === st2 ? ', resident' : ', nonresident' : ', nonresident')] : null,
+          s ? [s.label, s.text, s.past ? 'The ' + (+EP_YEAR(h) + 1) + ' dates come out this spring.' : null] : null, hr ? ['From home', hr, null] : null].filter(Boolean).map(([a, b, x]) => el('div', {}, el('dt', { text: a }), el('dd', {}, el('b', { text: b }), x)))), who);
+    }).catch(() => U_.short.remove());
+  }
+  const EP_YEAR = (h) => h.d[0][0].slice(0, 4);
+
   // Unit page: every top card opens to the numbers behind it (year by year, hunt by hunt, land by owner).
   const KOPEN = new Set();
   function kdet(key, label, ...body) {
@@ -1370,7 +1427,7 @@ function start(S) {
     if (cards[0] && !cards[0].classList.contains('ep-drawonly')) cards[0].append(kdet('succ', 'Year by year', rows.length ? ktable(['Year', 'Hunters', cap(SP.plural) + ' taken', 'Success', 'Statewide'],
       rows.map((x) => [x.year, comma(x.hunters), comma(x.harvest), pct(x.hunters ? x.harvest / x.hunters : null, '.1%'), pct(sw(x.year), '.1%')]),
       rows.length > 1 ? ['All ' + rows.length, comma(tot('hunters')), comma(tot('harvest')), pct(tot('hunters') ? tot('harvest') / tot('hunters') : null, '.1%'), pct(statewide(EP.method, EP.win), '.1%')] : null) : none,
-      el('p', { class: 'ep-sub', text: 'From ' + C.name + '\'s general-season ' + MNAME[EP.method] + ' harvest reports. Units with fewer than 25 hunters a year aren\'t ranked, since a few hunters swing the numbers.' })));
+      el('p', { class: 'ep-sub', text: 'From ' + C.name + '\'s general-season ' + MNAME[EP.method] + ' harvest reports. Units with fewer than 50 hunters a year aren\'t ranked, since a few hunters swing the numbers.' })));
     else if (cards[0] && REGS && REGS.units[EP.sel]) {
       const hs = REGS.units[EP.sel].hunts.map(H_).filter((h) => h && h.last && h.last.hunters);
       cards[0].append(kdet('donly', 'Hunt by hunt', hs.length ? ktable(['Hunt', 'Weapon', 'Hunters', 'Taken', 'Success'],
@@ -1822,9 +1879,9 @@ function start(S) {
       return b;
     }));
     const box = el('div', { class: 'ep-snowchart' });
-    U_.snow.replaceChildren(h2, el('p', { class: 'ep-take', text: lead }), el('div', { class: 'ep-controls ep-rtabs' }, modes), box,
+    U_.snow.replaceChildren(...[h2, el('p', { class: 'ep-take', text: lead }), el('div', { class: 'ep-controls ep-rtabs' }, modes), box,
       snowMode === 'b' ? el('div', { class: 'ep-firekey' }, ...['Lower', 'Middle', 'Upper'].map((t, i) => el('span', {}, el('i', { style: 'background:' + SNOW_BC[i] }), t + ' third, ' + ftr(B.ft[i])))) : null,
-      el('p', { class: 'ep-cap', text: snowMode === 'b' ? 'Each line is the share of that third of the ' + lu + ' (by elevation) with 6+ inches of snow in a typical year (the middle of ' + SNOW.years[0] + '–' + SNOW.years[1] + ').' + (g ? ' Shaded: this ' + lu + '\'s ' + MNAME[EP.method].toLowerCase() + ' general season.' : '') + ' From NOAA\'s SNODAS snow model (about 1 km squares, every second day) and USGS elevation. Not a forecast.' : 'The line is a typical year (the middle of ' + SNOW.years[0] + '–' + SNOW.years[1] + '); the band runs from a low-snow year to a big-snow year (the 20th and 80th percentiles).' + (g ? ' Shaded: this ' + lu + '\'s ' + MNAME[EP.method].toLowerCase() + ' general season.' : '') + ' Figures are for the whole ' + lu + ': the high country gets snow weeks before the valleys, so ' + (/^[aeiou]/i.test(lu) ? 'an ' : 'a ') + lu + ' with a fifth of its ground under snow may have its top end snowed in. From NOAA\'s SNODAS snow model (about 1 km squares, every second day). Not a forecast.' }));
+      el('p', { class: 'ep-cap', text: snowMode === 'b' ? 'Each line is the share of that third of the ' + lu + ' (by elevation) with 6+ inches of snow in a typical year (the middle of ' + SNOW.years[0] + '–' + SNOW.years[1] + ').' + (g ? ' Shaded: this ' + lu + '\'s ' + MNAME[EP.method].toLowerCase() + ' general season.' : '') + ' From NOAA\'s SNODAS snow model (about 1 km squares, every second day) and USGS elevation. Not a forecast.' : 'The line is a typical year (the middle of ' + SNOW.years[0] + '–' + SNOW.years[1] + '); the band runs from a low-snow year to a big-snow year (the 20th and 80th percentiles).' + (g ? ' Shaded: this ' + lu + '\'s ' + MNAME[EP.method].toLowerCase() + ' general season.' : '') + ' Figures are for the whole ' + lu + ': the high country gets snow weeks before the valleys, so ' + (/^[aeiou]/i.test(lu) ? 'an ' : 'a ') + lu + ' with a fifth of its ground under snow may have its top end snowed in. From NOAA\'s SNODAS snow model (about 1 km squares, every second day). Not a forecast.' })].filter(Boolean));
     const W = Math.max(280, box.clientWidth || 600), H = 220, m = { t: 12, r: 12, b: 26, l: 40 };
     const x = d3.scaleLinear([0, 121], [m.l, W - m.r]);
     const k = snowMode === 'b' ? 's' : snowMode, lo = k === 's' ? s.sl : s.dl, hi = k === 's' ? s.sh : s.dh, mid = s[k];
@@ -2078,7 +2135,7 @@ function start(S) {
     const rows = new Map(unitStats.filter((r) => r.method === EP.method && r.win === EP.win).map((r) => [r.unit, r]));
     const css = getComputedStyle(document.documentElement);
     const stops = [1, 2, 3, 4, 5].map((i, n) => css.getPropertyValue('--map-' + i).trim() || ['#EEF3E0', '#BCD8A4', '#6FA77E', '#2C6B52', '#0F3A2C'][n]);
-    const vals = [...rows.values()].filter((r) => r.hunters >= 25).map((r) => r[k]).filter((v) => v != null);
+    const vals = [...rows.values()].filter((r) => r.hunters >= RELIABLE).map((r) => r[k]).filter((v) => v != null);
     const max = d3.max(vals) || 1;
     const color = d3.scaleSequential(d3.interpolateRgbBasis(stops)).domain([0, max]).clamp(true);
     const W = Math.max(280, box.clientWidth), H = Math.round(Math.min(W * 0.62, 560));
@@ -2132,6 +2189,7 @@ function start(S) {
     root.classList.toggle('ep-mode-d', EP.mode === 'd');
     safe(drawCost);
     if (EP.mode === 'd') { safe(drawPermits); return; }
+    if (BG) safe(drawPicks);
     [drawText, drawTables, drawMap, drawScatter, drawTrend].forEach(safe);
   }
 
@@ -2449,10 +2507,10 @@ function start(S) {
 (function foldCards() {
   const root = document.querySelector('.ep');
   if (!root) return;
-  const KEY = 'bgp-shut:' + location.pathname + ':' + (root.getAttribute('data-view') || 'planner');
-  let shut;
-  try { shut = new Set(JSON.parse(localStorage.getItem(KEY) || '[]')); } catch (e) { shut = new Set(); }
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify([...shut])); } catch (e) { /* storage may be off */ } };
+  const KEY = 'bgp-fold:' + (root.getAttribute('data-state') || '') + ':' + (root.getAttribute('data-view') || 'planner');
+  let st = {};
+  try { st = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { /* storage may be off */ }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* storage may be off */ } };
   const head = (card) => card.querySelector(':scope > h2, :scope > .ep-tablehead > h2');
   const cards = () => [...root.querySelectorAll('section.ep-card')].filter(head);
   const keyOf = (card) => (card.closest('.ep-drawmode') ? 'd' : 'g') + cards().filter((c) => !!c.closest('.ep-drawmode') === !!card.closest('.ep-drawmode')).indexOf(card);
@@ -2467,14 +2525,14 @@ function start(S) {
       h.setAttribute('role', 'button');
       h.tabIndex = 0;
     }
-    if (!card.dataset.fk) { card.dataset.fk = keyOf(card); set(card, h, shut.has(card.dataset.fk)); }
+    if (!card.dataset.fk) { card.dataset.fk = keyOf(card); set(card, h, st[card.dataset.fk] != null ? !!st[card.dataset.fk] : card.dataset.shut === '1'); }
     else h.setAttribute('aria-expanded', String(!card.classList.contains('ep-shut')));
   });
   const toggle = (h) => {
     const card = h.closest('section.ep-card');
     const isShut = !card.classList.contains('ep-shut');
     set(card, h, isShut);
-    if (isShut) shut.add(card.dataset.fk); else shut.delete(card.dataset.fk);
+    st[card.dataset.fk] = isShut ? 1 : 0;
     save();
     if (!isShut) window.dispatchEvent(new Event('resize'));
   };

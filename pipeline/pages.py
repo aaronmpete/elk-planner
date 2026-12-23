@@ -15,6 +15,7 @@ PAGE = """<!DOCTYPE html>
 <title>{title} | Big Game Planner</title>
 <meta name="description" content="Rank {state} general-season {plural} hunting units by success, trophy {males}, public land{draw}, with maps, trends and 20 years of state harvest data.">
 <link rel="stylesheet" href="/planner.css?v={v}">
+<link rel="stylesheet" href="/simple.css?v={v}">
 </head>
 <body>
 <div class="ep-wrap">
@@ -25,6 +26,7 @@ PAGE = """<!DOCTYPE html>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script src="/nav.js?v={v}"></script>
 <script src="/account.js?v={v}"></script>
+<script src="/rate.js?v={v}"></script>
 <script src="/planner.js?v={v}"></script>
 </body>
 </html>
@@ -68,6 +70,7 @@ def build():
         s = f.read()
     import re
     s = re.sub(r"planner\.(css|js)\?v=\d+", lambda m: f"planner.{m.group(1)}?v={v}", s)
+    s = re.sub(r"(simple\.css|rate\.js|finder\.js)\?v=\d+", lambda m: f"{m.group(1)}?v={v}", s)
     s = re.sub(r"(account|nav)\.js\?v=\d+", lambda m: f"{m.group(1)}.js?v={v}", s)
     s = re.sub(r"data/(west|states)\.json\?v=\d+", lambda m: f"data/{m.group(1)}.json?v={v}", s)
     with open(idx, "w") as f:

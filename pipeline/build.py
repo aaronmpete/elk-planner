@@ -47,6 +47,13 @@ if __name__ == "__main__":
         snow.build(codes)   # snow on the ground (SNODAS); only rebuilt with SNOW=1, since it downloads ~1,400 daily grids
     except Exception as e:  # NSIDC down: keep the snow files from the last build
         print("  WARNING: snow not rebuilt, keeping the existing files:", e)
+    import wilderness
+    try:
+        wilderness.build()   # designated wilderness share (Forest Service)
+    except Exception as e:
+        print("  WARNING: wilderness not rebuilt, keeping the existing file:", e)
+    import finder
+    finder.build()   # the 1-10 rated hunt list behind the home page and the short versions
     import pages
     import summary
     summary.build()

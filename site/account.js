@@ -18,7 +18,7 @@
     }
     for (const a of links) {
       a.href = '/account/' + (ME ? '' : '?next=' + encodeURIComponent(location.pathname + location.hash));
-      a.textContent = ME ? '👤 Account' : '👤 Sign in';
+      a.textContent = ME ? 'Account' : 'Sign in';
     }
   }
   new MutationObserver(() => { if (document.querySelector('a.ep-sllink[href="/deadlines/"]') && !document.querySelector('.ep-acct')) paintLinks(); })

@@ -1,0 +1,27 @@
+name: Wilderness share by unit
+# Boundaries barely change: runs when its script changes, or by hand.
+on:
+  workflow_dispatch: {}
+  push:
+    paths:
+      - "pipeline/wilderness.py"
+      - ".github/workflows/wilderness.yml"
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r pipeline/requirements.txt
+      - run: python pipeline/wilderness.py
+      - run: |
+          git add site/data/wilderness.json site/data/finder.json
+          git diff --cached --quiet && exit 0
+          git config user.name "elk-planner bot"
+          git config user.email "actions@users.noreply.github.com"
+          git commit -qm "Wilderness share by unit"
+          git pull --rebase -q && git push
