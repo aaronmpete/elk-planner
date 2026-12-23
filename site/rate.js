@@ -151,5 +151,5 @@ window.BGP = (() => {
 
   const chips = (label, opts, cur, pick, cls) => el('div', { class: 'ch ' + (cls || ''), role: 'group', 'aria-label': label }, opts.map(([k, t]) => el('button', { type: 'button', class: k === cur ? 'on' : null, 'aria-pressed': String(k === cur), text: t, on: () => pick(k) })));
 
-  return { el, me, saveMe, load, STATES, WEAPONS, GOALS, SP, KEYW, wOf, rating, score, word, badge, why, how, cost, season, card, list, find, chips, star, name, url, unitUrl, hours, hoursText, mustDraw, usd, span, today, drive, put, get data() { return D; } };
+  return { el, me, saveMe, load, STATES, WEAPONS, GOALS, SP, KEYW, wOf, oneIn, rating, score, word, badge, why, how, cost, season, card, list, find, chips, star, name, url, unitUrl, hours, hoursText, mustDraw, usd, span, today, drive, put, get data() { return D; } };
 })();

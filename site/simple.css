@@ -85,3 +85,21 @@
 .ep-about { margin: 4px 0 10px; font-size: 14px; color: var(--color-fg-muted); }
 .ep-about summary { cursor: pointer; min-height: 32px; padding-top: 5px; width: max-content; }
 @media (max-width: 640px) { .ep[data-view=unit] .ep-kpis .ep-card { padding: 14px 16px; } }
+
+/* home: one thing at a time */
+.one { max-width: 560px; padding-top: 44px; }
+.one h1 { font: 700 clamp(38px, 9vw, 52px)/1.05 var(--font-cond); margin: 0 0 22px; outline: none; }
+.one .sub { margin: -14px 0 18px; color: var(--color-fg-muted); }
+.big { display: grid; gap: 12px; }
+.big button { font: 600 21px/1.2 var(--font-sans); min-height: 66px; padding: 12px 22px; text-align: left; border-radius: 12px; border: 1.5px solid var(--color-border-line); background: var(--color-panel); color: var(--color-fg); cursor: pointer; }
+.big button:hover { border-color: var(--blaze); }
+.back, .lnk { font: 600 16px/1.2 var(--font-sans); background: none; border: 0; padding: 0; color: var(--color-fg); text-decoration: underline; cursor: pointer; }
+.back { min-height: 46px; margin-top: 10px; }
+.picks { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.pick { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: center; padding: 12px; border-radius: 12px; border: 1.5px solid var(--color-border-line); background: var(--color-panel); text-decoration: none; }
+.pick:hover { border-color: var(--blaze); }
+.pick > span { display: grid; gap: 2px; } .pick > span b { font: 700 24px/1.1 var(--font-cond); } .pick > span span { font-size: 16px; line-height: 1.35; }
+.moreb { font: 600 18px/1 var(--font-sans); width: 100%; min-height: 54px; margin-top: 16px; border-radius: 12px; border: 1.5px solid var(--spruce-2); background: none; color: var(--color-fg); cursor: pointer; }
+.filt input { font: 500 16px/1.2 var(--font-sans); width: 5.5em; min-height: 44px; padding: 8px 12px; border: 1.5px solid var(--color-border-line); border-radius: 10px; background: var(--color-panel); color: var(--color-fg); }
+.one .grp h2 { margin-bottom: 12px; }
+.st { margin-top: 56px; color: var(--color-fg-muted); font-size: 15px; } .st summary { cursor: pointer; min-height: 32px; } .st ul { list-style: none; padding: 0; margin: 4px 0 0; } .st li { padding: 7px 0; }
