@@ -1239,18 +1239,18 @@ function start(S) {
   const rankText = (rk) => rk ? '#' + rk.rank + ' of ' + rk.of + ' ' + Us : 'Too few hunters to rank';
   function buildUnitPage() {
     U_.title = el('h1');
-    U_.sub = el('p', { class: 'ep-take' });
+    U_.sub = el('p', { class: 'ep-note', style: 'margin:0' });
     U_.tabs = el('nav', { class: 'ep-sptabs', 'aria-label': 'This ' + lu + ' for other species' });
     U_.back = el('a', { href: BASE });
     root.replaceChildren(...[
-      el('header', { class: 'band' }, el('p', { class: 'ep-crumb' }, el('a', { href: '/', text: 'Big Game Planner' }), ' / ', el('a', { href: '/#species=' + SP.key, text: C.name }), ' / ', U_.back, U_.crumbUnit = el('span')), U_.title, U_.star = el('div', { class: 'ep-starrow' }), U_.tabs, U_.sub, U_.flags = el('div', { class: 'ep-flags' })),
+      el('header', { class: 'band' }, el('p', { class: 'ep-crumb' }, el('a', { href: '/', text: 'Big Game Planner' }), ' / ', el('a', { href: '/#species=' + SP.key, text: C.name }), ' / ', U_.back, U_.crumbUnit = el('span')), U_.title, U_.star = el('div', { class: 'ep-starrow' }), U_.tabs, U_.flags = el('div', { class: 'ep-flags' })),
       BG ? (U_.short = el('section', { class: 'ep-card short' })) : null,
       el('div', { class: 'ep-controls' },
         ctl(C.methodWord || 'Weapon', seg('method', C.weapons.map((w) => [w.key, w.label]), EP.method, C.methodWord || 'Weapon')),
         ctl('Years to average', seg('win', WINOPTS, EP.win, 'Years to average')),
         DRAW && !NOTAG ? ctl('Draw odds for', seg('tag', tagOpts, EP.tag, 'Draw odds for')) : null,
         DRAW && C.residency ? resSwitch() : null),
-      U_.kpis = el('div', { class: 'ep-kpis' }),
+      U_.sub, U_.kpis = el('div', { class: 'ep-kpis' }),
       el('section', { class: 'ep-card' }, U_.mapTitle = el('h2'), el('p', { class: 'ep-cap', text: window.L ? 'The ' + lu + ' is outlined in orange; neighboring ' + Us + ' in white. Drag to pan, pinch or use + and − to zoom, and click a neighbor to open its page. Use the layer button at the top right to switch to topo or turn on public land by agency (BLM data; state and private land show uncolored). Satellite photos are USGS aerial imagery.' + (MIG ? ' The migration layer (same button) shows ' + MIGBY() + '-mapped ' + MIG.species + ' winter range, migration corridors and stopovers.' : '') + (FIRE ? ' The wildfire layer shows fires since ' + FIRE.first + ', colored by age.' : '') + (SNOW ? ' The snow layer shows typical snow depth for a given week; slide to change the week.' : '') + (WATER ? ' The springs layer shows every spring and seep on USGS maps and places named a wallow: mapped water only, some dry up by late summer, and how thoroughly springs were mapped varies from one area to the next.' : '') + ' ' + cap(U) + ' lines are simplified, so check exact boundaries in the regulations.' : 'The ' + lu + ' is outlined in orange. Neighboring ' + Us + ' are shaded by success for the same weapon and window, ' + SHADE + ' green being better. Tap a neighbor to open its page.' }), U_.map = el('div', { class: 'ep-map ep-umap' }), U_.dl = el('p', { class: 'ep-dlrow' })),
       U_.rules = el('section', { class: 'ep-card' }),
       MIG ? (U_.mig = el('section', { class: 'ep-card ep-migcard', 'data-shut': '1' })) : null,
@@ -1289,10 +1289,7 @@ function start(S) {
       info.areaKm2 ? comma(Math.round(info.areaKm2 * 0.386102)) + ' sq mi' : '',
       WATER ? comma(waterOf(EP.sel).springs) + ' mapped springs (' + d3.format('.2f')(waterOf(EP.sel).perSqMi || 0) + ' per sq mi)' + (waterOf(EP.sel).wallows ? ', ' + waterOf(EP.sel).wallows + ' named wallow' + (waterOf(EP.sel).wallows > 1 ? 's' : '') : '') : ''].filter(Boolean);
     U_.sub.textContent = facts.join(' · ') + '.';
-    const uHunts = REGS && REGS.units && REGS.units[EP.sel] ? REGS.units[EP.sel].hunts || [] : [];
-    const pickLink = uHunts.length ? el('a', { href: '#', class: 'ep-starhint', text: 'Applying in the draw? Add the hunt you want below ↓ (your plan uses hunts)' }) : null;
-    if (pickLink) pickLink.addEventListener('click', (e) => { e.preventDefault(); setMode('d', true); U_.rules.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
-    U_.star.replaceChildren(starBtn(unitItem(EP.sel)), pickLink);
+    U_.star.replaceChildren(starBtn(unitItem(EP.sel)));
     const feat0 = S.geo.features.find((f) => f.properties.unit === EP.sel);
     const fname = (C.name + ' ' + U + ' ' + EP.sel).replace(/[^A-Za-z0-9 ._-]/g, '').replace(/\s+/g, ' ');
     const dlBtn = (t, fn) => { const b = el('button', { type: 'button', class: 'ep-colbtn', text: t }); b.addEventListener('click', fn); return b; };
@@ -2520,6 +2517,11 @@ function start(S) {
   };
   const mark = () => cards().forEach((card) => {
     const h = head(card);
+    // long captions wait behind a tap
+    [...card.children].filter((p) => p.matches('p.ep-cap') && p.textContent.length > 240).forEach((p) => {
+      const d = document.createElement('details'), m = document.createElement('summary');
+      d.className = 'ep-about'; m.textContent = 'About this'; p.replaceWith(d); d.append(m, p);
+    });
     if (!h.classList.contains('ep-fh')) {
       h.classList.add('ep-fh');
       h.setAttribute('role', 'button');

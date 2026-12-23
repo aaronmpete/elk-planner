@@ -33,7 +33,7 @@
     if (!hs.length) return null;
     const n = F.n[key] || first;
     return el('section', { class: 'grp' }, el('h2', { text: title }), el('p', { class: 'grp-s', text: sub }),
-      el('ol', { class: 'pks' }, hs.slice(0, n).map((h, i) => B.card(h, i + 1, { home: me.home, w: me.w, goal: me.goal }))),
+      el('ol', { class: 'pks' }, hs.slice(0, n).map((h, i) => B.card(h, i + 1, { home: me.home, w: me.w, goal: me.goal, state: key !== 'mine' }))),
       hs.length > n ? el('button', { type: 'button', class: 'more', text: 'Show more', on: () => { F.n[key] = n + 5; results(); } }) : null);
   }
 

@@ -65,7 +65,7 @@
 .ep .pickbox .ch { margin: 10px 0 14px; }
 .ep .pickbox .ch button { min-height: 42px; font-size: 15px; }
 .short { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 22px; }
-.short .rt { width: 104px; min-height: 108px; } .short .rt b { font-size: 58px; }
+.short .rt { align-self: start; width: 104px; min-height: 108px; } .short .rt b { font-size: 58px; }
 .short ul { list-style: none; margin: 8px 0 0; padding: 0; } .short li { padding: 4px 0 4px 26px; position: relative; }
 .short li::before { content: '✓'; position: absolute; left: 2px; font-weight: 700; color: var(--spruce-2); }
 .short li.w::before { content: '!'; color: var(--blaze); left: 6px; }
@@ -82,3 +82,6 @@
   .short .rt { width: 84px; min-height: 88px; } .short .rt b { font-size: 46px; }
   .dates li { grid-template-columns: 1fr auto; } .dates span { grid-column: 1 / -1; grid-row: 2; }
 }
+.ep-about { margin: 4px 0 10px; font-size: 14px; color: var(--color-fg-muted); }
+.ep-about summary { cursor: pointer; min-height: 32px; padding-top: 5px; width: max-content; }
+@media (max-width: 640px) { .ep[data-view=unit] .ep-kpis .ep-card { padding: 14px 16px; } }

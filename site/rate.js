@@ -30,11 +30,13 @@ window.BGP = (() => {
   const json = (u) => fetch(u + V).then((r) => { if (!r.ok) throw new Error(u); return r.json(); });
   let P = null, D = null;
   const load = () => P || (P = Promise.all([json('/data/finder.json'), json('/data/fees.json').catch(() => null), json('/data/deadlines.json').catch(() => null)]).then(([f, fees, dl]) => {
-    D = { f, fees, dl: (dl && dl.items) || [], sp: {}, cut: {} };
+    D = { f, fees, dl: (dl && dl.items) || [], sp: {}, cut: {}, mid: {} };
     for (const k of Object.keys(f.species)) {
       D.sp[k] = f.species[k].map((r) => { const o = Object.fromEntries(f.cols.map((c, i) => [c, r[i]])); o.sp = k; return o; });
       const d = D.sp[k].map((h) => h.den).filter((v) => v != null).sort((a, b) => a - b);
       D.cut[k] = [d[Math.floor(d.length / 3)], d[Math.floor(2 * d.length / 3)]];
+      // the middle hunt for each weapon: at or above it is good news
+      for (const [f1, ws] of [['succ', ['a', 'm', 'rx']], ['big', ['a', 'm', 'rx']]]) for (const w of ws) { const v = D.sp[k].filter((h) => w.includes(h.w) && h[f1] != null).map((h) => h[f1]).sort((a, b) => a - b); D.mid[k + f1 + w] = v[Math.floor(v.length / 2)]; }
     }
     return D;
   }));
@@ -101,11 +103,12 @@ window.BGP = (() => {
     return { label: past ? 'Last season (' + h.d[0][0].slice(0, 4) + ')' : 'Season', text: h.d.map(([a, b]) => span(a, b)).join(', '), past };
   };
 
-  // Good news first, then anything to watch for.
+  const mid = (h, f) => h[f] >= D.mid[h.sp + f + ({ a: 'a', m: 'm' }[h.w] || 'rx')] ? '+' : '!';
+  // ✓ at or better than the middle of the pack, ! below it or something to watch for.
   const why = (h, home, w) => {
     const yrs = D.f.states[h.st].years[h.sp], s = SP[h.sp], out = [];
-    out.push([h.succ > 0 ? '+' : '-', oneIn(h.succ) + ' got ' + (h.sp === 'elk' ? 'an elk' : 'a deer') + ' each season (' + (h.succ * 100).toFixed(h.succ < 0.1 ? 1 : 0) + '%, ' + yrs + ').']);
-    if (h.big) out.push(['+', 'About ' + '1 in ' + Math.round(1 / h.big) + ' hunters took a ' + s.big + '.']);
+    out.push([mid(h, 'succ'), oneIn(h.succ) + ' got ' + (h.sp === 'elk' ? 'an elk' : 'a deer') + ' each season (' + (h.succ * 100).toFixed(h.succ < 0.1 ? 1 : 0) + '%, ' + yrs + ').']);
+    if (h.big) out.push([mid(h, 'big'), 'About ' + '1 in ' + Math.round(1 / h.big) + ' hunters took a ' + s.big + '.']);
     const c = crowd(h);
     if (c) out.push([c === 'Crowded' ? '!' : '+', c + ': about ' + h.hy.toLocaleString('en-US') + ' hunters a year, or ' + (h.den < 1 ? 'one for every ' + (h.den ? Math.round(1 / h.den * 10) / 10 : '?') + ' square miles' : h.den.toFixed(1) + ' per square mile') + ' of public land.']);
     if (h.pub != null) out.push(h.pub >= 0.4 ? ['+', pc(h.pub) + ' public land.'] : h.pub >= 0.15 ? ['!', 'Only ' + pc(h.pub) + ' public land. Check where you can go before you commit.'] : ['!', 'Mostly private: only ' + pc(h.pub) + ' public land. You’d need a landowner’s permission for most of it, so it can’t rate above 5.']);
